@@ -41,9 +41,17 @@ only HTTP, which lets the network you're on see your login.
 
 ## Install on your TV
 
-You need a TV or box with Android TV or Google TV (Android 8 or newer), and a computer on the same network. There's no
-store version or ready-made download yet, so you build the app and send it to the TV. Apple TV, Roku, Fire TV's newer
-Vega OS, and Samsung and LG TVs can't run it.
+You need a TV or box with Android TV or Google TV (Android 8 or newer). Apple TV, Roku, Fire TV's newer Vega OS, and
+Samsung and LG TVs can't run it. There's no store version yet, so you install an APK, in one of these ways:
+
+- **Without a computer:** open the [latest release](https://github.com/asndiallo/zapitch/releases/latest) on a phone or
+  computer, and send its APK to the TV with a file-sending app or a USB drive. Open it there with a file manager, and
+  allow that app to install apps when the TV asks.
+- **With a computer:** download the APK of the [latest release](https://github.com/asndiallo/zapitch/releases/latest),
+  do step 2, then install it as in step 3, without building.
+- **Build it yourself:** follow every step.
+
+To check a download, compare `shasum -a 256` of the APK with the checksum next to it.
 
 ### 1. Get the computer ready
 
@@ -86,10 +94,12 @@ lets other devices on your network ask for control of the TV.
 
 ### Update or remove
 
-To update, get the new code and repeat step 3 **on the same computer**: you stay signed in, and keep favorites and
-history. Each computer signs the app with its own key, so a TV refuses an update from another one
-(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). You'd have to remove the app first, which erases its data. Remove it like any
-other app, from the TV's settings.
+To update, install the newer release the same way. If you build it yourself, get the new code and repeat step 3 **on the
+same computer**. You stay signed in, and keep favorites and history.
+
+Releases and the builds of each computer are signed with different keys, and a TV refuses to switch from one to another
+(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). You'd have to remove the app first, which erases its data. Remove it like any other
+app, from the TV's settings.
 
 ### If it doesn't work
 

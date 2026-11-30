@@ -4,6 +4,9 @@ plugins {
     id("zapitch.lint")
 }
 
+val releaseKey = providers.environmentVariable("ZAPITCH_KEYSTORE").orNull
+val releaseKeyPassword = providers.environmentVariable("ZAPITCH_KEYSTORE_PASSWORD").orNull
+
 android {
     namespace = "app.zapitch.tv"
     compileSdk {
@@ -15,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // Goes up with every build that's installed on a TV. The name only changes with a release.
-        versionCode = 16
+        versionCode = 17
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -26,13 +29,24 @@ android {
     buildFeatures {
         compose = true
     }
+    signingConfigs {
+        if (releaseKey != null && releaseKeyPassword != null) {
+            create("release") {
+                storeFile = file(releaseKey)
+                storeType = "PKCS12"
+                storePassword = releaseKeyPassword
+                keyAlias = "zapitch"
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // For sideloading only. Publishing needs a private key that isn't in the repository.
-            signingConfig = signingConfigs.getByName("debug")
+            // Anyone can build for their own TV. Only the maintainer has the key that signs releases.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     lint {
