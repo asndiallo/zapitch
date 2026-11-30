@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/asndiallo/zapitch/security/advisories/new
+    about: Anything that could reveal a login or harm someone. Please don't open an issue for it.
+  - name: Install, update and common problems
+    url: https://github.com/asndiallo/zapitch#install-on-your-tv
+    about: Installing on a TV, updating, and what to try when something doesn't work.

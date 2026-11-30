@@ -1,0 +1,23 @@
+name: Suggest something
+description: A feature, or a better way to do something
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Zapitch is only a player. Requests for channels, playlists or providers are closed. Please don't post your login or provider's address.
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: The situation matters more than the solution, such as "I can't find the second half of a match I missed".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: textarea
+    id: other
+    attributes:
+      label: How do you manage now, or how do other apps do it?
