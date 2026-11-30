@@ -2,10 +2,12 @@
 
 ## Before you start
 
-Open an issue first for anything larger than a fix. Contributions need a contributor agreement, which lets the
-maintainer also offer Zapitch under other terms, such as in app stores whose rules conflict with the GPL. Your work
-stays yours, and stays available under the GPL. The agreement isn't ready yet, so pull requests with code can't be merged
-for now. Bug reports and ideas are welcome.
+Open an issue first for anything larger than a fix.
+
+On your first pull request, accept the [contributor agreement](CLA.md) in a comment, with the sentence it gives. It lets
+the maintainer also offer Zapitch under other terms, such as in app stores whose rules conflict with the GPL. Your work
+stays yours, and stays available under the GPL. Pull requests with code can't be merged without it. Bug reports and ideas
+need no agreement.
 
 ## How
 
