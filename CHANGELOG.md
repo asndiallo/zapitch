@@ -52,7 +52,7 @@ The first release.
 
 - A sidebar of places that tucks away while browsing, icon buttons rather than hints, and focus that returns to where
   you were.
-- Home: what's on for your teams, what to continue, recent channels and favorites.
+- Home: what's on for your teams, what to continue, recent channels and favorites, with logos.
 - Search for events, movies, shows and channels.
 - History in Library, with a button to remove each item or everything.
 

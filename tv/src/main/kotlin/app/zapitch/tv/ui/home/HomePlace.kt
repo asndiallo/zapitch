@@ -23,6 +23,7 @@ import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.Fixture
 import app.zapitch.domain.model.Station
+import app.zapitch.domain.model.logoUrl
 import app.zapitch.presentation.common.StationItem
 import app.zapitch.presentation.home.HomeUiState
 import app.zapitch.tv.R
@@ -123,6 +124,7 @@ private fun fixtureCard(
         fixture.title,
         "${fixtureTime(fixture, withDate = false)}  ·  $channels",
         onClick = { onOpen(fixture) },
+        logoUrl = fixture.logoUrl,
     )
 }
 
@@ -138,4 +140,5 @@ private fun stationCard(
     item.now?.title ?: qualitySummary(item.station).orEmpty(),
     onClick = { onPlay(query, item.station) },
     onLongClick = { onToggleFavorite(item.station) },
+    logoUrl = item.station.preferred.logoUrl,
 )

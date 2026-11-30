@@ -26,3 +26,7 @@ public data class Follows(
 }
 
 public enum class FixtureWindow { LiveNow, Today, Upcoming }
+
+/** An event has no picture of its own, so it's shown by a channel it's on. */
+public val Fixture.logoUrl: String?
+    get() = channels.firstNotNullOfOrNull { it.logoUrl }

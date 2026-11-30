@@ -12,6 +12,7 @@ import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.SportsEvent
 import app.zapitch.domain.model.StreamSpec
 import app.zapitch.domain.model.TimePrecision
+import app.zapitch.domain.model.logoUrl
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.sports.FixtureBuilder
 import app.zapitch.domain.sports.TeamNames
@@ -162,5 +163,18 @@ class FixtureTest {
         }
         assertEquals(null, board.window(show(Sport.Soccer), now))
         assertEquals(FixtureWindow.LiveNow, board.window(show(Sport.Motorsport), now))
+    }
+
+    @Test
+    fun anEventIsShownByTheFirstChannelThatHasALogo() {
+        fun channel(
+            id: Long,
+            logo: String?,
+        ) = Channel(ChannelKey(SourceId(1), id), "C$id", logo, null, 0, StreamSpec("$id"))
+
+        fun fixture(vararg channels: Channel) =
+            Fixture("f", "A – B", emptyList(), Sport.Soccer, null, channels.toList())
+        assertEquals("two", fixture(channel(1, null), channel(2, "two"), channel(3, "three")).logoUrl)
+        assertEquals(null, fixture(channel(1, null)).logoUrl)
     }
 }
