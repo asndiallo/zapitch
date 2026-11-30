@@ -4,6 +4,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    assignees: ["asndiallo"]
     groups:
       all:
         patterns: ["*"]
@@ -11,3 +12,4 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    assignees: ["asndiallo"]
