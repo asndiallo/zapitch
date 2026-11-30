@@ -36,7 +36,7 @@ body:
     id: tv
     attributes:
       label: TV or box, and its Android version
-      placeholder: Sony XBR-85X90CH, Android TV 12
+      placeholder: Brand and model, Android TV 12
     validations:
       required: true
   - type: dropdown
