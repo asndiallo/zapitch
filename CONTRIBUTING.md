@@ -18,12 +18,14 @@ for now. Bug reports and ideas are welcome.
 
 ## Versions
 
-Nothing is released yet, so the version stays 0.1.0. Increase only `versionCode` for a build that goes on a TV, because
-Android refuses an update whose number isn't higher. About shows both.
+Only a release changes `versionName`: a fix raises the last number and features the middle one, however many there are.
+Increase `versionCode` for every build that goes on a TV, because Android refuses an update whose number isn't higher.
+About shows both.
 
 ## Releasing
 
-1. Rename `[Unreleased]` to the version and date, and add an empty `[Unreleased]` above it. The first is 0.1.0; after
-   that, a fix raises the last number and features the middle one, however many there are.
-2. Set the same `versionName` in `tv/build.gradle.kts` and increase `versionCode`.
-3. Run `scripts/check-changelog.sh`.
+1. In a pull request, rename `[Unreleased]` to the version and date, add an empty `[Unreleased]` above it, set the same
+   `versionName` in `tv/build.gradle.kts` and increase `versionCode`.
+2. Once it's merged, run `scripts/build-release.sh` on `main`. It needs the release key, which only the maintainer has.
+3. Install that APK over the previous release on a TV and try it.
+4. Tag the commit `v` and the version, and publish a GitHub release with the APK and its checksum.
