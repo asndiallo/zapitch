@@ -1,0 +1,92 @@
+package app.zapitch.tv.ui.component
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import app.zapitch.tv.ui.shell.rememberFocus
+
+data class CardItem(
+    val id: String,
+    val title: String,
+    val detail: String,
+    val onClick: () -> Unit,
+    val onLongClick: (() -> Unit)? = null,
+)
+
+/** A titled row of cards. [id] keeps the cards of different rows apart. */
+@Composable
+fun CardRow(
+    id: String,
+    title: String,
+    cards: List<CardItem>,
+) {
+    if (cards.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            title,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        LazyRow(
+            Modifier.focusRestorer(),
+            // Room for a focused card to grow.
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(cards, key = { it.id }) { Card(it, Modifier.rememberFocus("$id/${it.id}")) }
+        }
+    }
+}
+
+@Composable
+private fun Card(
+    item: CardItem,
+    modifier: Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = item.onClick,
+        onLongClick = item.onLongClick,
+        modifier = modifier.width(196.dp).height(92.dp),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = scheme.surfaceVariant,
+                contentColor = scheme.onSurface,
+                focusedContainerColor = scheme.inverseSurface,
+                focusedContentColor = scheme.inverseOnSurface,
+            ),
+    ) {
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                item.title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                item.detail,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}

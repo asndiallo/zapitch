@@ -1,0 +1,108 @@
+package app.zapitch.presentation.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.Station
+import app.zapitch.domain.model.Title
+import app.zapitch.domain.model.TitleKey
+import app.zapitch.domain.port.UserLibrary
+import app.zapitch.domain.port.WatchStore
+import app.zapitch.domain.usecase.ObserveStations
+import app.zapitch.domain.usecase.ToggleFavorite
+import app.zapitch.presentation.common.StationItem
+import app.zapitch.presentation.common.marked
+import app.zapitch.presentation.guide.GuideNow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+public enum class LibraryShelf { Favorites, MyList, History }
+
+public data class LibraryUiState(
+    val loaded: Boolean = false,
+    val shelf: LibraryShelf = LibraryShelf.Favorites,
+    val stations: List<StationItem> = emptyList(),
+    val titles: List<Title> = emptyList(),
+    val watched: List<ContinueItem> = emptyList(),
+) {
+    val isEmpty: Boolean get() = stations.isEmpty() && titles.isEmpty() && watched.isEmpty()
+}
+
+public class LibraryViewModel(
+    private val observeStations: ObserveStations,
+    private val library: UserLibrary,
+    private val watch: WatchStore,
+    private val toggleFavorite: ToggleFavorite,
+    guide: GuideNow,
+) : ViewModel() {
+    private val shelf = MutableStateFlow(LibraryShelf.Favorites)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    public val state: StateFlow<LibraryUiState> =
+        guide
+            .fill(
+                shelf.flatMapLatest(::content),
+                { it.stations },
+            ) { state, stations -> state.copy(stations = stations) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MILLIS), LibraryUiState())
+
+    private fun content(shelf: LibraryShelf): Flow<LibraryUiState> =
+        when (shelf) {
+            LibraryShelf.Favorites -> channels(shelf, ChannelQuery.Favorites)
+            LibraryShelf.History -> history()
+            LibraryShelf.MyList -> watch.myList().map { LibraryUiState(loaded = true, shelf, titles = it) }
+        }
+
+    private fun channels(
+        shelf: LibraryShelf,
+        query: ChannelQuery,
+    ) = combine(observeStations(query), library.favorites()) { stations, favorites ->
+        LibraryUiState(loaded = true, shelf, stations.marked(favorites))
+    }
+
+    private fun history() =
+        combine(channels(LibraryShelf.History, ChannelQuery.Recent), watch.history()) { state, watched ->
+            state.copy(watched = watched)
+        }
+
+    /** In all of its qualities, since they're one row. */
+    public fun forget(station: Station) {
+        viewModelScope.launch { library.forgetWatched(station.variants.map { it.key }.toSet()) }
+    }
+
+    public fun forget(title: TitleKey) {
+        viewModelScope.launch { watch.forget(title) }
+    }
+
+    public fun clearHistory() {
+        viewModelScope.launch {
+            library.forgetEverythingWatched()
+            watch.forgetEverything()
+        }
+    }
+
+    public fun open(target: LibraryShelf) {
+        shelf.value = target
+    }
+
+    public fun toggle(station: Station) {
+        viewModelScope.launch { toggleFavorite(station) }
+    }
+
+    private companion object {
+        const val KEEP_MILLIS = 5_000L
+    }
+}
+
+/** The list the player zaps through. */
+public val LibraryUiState.query: ChannelQuery
+    get() = if (shelf == LibraryShelf.History) ChannelQuery.Recent else ChannelQuery.Favorites

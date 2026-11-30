@@ -1,0 +1,392 @@
+package app.zapitch.presentation
+
+import app.zapitch.domain.model.Category
+import app.zapitch.domain.model.CategoryKey
+import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.EventTime
+import app.zapitch.domain.model.Fixture
+import app.zapitch.domain.model.Follows
+import app.zapitch.domain.model.PlayableKey
+import app.zapitch.domain.model.Profile
+import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.model.Progress
+import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.Section
+import app.zapitch.domain.model.Sport
+import app.zapitch.domain.model.TimePrecision
+import app.zapitch.domain.sports.FixtureBoard
+import app.zapitch.domain.usecase.LoadTitles
+import app.zapitch.domain.usecase.ToggleFavorite
+import app.zapitch.presentation.browse.ChannelBrowserViewModel
+import app.zapitch.presentation.common.Operation
+import app.zapitch.presentation.common.UiError
+import app.zapitch.presentation.home.HomeViewModel
+import app.zapitch.presentation.library.LibraryShelf
+import app.zapitch.presentation.library.LibraryViewModel
+import app.zapitch.presentation.ondemand.TitleDownloads
+import app.zapitch.presentation.search.SearchViewModel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.datetime.TimeZone
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+internal class PlacesTest : ViewModelTest() {
+    private val world = FakeWorld((1L..3L).map(::testChannel))
+    private val catalog = world.catalog
+    private val follows = FakeFollows()
+    private val titles = FakeTitles()
+    private val board = FixtureBoard(TimeZone.UTC)
+    private val toggle = ToggleFavorite(catalog)
+    private val profile = Profile(ProfileId(1), "Me", ProfileColor.Lime, setOf(testSource))
+    private val fixtures: MutableStateFlow<List<Fixture>> by lazy {
+        MutableStateFlow(
+            listOf(
+                fixture("1", "Leeds", "Everton", -30, Sport.Soccer),
+                fixture("2", "Manchester City", "Arsenal", -10, Sport.Soccer),
+                fixture("3", "Bulls", "Heat", 30, Sport.Basketball),
+                fixture("4", "Arsenal", "Villa", -60 * 24, Sport.Soccer),
+            ),
+        )
+    }
+
+    private fun fixture(
+        id: String,
+        home: String,
+        away: String,
+        inMinutes: Int,
+        sport: Sport,
+    ) = Fixture(
+        id,
+        "$home – $away",
+        listOf(home, away),
+        sport,
+        EventTime(world.now + inMinutes * 60_000L, TimePrecision.Exact),
+        listOf(testChannel(id.toLong())),
+    )
+
+    private fun <T> TestScope.watch(state: StateFlow<T>) {
+        backgroundScope.launch { state.collect {} }
+        runCurrent()
+    }
+
+    private fun home(events: Flow<List<Fixture>> = fixtures) =
+        HomeViewModel(
+            world.observeStations,
+            catalog,
+            events,
+            follows,
+            board,
+            world.clock,
+            toggle,
+            titles,
+            world.refreshStale,
+            profile,
+            world.guideNow,
+        )
+
+    private suspend fun addSource(refreshedAt: Long) {
+        world.sources.create("S")
+        world.vault.save(testSource, testAccount)
+        world.sources.all.value =
+            world.sources.all.value
+                .map { it.copy(refreshedAtEpochMillis = refreshedAt) }
+    }
+
+    @Test
+    fun homeShowsYourTeamsFirstThenRecentAndFavorites() =
+        test {
+            follows.state.value = Follows(teams = setOf("Arsenal"), sports = setOf(Sport.Soccer))
+            catalog.setFavorite(testKey(2), true)
+            catalog.markWatched(testKey(3), 1)
+            val viewModel = home()
+            watch(viewModel.state)
+            val state = viewModel.state.value
+            assertEquals(listOf("2", "1"), state.events.map { it.id })
+            assertEquals(listOf(testKey(3)), state.recent.map { it.station.preferred.key })
+            assertEquals(listOf(testKey(2)), state.favorites.map { it.station.preferred.key })
+        }
+
+    @Test
+    fun homeIsEmptyForSomeoneNew() =
+        test {
+            val viewModel = home()
+            watch(viewModel.state)
+            assertEquals(true, viewModel.state.value.loaded && viewModel.state.value.isEmpty)
+        }
+
+    @Test
+    fun homeDoesNotWaitForEvents() =
+        test {
+            catalog.setFavorite(testKey(2), true)
+            val viewModel = home(events = flow { kotlinx.coroutines.awaitCancellation() })
+            watch(viewModel.state)
+            assertEquals(1, viewModel.state.value.favorites.size)
+        }
+
+    @Test
+    fun homeRefreshesOldListsOnlyAndSaysWhenItCannot() =
+        test {
+            addSource(refreshedAt = world.now - 60_000)
+            watch(home().state)
+            assertEquals(0, world.provider.loads)
+            world.now += 7 * 60 * 60 * 1000
+            world.provider.failure = ProviderException.Unreachable()
+            val viewModel = home()
+            watch(viewModel.state)
+            assertEquals(1, world.provider.loads)
+            assertEquals(Operation.Failed(UiError.Unreachable), viewModel.state.value.refresh)
+        }
+
+    @Test
+    fun aFavoriteInAnyQualityIsRemovedInAll() =
+        test {
+            val grouped = FakeWorld(testStation("TF1", 1, 2))
+            listOf(1L, 2L).forEach { grouped.catalog.setFavorite(testKey(it), true) }
+            val viewModel =
+                LibraryViewModel(
+                    grouped.observeStations,
+                    grouped.catalog,
+                    titles,
+                    ToggleFavorite(grouped.catalog),
+                    grouped.guideNow,
+                )
+            watch(viewModel.state)
+            val item =
+                viewModel.state.value.stations
+                    .single()
+            assertEquals(true, item.favorite)
+            viewModel.toggle(item.station)
+            runCurrent()
+            assertEquals(0, viewModel.state.value.stations.size)
+        }
+
+    @Test
+    fun libraryHasAShelfForEachKind() =
+        test {
+            catalog.setFavorite(testKey(2), true)
+            catalog.markWatched(testKey(3), 1)
+            val viewModel = LibraryViewModel(world.observeStations, catalog, titles, toggle, world.guideNow)
+            watch(viewModel.state)
+            assertEquals(
+                listOf(true),
+                viewModel.state.value.stations
+                    .map { it.favorite },
+            )
+            titles.kept.value = listOf(testTitle(7))
+            viewModel.open(LibraryShelf.MyList)
+            runCurrent()
+            assertEquals(listOf(testTitle(7)), viewModel.state.value.titles)
+            viewModel.open(LibraryShelf.History)
+            runCurrent()
+            assertEquals(
+                listOf(false),
+                viewModel.state.value.stations
+                    .map { it.favorite },
+            )
+        }
+
+    @Test
+    fun historyIsRemovedOneByOneOrAllAtOnce() =
+        test {
+            val grouped = FakeWorld(testStation("News", 1, 2) + testChannel(3))
+            listOf(1L, 2L, 3L).forEach { grouped.catalog.markWatched(testKey(it), it) }
+            val items = listOf(5L, 6L).map(::watchedItem)
+            titles.watched.value = items
+            val viewModel =
+                LibraryViewModel(
+                    grouped.observeStations,
+                    grouped.catalog,
+                    titles,
+                    ToggleFavorite(grouped.catalog),
+                    grouped.guideNow,
+                )
+            watch(viewModel.state)
+            viewModel.open(LibraryShelf.History)
+            runCurrent()
+            assertEquals(items, viewModel.state.value.watched)
+            viewModel.forget(
+                viewModel.state.value.stations
+                    .first { "News" in it.station.name }
+                    .station,
+            )
+            viewModel.forget(items.first().playable.title)
+            runCurrent()
+            assertEquals(listOf(3L), grouped.catalog.watched)
+            assertEquals(items.drop(1), viewModel.state.value.watched)
+            viewModel.clearHistory()
+            runCurrent()
+            assertEquals(true, viewModel.state.value.isEmpty)
+        }
+
+    private fun watchedItem(id: Long) =
+        ContinueItem(PlayableKey(testTitle(id).key), "Title $id", null, progress = Progress(50_000, 100_000))
+
+    private fun category(
+        id: String,
+        group: String,
+        section: Section = Section.LiveTv,
+    ) = Category(CategoryKey(testSource, id), "$group $id", group, section)
+
+    private fun browser(section: Section = Section.LiveTv) =
+        ChannelBrowserViewModel(section, catalog, world.observeStations, catalog, toggle, world.guideNow)
+
+    @Test
+    fun browsingGoesFromCountryToCategoryToChannels() =
+        test {
+            catalog.categories.value =
+                listOf(
+                    category("10", "US"),
+                    category("11", "US"),
+                    category("20", "UK"),
+                    category("30", "US", Section.Sports),
+                )
+            val viewModel = browser()
+            watch(viewModel.state)
+            assertEquals(listOf("US", "UK"), viewModel.state.value.groups)
+            assertEquals(
+                listOf("10", "11"),
+                viewModel.state.value.categories
+                    .map { it.key.id },
+            )
+            assertEquals(3, viewModel.state.value.stations.size)
+            viewModel.openCategory(category("11", "US"))
+            runCurrent()
+            assertEquals(
+                "11",
+                viewModel.state.value.category
+                    ?.id,
+            )
+            assertEquals(0, viewModel.state.value.stations.size)
+            viewModel.openGroup("UK")
+            runCurrent()
+            assertEquals(
+                "20",
+                viewModel.state.value.category
+                    ?.id,
+            )
+        }
+
+    @Test
+    fun aHiddenCountryFallsBackToTheFirst() =
+        test {
+            catalog.categories.value = listOf(category("10", "US"), category("20", "UK"))
+            val viewModel = browser()
+            watch(viewModel.state)
+            viewModel.openGroup("UK")
+            runCurrent()
+            catalog.categories.value = listOf(category("10", "US"))
+            runCurrent()
+            assertEquals(
+                "US" to "10",
+                viewModel.state.value.group to
+                    viewModel.state.value.category
+                        ?.id,
+            )
+        }
+
+    @Test
+    fun sportsChannelsAreBrowsedSeparately() =
+        test {
+            catalog.categories.value = listOf(category("10", "US"), category("30", "US", Section.Sports))
+            val viewModel = browser(Section.Sports)
+            watch(viewModel.state)
+            assertEquals(
+                listOf("30"),
+                viewModel.state.value.categories
+                    .map { it.key.id },
+            )
+        }
+
+    private fun TestScope.search() =
+        SearchViewModel(
+            world.observeStations,
+            fixtures,
+            catalog,
+            board,
+            world.clock,
+            toggle,
+            titles,
+            TitleDownloads(LoadTitles(titles, titles, world.vault, world.clock), backgroundScope),
+            setOf(testSource),
+            world.guideNow,
+        )
+
+    @Test
+    fun searchFindsEventsAndChannelsOnceTypingPauses() =
+        test {
+            val viewModel = search()
+            watch(viewModel.state)
+            listOf("C", "Ch", "Channel 3").forEach {
+                viewModel.search(it)
+                advanceTimeBy(100)
+            }
+            advanceTimeBy(300)
+            assertEquals(listOf("Channel 3"), catalog.searches)
+            assertEquals(1, viewModel.state.value.stations.size)
+        }
+
+    @Test
+    fun searchMatchesPartOfTeamNamesAndSkipsFinishedEvents() =
+        test {
+            val viewModel = search()
+            watch(viewModel.state)
+            mapOf("man c" to listOf("2"), "arsenal" to listOf("2"), "heat bulls" to listOf("3"), "zzz" to emptyList())
+                .forEach { (text, ids) ->
+                    viewModel.search(text)
+                    advanceTimeBy(300)
+                    assertEquals(
+                        ids,
+                        viewModel.state.value.events
+                            .map { it.id },
+                        text,
+                    )
+                }
+            assertEquals(true, viewModel.state.value.foundNothing)
+            viewModel.search("")
+            runCurrent()
+            assertEquals(false, viewModel.state.value.foundNothing)
+        }
+
+    @Test
+    fun loadingEverythingIncludesWhatWasNeverOpenedButNotWhatIsThere() =
+        test {
+            world.vault.save(testSource, testAccount)
+            titles.complete.value = true
+            val viewModel = search()
+            watch(viewModel.state)
+            viewModel.loadEverything()
+            runCurrent()
+            val loaded = titles.requested.count { it == "everything" }
+            assertEquals(2, loaded)
+            assertEquals(false, titles.categories.value.isEmpty())
+            viewModel.loadEverything()
+            runCurrent()
+            assertEquals(loaded, titles.requested.count { it == "everything" })
+        }
+
+    @Test
+    fun searchFindsTitlesAndCanLoadThemAll() =
+        test {
+            world.vault.save(testSource, testAccount)
+            titles.titles.value = mapOf("A" to listOf(testTitle(7)))
+            val viewModel = search()
+            watch(viewModel.state)
+            viewModel.search("Title 7")
+            advanceTimeBy(300)
+            assertEquals(listOf(testTitle(7)), viewModel.state.value.titles)
+            assertEquals(false, viewModel.state.value.searchesEverything)
+            viewModel.loadEverything()
+            viewModel.loadEverything()
+            runCurrent()
+            assertEquals(2, titles.requested.count { it == "everything" })
+            assertEquals(true to Operation.Done, viewModel.state.value.let { it.searchesEverything to it.loading })
+        }
+}

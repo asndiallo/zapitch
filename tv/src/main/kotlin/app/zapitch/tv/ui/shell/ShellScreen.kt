@@ -1,0 +1,118 @@
+package app.zapitch.tv.ui.shell
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.MaterialTheme
+import app.zapitch.domain.model.Profile
+import kotlinx.coroutines.delay
+
+private const val FOCUS_TRIES = 40
+private const val RESTORE_TRIES = 20
+private const val FOCUS_RETRY_MILLIS = 50L
+
+/** The sidebar of places, and the place being visited. */
+@Composable
+fun ShellScreen(
+    place: Place,
+    profile: Profile,
+    /** False once another screen is on top, even while this one is still leaving. */
+    inFront: Boolean,
+    onPlace: (Place) -> Unit,
+    onProfile: () -> Unit,
+    content: @Composable (Place) -> Unit,
+) {
+    val memory = rememberSaveable(saver = FocusMemory.Saver) { FocusMemory() }
+    val contentFocus = remember { FocusRequester() }
+    val sidebarFocus = remember { FocusRequester() }
+    var inSidebar by remember { mutableStateOf(false) }
+    val states = rememberSaveableStateHolder()
+    var hasFocus by remember { mutableStateOf(false) }
+    var goingToSidebar by remember { mutableStateOf(false) }
+    val goToSidebar = {
+        goingToSidebar = true
+        sidebarFocus.requestFocus()
+        goingToSidebar = false
+    }
+
+    // A place may still be loading, so there can be nothing to focus yet.
+    LaunchedEffect(place) {
+        if (memory.restoring && waitUntil(RESTORE_TRIES) { !memory.restoring }) return@LaunchedEffect
+        memory.finishRestoring()
+        val focused = waitUntil(FOCUS_TRIES) { contentFocus.requestFocus(FocusDirection.Enter) }
+        if (!focused) goToSidebar()
+    }
+
+    // Focus vanishes along with a focused item that disappears.
+    // It also leaves for a screen on top, which must keep it.
+    LaunchedEffect(hasFocus, inFront) {
+        if (hasFocus || !inFront || memory.restoring) return@LaunchedEffect
+        waitUntil(FOCUS_TRIES) { contentFocus.requestFocus(FocusDirection.Enter) }
+    }
+
+    // Back goes to the sidebar, then Home, then out.
+    BackHandler(enabled = !(inSidebar && place == Place.Home)) {
+        if (inSidebar) onPlace(Place.Home) else goToSidebar()
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .onFocusChanged { hasFocus = it.hasFocus },
+    ) {
+        CompositionLocalProvider(LocalFocusMemory provides memory) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(start = sidebarWidth)
+                    .focusRequester(contentFocus)
+                    .focusRestorer()
+                    .focusGroup()
+                    .padding(start = 12.dp, top = 27.dp, end = 48.dp),
+            ) {
+                states.SaveableStateProvider(place) { content(place) }
+            }
+        }
+        Sidebar(
+            place = place,
+            profile = profile,
+            expanded = inSidebar,
+            currentFocus = sidebarFocus,
+            returnFocus = { !goingToSidebar && contentFocus.requestFocus(FocusDirection.Enter) },
+            onFocus = { inSidebar = it },
+            onPlace = onPlace,
+            onProfile = onProfile,
+        )
+    }
+}
+
+private suspend fun waitUntil(
+    tries: Int,
+    condition: () -> Boolean,
+): Boolean {
+    repeat(tries) {
+        if (condition()) return true
+        delay(FOCUS_RETRY_MILLIS)
+    }
+    return condition()
+}

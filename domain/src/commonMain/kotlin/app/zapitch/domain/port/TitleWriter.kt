@@ -1,0 +1,43 @@
+package app.zapitch.domain.port
+
+import app.zapitch.domain.model.CatalogCategory
+import app.zapitch.domain.model.CatalogTitle
+import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.TitleCategoryKey
+import app.zapitch.domain.model.TitleKind
+
+public interface TitleWriter {
+    /** When the list was last loaded, or 0. A null [categoryId] means the list of categories. */
+    public suspend fun loadedAt(
+        source: SourceId,
+        kind: TitleKind,
+        categoryId: String?,
+    ): Long
+
+    /** Keeps the titles of categories that still exist. */
+    public suspend fun replaceCategories(
+        source: SourceId,
+        kind: TitleKind,
+        categories: List<CatalogCategory>,
+        atEpochMillis: Long,
+    )
+
+    public suspend fun replaceTitles(
+        category: TitleCategoryKey,
+        titles: List<CatalogTitle>,
+        atEpochMillis: Long,
+    )
+
+    /** Adds without removing, for loading everything in parts. */
+    public fun addTitles(
+        source: SourceId,
+        kind: TitleKind,
+        titles: List<CatalogTitle>,
+    )
+
+    public suspend fun markComplete(
+        source: SourceId,
+        kind: TitleKind,
+        atEpochMillis: Long,
+    )
+}

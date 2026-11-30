@@ -1,0 +1,52 @@
+package app.zapitch.tv.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.zapitch.presentation.app.AppState
+import app.zapitch.presentation.app.AppViewModel
+import app.zapitch.tv.di.AppContainer
+import app.zapitch.tv.ui.profile.ProfilePickerScreen
+import app.zapitch.tv.ui.theme.ScreenFrame
+
+/** Decides between first run, choosing a profile, and watching. Back never crosses between them. */
+@Composable
+fun ZapitchNavigation(container: AppContainer) {
+    val app = viewModel { AppViewModel(container.profiles, container.activeProfile) }
+    val state by app.state.collectAsStateWithLifecycle()
+    var justSignedIn by rememberSaveable { mutableStateOf(false) }
+
+    when (val current = state) {
+        AppState.Loading -> {
+            ScreenFrame {}
+        }
+
+        AppState.FirstRun -> {
+            LaunchedEffect(Unit) { justSignedIn = true }
+            SignInRoute(container, profile = null)
+        }
+
+        is AppState.PickProfile -> {
+            ProfilePickerScreen(current.profiles, onPick = app::select)
+        }
+
+        is AppState.Watching -> {
+            key(current.profile.id) {
+                ProfileNavigation(
+                    container = container,
+                    profile = current.profile,
+                    canSwitch = current.canSwitch,
+                    startWithGroups = justSignedIn,
+                    onSwitchProfile = app::switchProfile,
+                )
+                LaunchedEffect(Unit) { justSignedIn = false }
+            }
+        }
+    }
+}

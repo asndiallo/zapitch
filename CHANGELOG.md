@@ -1,0 +1,62 @@
+# Changelog
+
+Notable changes to Zapitch, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Nothing has been released yet. Until then everything is part of 0.1.0, listed by what it does rather than by when it was
+added. Builds are told apart by their number, under Settings → About.
+
+## [Unreleased]
+
+### Sign-in and profiles
+
+- Sign in with Xtream, an M3U link, or a Stalker/MAG portal, on the TV or from a phone by scanning a QR code.
+- Profiles, each with its own name, color, favorites, history, countries, teams and sources. Several sources per profile.
+- Rename a source or change its address. A new address is checked first, and everything saved about the source is kept.
+- Choose which countries and themes to show.
+
+### Live TV
+
+- Browse by country, category and channel. Channel up and down, automatic reconnect, and a choice of fast, balanced or
+  stable start.
+- The qualities of a channel share one row. Pick one in the player, and the next is tried if one fails.
+- A star in the player keeps a channel in favorites.
+- Playlists: request headers, channels in several groups, HLS and DASH streams.
+
+### Catch-up
+
+- Watch recorded programmes of the past days, from a button in the live player. Recorded channels have a
+  clock icon. For Xtream.
+
+### Guide
+
+- What's on now and later, opening on favorites, then by country. For Xtream, M3U links that name a guide, and portals.
+- What's on now in channel lists, on Home and in the player, which also shows what's next.
+- A setting for whether the guide downloads on its own.
+
+### Sports
+
+- What's live now, later today and upcoming, with every channel showing each event. Times are in the TV's time zone, and
+  unclear ones are marked with "~".
+- Follow teams and sports. Their events come first, and show up on Home.
+
+### Movies and shows
+
+- For Xtream: browse by language and category, with posters, plots, seasons and episodes.
+- Search within a category or across everything, after a download you start.
+- A player that skips, resumes, offers audio and subtitles, and goes on to the next episode, on its own or by button.
+- Continue watching on Home, and My list in Library.
+
+### Everywhere
+
+- A sidebar of places that tucks away while browsing, icon buttons rather than hints, and focus that returns to where
+  you were.
+- Home: what's on for your teams, what to continue, recent channels and favorites.
+- Search for events, movies, shows and channels.
+- History in Library, with a button to remove each item or everything.
+
+### Security
+
+- The login is encrypted on the device and excluded from backups.
+- Details sent from a phone are encrypted with a key that exists only in the QR code. The TV listens only while the code
+  is shown, for one submission and at most five minutes.

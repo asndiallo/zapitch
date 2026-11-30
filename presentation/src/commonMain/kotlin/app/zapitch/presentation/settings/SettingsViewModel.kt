@@ -1,0 +1,38 @@
+package app.zapitch.presentation.settings
+
+import androidx.lifecycle.ViewModel
+import app.zapitch.domain.model.Buffering
+import app.zapitch.domain.model.GuideDownload
+import app.zapitch.domain.model.PlaybackSettings
+import app.zapitch.domain.model.StreamFormat
+import app.zapitch.domain.port.PlaybackSettingsStore
+import kotlinx.coroutines.flow.StateFlow
+
+/** Playback settings belong to the TV, so every profile shares them. */
+public class SettingsViewModel(
+    private val store: PlaybackSettingsStore,
+) : ViewModel() {
+    public val playback: StateFlow<PlaybackSettings> = store.settings
+
+    public fun nextBuffering() {
+        val current = playback.value
+        store.update(current.copy(buffering = Buffering.entries.after(current.buffering)))
+    }
+
+    public fun nextFormat() {
+        val current = playback.value
+        store.update(current.copy(format = StreamFormat.entries.after(current.format)))
+    }
+
+    public fun nextGuideDownload() {
+        val current = playback.value
+        store.update(current.copy(guideDownload = GuideDownload.entries.after(current.guideDownload)))
+    }
+
+    public fun toggleGroupQualities() {
+        val current = playback.value
+        store.update(current.copy(groupQualities = !current.groupQualities))
+    }
+
+    private fun <T> List<T>.after(current: T): T = this[(indexOf(current) + 1) % size]
+}

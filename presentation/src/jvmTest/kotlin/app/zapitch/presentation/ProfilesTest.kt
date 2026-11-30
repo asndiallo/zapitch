@@ -1,0 +1,263 @@
+package app.zapitch.presentation
+
+import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.usecase.EditSource
+import app.zapitch.presentation.app.ActiveProfile
+import app.zapitch.presentation.app.AppState
+import app.zapitch.presentation.app.AppViewModel
+import app.zapitch.presentation.common.Operation
+import app.zapitch.presentation.common.UiError
+import app.zapitch.presentation.profile.ProfileEditorViewModel
+import app.zapitch.presentation.source.SourceEditorViewModel
+import app.zapitch.presentation.source.SourcesViewModel
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+internal class ProfilesTest : ViewModelTest() {
+    private val world = FakeWorld()
+
+    private fun editor(index: Int? = null) =
+        ProfileEditorViewModel(
+            index?.let {
+                world.profiles.all.value[it]
+                    .id
+            },
+            world.profiles,
+            world.sources,
+        )
+
+    private fun sourcesViewModel() = SourcesViewModel(world.sources, world.refresh, world.removeSource)
+
+    private suspend fun signIn() = world.addSource(testAccount, "S", profile = null, firstProfileName = "Me")
+
+    @Test
+    fun asksWhoIsWatchingOnlyWithSeveralProfiles() =
+        test {
+            val app = AppViewModel(world.profiles, ActiveProfile())
+            advanceUntilIdle()
+            assertEquals(AppState.FirstRun, app.state.value)
+
+            signIn()
+            advanceUntilIdle()
+            assertEquals(false, assertIs<AppState.Watching>(app.state.value).canSwitch)
+
+            val second = world.profiles.create("Kid", ProfileColor.Sky, emptySet())
+            advanceUntilIdle()
+            val uninterrupted = assertIs<AppState.Watching>(app.state.value)
+            assertEquals("Me" to true, uninterrupted.profile.name to uninterrupted.canSwitch)
+
+            val nextLaunch = AppViewModel(world.profiles, ActiveProfile())
+            advanceUntilIdle()
+            assertIs<AppState.PickProfile>(nextLaunch.state.value)
+
+            app.select(second)
+            advanceUntilIdle()
+            assertEquals("Kid", assertIs<AppState.Watching>(app.state.value).profile.name)
+
+            app.switchProfile()
+            advanceUntilIdle()
+            assertIs<AppState.PickProfile>(app.state.value)
+        }
+
+    @Test
+    fun removingTheActiveProfileLeavesIt() =
+        test {
+            val app = AppViewModel(world.profiles, ActiveProfile())
+            signIn()
+            val second = world.profiles.create("Kid", ProfileColor.Sky, emptySet())
+            app.select(second)
+            world.profiles.remove(second)
+            advanceUntilIdle()
+            assertEquals("Me", assertIs<AppState.Watching>(app.state.value).profile.name)
+        }
+
+    @Test
+    fun newProfilesStartWithEverySourceAndAnUnusedColor() =
+        test {
+            signIn()
+            val editor = editor()
+            advanceUntilIdle()
+            assertTrue(
+                editor.state.value.sources
+                    .all { it.selected },
+            )
+            assertEquals(ProfileColor.Sky, editor.state.value.color)
+            editor.save()
+            advanceUntilIdle()
+            assertEquals(1, world.profiles.all.value.size, "a name is required")
+            editor.rename(" Kid ")
+            editor.save()
+            editor.save()
+            advanceUntilIdle()
+            assertEquals(
+                listOf("Me", "Kid"),
+                world.profiles.all.value
+                    .map { it.name },
+            )
+            assertTrue(editor.state.value.finished)
+        }
+
+    @Test
+    fun editingChangesOnlyThatProfile() =
+        test {
+            signIn()
+            world.profiles.create("Kid", ProfileColor.Teal, emptySet())
+            val editor = editor(0)
+            advanceUntilIdle()
+            editor.nextColor()
+            editor.toggle(testSource)
+            editor.save()
+            advanceUntilIdle()
+            val (me, kid) = world.profiles.all.value
+            assertEquals(ProfileColor.Sky to emptySet(), me.color to me.sources)
+            assertEquals(ProfileColor.Teal, kid.color)
+        }
+
+    @Test
+    fun removingAProfileNeedsTwoPresses() =
+        test {
+            signIn()
+            val editor = editor(0)
+            advanceUntilIdle()
+            editor.requestRemove()
+            advanceUntilIdle()
+            assertEquals(1, world.profiles.all.value.size)
+            editor.requestRemove()
+            advanceUntilIdle()
+            assertEquals(0, world.profiles.all.value.size)
+        }
+
+    @Test
+    fun removingASourceNeedsTwoPressesAndErasesTheLogin() =
+        test {
+            signIn()
+            val viewModel = sourcesViewModel()
+            viewModel.requestRemove(testSource)
+            advanceUntilIdle()
+            assertEquals(testSource, viewModel.state.value.removeRequested)
+            viewModel.requestRemove(testSource)
+            advanceUntilIdle()
+            assertEquals(0, world.sources.all.value.size + world.vault.accounts.size)
+        }
+
+    @Test
+    fun aRunningRefreshBlocksRemoval() =
+        test {
+            signIn()
+            val viewModel = sourcesViewModel()
+            viewModel.refresh(testSource)
+            repeat(2) { viewModel.requestRemove(testSource) }
+            advanceUntilIdle()
+            assertEquals(Operation.Done, viewModel.state.value.operation)
+            assertEquals(1, world.sources.all.value.size)
+        }
+
+    @Test
+    fun refreshReportsFailures() =
+        test {
+            signIn()
+            world.provider.failure = ProviderException.Unreachable()
+            val viewModel = sourcesViewModel()
+            viewModel.refresh(testSource)
+            advanceUntilIdle()
+            assertEquals(Operation.Failed(UiError.Unreachable), viewModel.state.value.operation)
+        }
+
+    private suspend fun sourceEditor(): SourceEditorViewModel {
+        val source = world.sources.create("tv.example")
+        world.vault.save(source, testAccount)
+        val edit = EditSource(world.provider, world.sources, world.vault, world.refresh)
+        return SourceEditorViewModel(source, world.sources, edit)
+    }
+
+    private fun sourceName() =
+        world.sources.all.value
+            .single()
+            .name
+
+    @Test
+    fun aSourceFollowsItsProviderToAnotherAddress() =
+        test {
+            val viewModel = sourceEditor()
+            advanceUntilIdle()
+            assertEquals("tv.example" to "http://tv.example", viewModel.state.value.let { it.name to it.address })
+            viewModel.readdress("http://new.example")
+            viewModel.save()
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(Operation.Done, viewModel.state.value.operation)
+            assertEquals(
+                testAccount.copy(baseUrl = "http://new.example"),
+                world.vault.accounts.values
+                    .single(),
+            )
+            assertEquals(1, world.provider.loads)
+            // It still had its server's name.
+            assertEquals("new.example", sourceName())
+        }
+
+    @Test
+    fun anAddressThatDoesNotWorkChangesNothing() =
+        test {
+            val viewModel = sourceEditor()
+            advanceUntilIdle()
+            world.provider.failure = ProviderException.Unreachable()
+            viewModel.rename("Mine")
+            viewModel.readdress("http://wrong.example")
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(Operation.Failed(UiError.Unreachable), viewModel.state.value.operation)
+            assertEquals(
+                testAccount,
+                world.vault.accounts.values
+                    .single(),
+            )
+            assertEquals("tv.example", sourceName())
+            // And it can be tried again.
+            world.provider.failure = null
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals("Mine", sourceName())
+        }
+
+    @Test
+    fun renamingAsksNothingOfTheProvider() =
+        test {
+            val viewModel = sourceEditor()
+            advanceUntilIdle()
+            world.provider.failure = ProviderException.Unreachable()
+            viewModel.rename("  Living room ")
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals("Living room", sourceName())
+            assertEquals(0, world.provider.loads)
+            assertEquals(false, "tv.example" in viewModel.state.value.toString())
+        }
+
+    @Test
+    fun aSourceWhoseLoginIsUnreadableCanOnlyBeRenamed() =
+        test {
+            val viewModel = sourceEditor()
+            world.vault.accounts.clear()
+            advanceUntilIdle()
+            val fresh =
+                SourceEditorViewModel(
+                    world.sources.all.value
+                        .single()
+                        .id,
+                    world.sources,
+                    EditSource(world.provider, world.sources, world.vault, world.refresh),
+                )
+            advanceUntilIdle()
+            assertEquals(null, fresh.state.value.address)
+            fresh.rename("Mine")
+            fresh.save()
+            advanceUntilIdle()
+            assertEquals("Mine", sourceName())
+            assertEquals(true, viewModel.state.value.loaded)
+        }
+}

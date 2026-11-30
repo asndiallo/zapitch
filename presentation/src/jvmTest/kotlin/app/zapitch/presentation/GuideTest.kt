@@ -1,0 +1,307 @@
+package app.zapitch.presentation
+
+import app.zapitch.domain.catalog.Schedule
+import app.zapitch.domain.model.CatalogProgramme
+import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.GuideDownload
+import app.zapitch.domain.model.Programme
+import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.Station
+import app.zapitch.domain.port.GuideWriter
+import app.zapitch.domain.usecase.LargeWork
+import app.zapitch.domain.usecase.RefreshGuide
+import app.zapitch.domain.usecase.ToggleFavorite
+import app.zapitch.presentation.common.Operation
+import app.zapitch.presentation.common.StationItem
+import app.zapitch.presentation.guide.GuideCursor
+import app.zapitch.presentation.guide.GuideDownloads
+import app.zapitch.presentation.guide.GuideTab
+import app.zapitch.presentation.guide.GuideViewModel
+import app.zapitch.presentation.guide.NowNext
+import app.zapitch.presentation.library.LibraryViewModel
+import app.zapitch.presentation.settings.SettingsViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+internal class GuideTest : ViewModelTest() {
+    private val minute = 60_000L
+    private val halfHour = 30 * minute
+
+    /** 20:10, if the day started at half hour 0. */
+    private val now = 40 * halfHour + 10 * minute
+
+    private fun programme(
+        title: String,
+        start: Int,
+        halfHours: Int,
+    ) = Programme(title, null, start * halfHour, (start + halfHours) * halfHour)
+
+    private val evening = listOf(programme("News", 40, 1), programme("Film", 41, 4), programme("Late", 46, 2))
+
+    private val world = FakeWorld((1L..80L).map { testChannel(it).copy(guideId = "c$it") })
+
+    init {
+        world.now = now
+    }
+
+    private class FakeGuideWriter : GuideWriter {
+        var loadedAt = 0L
+        var finished = 0
+
+        override suspend fun loadedAt(source: SourceId) = loadedAt
+
+        override suspend fun wantedIds(source: SourceId) = setOf("c1")
+
+        override suspend fun begin(source: SourceId) = Unit
+
+        override fun add(
+            source: SourceId,
+            programmes: List<CatalogProgramme>,
+        ) = Unit
+
+        override suspend fun finish(
+            source: SourceId,
+            atEpochMillis: Long,
+        ) {
+            loadedAt = atEpochMillis
+            finished++
+        }
+    }
+
+    private val writer = FakeGuideWriter()
+
+    private fun TestScope.downloads() =
+        GuideDownloads(
+            RefreshGuide({ _, _ -> }, writer, world.vault, world.clock),
+            world.settings,
+            backgroundScope,
+        )
+
+    private fun <T> TestScope.watch(state: StateFlow<T>) {
+        backgroundScope.launch { state.collect {} }
+        runCurrent()
+    }
+
+    private fun TestScope.guide(): GuideViewModel =
+        GuideViewModel(setOf(testSource), world.observeStations, world.guide, downloads(), world.clock)
+            .also { watch(it.state) }
+
+    @Test
+    fun overlappingProgrammesAreCutByTheNext() {
+        val tidy =
+            Schedule.tidy(
+                listOf(
+                    programme("B", 2, 2),
+                    programme("A", 0, 10),
+                    programme("B again", 2, 1),
+                    programme("C", 6, 1),
+                ),
+            )
+        assertEquals(listOf("A" to 2L, "B" to 4L, "C" to 7L), tidy.map { it.title to it.endMillis / halfHour })
+    }
+
+    @Test
+    fun theCursorKeepsItsMomentAndStaysInTheWindow() {
+        val start = GuideCursor().notBefore(now)
+        assertEquals(40 * halfHour, start.windowStartMillis)
+        assertNull(start.up())
+        assertNull(start.left(evening, now))
+        val film = start.right(evening)
+        assertEquals(41 * halfHour, film.timeMillis)
+        assertEquals(40 * halfHour, film.windowStartMillis)
+        val late = film.right(evening)
+        assertEquals(46 * halfHour to 45 * halfHour, late.timeMillis to late.windowStartMillis)
+        assertEquals(late, late.right(evening))
+        assertEquals(film.timeMillis, late.left(evening, now)?.timeMillis)
+        assertEquals(now, film.left(evening, now)?.timeMillis)
+        assertEquals(film.timeMillis, film.down(3).timeMillis)
+        assertEquals(
+            2,
+            film
+                .down(3)
+                .down(3)
+                .down(3)
+                .row,
+        )
+        // Without a guide there's nowhere to go, but the way back still works.
+        assertEquals(film, film.right(emptyList()))
+        assertEquals(now, film.left(emptyList(), now)?.timeMillis)
+    }
+
+    @Test
+    fun theWindowFollowsTimeButNeverGoesBackPastNow() {
+        val later = GuideCursor().notBefore(now).notBefore(now + 2 * halfHour)
+        assertEquals(now + 2 * halfHour to 42 * halfHour, later.timeMillis to later.windowStartMillis)
+    }
+
+    @Test
+    fun opensOnFavoritesWithAGuideThenCountries() =
+        test {
+            world.guide.programmes.value = mapOf("c1" to evening, "c2" to evening)
+            listOf(2L, 3L).forEach { world.catalog.setFavorite(testKey(it), true) }
+            val viewModel = guide()
+            assertEquals(listOf(GuideTab(), GuideTab("US")), viewModel.state.value.tabs)
+            assertEquals(GuideTab(), viewModel.state.value.tab)
+            assertEquals(
+                listOf("Channel 2"),
+                viewModel.state.value.rows
+                    .map { it.station.name },
+            )
+            assertEquals(
+                "News",
+                viewModel.state.value.selected
+                    ?.title,
+            )
+            assertEquals(true, viewModel.right())
+            runCurrent()
+            assertEquals(
+                "Film",
+                viewModel.state.value.selected
+                    ?.title,
+            )
+            assertEquals(false, viewModel.up())
+            viewModel.open(GuideTab("US"))
+            runCurrent()
+            assertEquals(80, viewModel.state.value.rows.size)
+            assertEquals(true, viewModel.state.value.query is ChannelQuery.WithGuide)
+        }
+
+    @Test
+    fun withoutFavoritesItOpensOnTheFirstCountry() =
+        test {
+            world.guide.programmes.value = mapOf("c1" to evening)
+            assertEquals(
+                GuideTab("US"),
+                guide().state.value.tab,
+            )
+        }
+
+    @Test
+    fun loadsOnlyRowsNearTheCursor() =
+        test {
+            world.guide.programmes.value = (1..80).associate { "c$it" to evening }
+            val viewModel = guide()
+            assertEquals(
+                60,
+                world.guide.requested
+                    .last()
+                    .size,
+            )
+            repeat(70) {
+                viewModel.down()
+                runCurrent()
+            }
+            assertEquals(70, viewModel.state.value.cursor.row)
+            assertEquals(
+                50,
+                world.guide.requested
+                    .last()
+                    .size,
+            )
+            assertEquals(
+                3,
+                viewModel.state.value.row
+                    ?.programmes
+                    ?.size,
+            )
+        }
+
+    @Test
+    fun anEmptyGuideIsSaidToBeEmptyUntilOneArrives() =
+        test {
+            val viewModel = guide()
+            assertEquals(true, viewModel.state.value.loaded)
+            assertEquals(0, viewModel.state.value.rows.size)
+            assertEquals(false, viewModel.left())
+            world.guide.programmes.value = mapOf("c1" to evening)
+            runCurrent()
+            assertEquals(GuideTab("US"), viewModel.state.value.tab)
+        }
+
+    @Test
+    fun listsShowWhatIsOnAndKeepUpWithTime() =
+        test {
+            world.guide.programmes.value = mapOf("c1" to evening)
+            world.catalog.setFavorite(testKey(1), true)
+            val viewModel =
+                LibraryViewModel(
+                    world.observeStations,
+                    world.catalog,
+                    FakeTitles(),
+                    ToggleFavorite(world.catalog),
+                    world.guideNow,
+                )
+            watch(viewModel.state)
+
+            fun now(): String? =
+                viewModel.state.value.stations
+                    .single<StationItem>()
+                    .now
+                    ?.title
+            assertEquals("News", now())
+            world.now += 25 * minute
+            advanceTimeBy(minute + 1)
+            assertEquals("Film", now())
+        }
+
+    @Test
+    fun aStationShowsWhatIsOnInWhicheverQualityHasAGuide() =
+        test {
+            world.guide.programmes.value = mapOf("c1" to evening)
+            val variants = listOf(testChannel(9), testChannel(1).copy(guideId = "c1"))
+            var found = NowNext()
+            val station = Station("S", variants, variants.first())
+            backgroundScope.launch { world.guideNow.of(station).collect { found = it } }
+            runCurrent()
+            assertEquals("News" to "Film", found.now?.title to found.next?.title)
+        }
+
+    @Test
+    fun downloadsOnItsOwnOnlyWhenDueAndWanted() =
+        test {
+            world.vault.save(testSource, testAccount)
+            val downloads = downloads()
+            downloads.startIfDue(setOf(testSource))
+            downloads.startIfDue(setOf(testSource))
+            runCurrent()
+            downloads.startIfDue(setOf(testSource))
+            runCurrent()
+            assertEquals(1, writer.finished)
+            assertEquals(Operation.Done, downloads.operation.value)
+            val settings = SettingsViewModel(world.settings)
+            settings.nextGuideDownload()
+            assertEquals(GuideDownload.WhenAsked, settings.playback.value.guideDownload)
+            writer.loadedAt = 0
+            downloads.startIfDue(setOf(testSource))
+            runCurrent()
+            assertEquals(1, writer.finished)
+            downloads.start(setOf(testSource))
+            runCurrent()
+            assertEquals(2, writer.finished)
+        }
+
+    @Test
+    fun largeWorkTakesTurns() =
+        test {
+            val work = LargeWork()
+            val log = mutableListOf<String>()
+            listOf("a", "b").forEach { name ->
+                backgroundScope.launch {
+                    work.run {
+                        log += "$name starts"
+                        delay(10)
+                        log += "$name ends"
+                    }
+                }
+            }
+            advanceTimeBy(30)
+            assertEquals(listOf("a starts", "a ends", "b starts", "b ends"), log)
+        }
+}

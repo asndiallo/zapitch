@@ -1,0 +1,120 @@
+# Zapitch
+
+A simple, fast IPTV player for Android TV, built for a remote.
+
+Zapitch is only a player. It comes with no channels: you sign in to your own provider, and you are responsible for
+having the right to watch what it offers.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Home, with a followed team's match, what to continue and recent channels](docs/screenshots/home.jpg) | ![Live TV, with countries, categories and what each channel shows now](docs/screenshots/live.jpg) |
+| ![The guide, a grid of channels and times](docs/screenshots/guide.jpg) | ![A live channel with what's on, a star and its qualities](docs/screenshots/live-player.jpg) |
+| ![Movies, with categories and posters](docs/screenshots/movies.jpg) | ![A show, with seasons and episodes](docs/screenshots/show.jpg) |
+| ![The player, with next episode selected](docs/screenshots/player.jpg) | ![Sports, with a match of a followed team](docs/screenshots/sports.jpg) |
+
+Everything shown is invented. The video is [Big Buck Bunny](https://peach.blender.org), © 2008 Blender Foundation,
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+## Features
+
+- Sign in with Xtream, an M3U link, or a Stalker/MAG portal; HTTPS is tried first when you don't give a scheme
+- Type on the TV, or scan a QR code and type on your phone
+- Profiles with their own favorites, and several sources per profile
+- Pick the countries and themes you watch; everything else is hidden
+- One row per channel, with its qualities together and automatic fallback when one fails
+- Movies and shows (Xtream), with search, resume, next episode, audio and subtitle choice
+- Guide: what's on now and later, by favorites or country, and what's on now in lists and the player
+- Catch-up (Xtream): watch recorded programmes of the past days
+- Sports finder: what's live, later today and upcoming, on which channels, with your teams first
+- A sidebar of places: Search, Home, Live TV, Guide, Sports, Movies, Shows, Library and Settings
+- Search, favorites and recently watched
+- Channel up/down, automatic reconnect, and a choice of fast or stable start
+
+## Privacy
+
+Your login is encrypted with a key in the device's keystore and excluded from backups. Stream links from an M3U
+playlist can contain a login too; they're kept unencrypted in the app's private database, which other apps can't read. Zapitch has no analytics.
+It talks only to your provider, the servers it redirects to, and the hosts of channel logos. Many providers offer
+only HTTP, which lets the network you're on see your login.
+
+## Install on your TV
+
+You need a TV or box with Android TV or Google TV (Android 8 or newer), and a computer on the same network. There's no
+store version or ready-made download yet, so you build the app and send it to the TV. Apple TV, Roku, Fire TV's newer
+Vega OS, and Samsung and LG TVs can't run it.
+
+### 1. Get the computer ready
+
+Install [JDK 21](https://adoptium.net), the [Android SDK](https://developer.android.com/studio) and its
+[platform tools](https://developer.android.com/tools/releases/platform-tools), which include `adb`. If the build can't
+find the SDK, set `ANDROID_HOME` to its folder.
+
+Then get the code, with `git clone` or **Code → Download ZIP** on GitHub, and open a terminal in its folder.
+
+### 2. Let the TV accept apps from the computer
+
+Menu names differ a little between brands.
+
+1. Open **Settings → System** (or **Device Preferences**) **→ About**, and press OK on **Build** seven times, until it
+   says you're a developer.
+2. Go back one step, open **Developer options**, and turn on **USB debugging** or **ADB debugging**.
+3. Find the TV's address under **Settings → Network & internet**, in your network's details. It looks like
+   `192.168.1.50`.
+
+### 3. Build and install
+
+In that terminal, with your TV's address:
+
+    ./gradlew :tv:assembleRelease
+    adb connect 192.168.1.50:5555
+    adb -s 192.168.1.50:5555 install -r tv/build/outputs/apk/release/tv-release.apk
+
+The first time, the TV asks whether to allow the computer. Choose **Always allow**, then run the last command again.
+
+If your TV has **Wireless debugging** instead, open it, choose **Pair device with pairing code**, and use the addresses
+it shows. The pairing address and the one for connecting have different ports:
+
+    adb pair 192.168.1.50:37123
+    adb connect 192.168.1.50:41567
+
+### 4. Finish
+
+Open **Zapitch** from the TV's apps and sign in, on the TV or with the QR code. Then turn debugging off again, since it
+lets other devices on your network ask for control of the TV.
+
+### Update or remove
+
+To update, get the new code and repeat step 3 **on the same computer**: you stay signed in, and keep favorites and
+history. Each computer signs the app with its own key, so a TV refuses an update from another one
+(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). You'd have to remove the app first, which erases its data. Remove it like any
+other app, from the TV's settings.
+
+### If it doesn't work
+
+| Problem | Try |
+|---|---|
+| `failed to connect` or it hangs | Check that debugging is on, the address is right, and both are on the same network, not a guest one |
+| `unauthorized` | Accept the question on the TV. If it doesn't appear, turn debugging off and on |
+| `more than one device` | Keep `-s` and the TV's address in the command |
+| `INSUFFICIENT_STORAGE` | Remove apps you don't use |
+| Not in the TV's apps | Look under **Settings → Apps**, or restart the TV |
+
+## Develop
+
+Builds for trying things out: `./gradlew :tv:installDebug`. Checks:
+
+    ./gradlew ktlintCheck jvmTest :tv:lintDebug
+    ./gradlew :tv:connectedDebugAndroidTest   # needs an Android TV device or emulator; resets app data
+
+See [CHANGELOG.md](CHANGELOG.md), [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+Report security problems as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). You may use, study, change and share Zapitch. If
+you distribute it, changed or not, you must pass on the source under the same license. It comes with no warranty.
+[THIRD_PARTY.md](THIRD_PARTY.md) lists what others made.
+
+The license covers the code, not the name: please give a changed version another name and icon.

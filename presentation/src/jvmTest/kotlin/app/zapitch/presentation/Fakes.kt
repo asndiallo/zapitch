@@ -1,0 +1,488 @@
+package app.zapitch.presentation
+
+import app.zapitch.domain.model.CatalogCategory
+import app.zapitch.domain.model.CatalogChannel
+import app.zapitch.domain.model.CatalogTitle
+import app.zapitch.domain.model.Category
+import app.zapitch.domain.model.CategoryGroup
+import app.zapitch.domain.model.CategoryKey
+import app.zapitch.domain.model.Channel
+import app.zapitch.domain.model.ChannelKey
+import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.Episode
+import app.zapitch.domain.model.Follows
+import app.zapitch.domain.model.GuideKey
+import app.zapitch.domain.model.PlayableKey
+import app.zapitch.domain.model.PlaybackSettings
+import app.zapitch.domain.model.Profile
+import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.model.Programme
+import app.zapitch.domain.model.Progress
+import app.zapitch.domain.model.ProviderAccount
+import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.Season
+import app.zapitch.domain.model.Source
+import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.Sport
+import app.zapitch.domain.model.StreamLocation
+import app.zapitch.domain.model.StreamSpec
+import app.zapitch.domain.model.Title
+import app.zapitch.domain.model.TitleCategory
+import app.zapitch.domain.model.TitleCategoryKey
+import app.zapitch.domain.model.TitleDetails
+import app.zapitch.domain.model.TitleKey
+import app.zapitch.domain.model.TitleKind
+import app.zapitch.domain.model.Variant
+import app.zapitch.domain.port.AccountVault
+import app.zapitch.domain.port.CatalogReader
+import app.zapitch.domain.port.CatalogSource
+import app.zapitch.domain.port.CatalogWriter
+import app.zapitch.domain.port.Clock
+import app.zapitch.domain.port.FollowStore
+import app.zapitch.domain.port.GroupSelection
+import app.zapitch.domain.port.GuideReader
+import app.zapitch.domain.port.OnDemandSource
+import app.zapitch.domain.port.PlaybackSettingsStore
+import app.zapitch.domain.port.ProfileStore
+import app.zapitch.domain.port.SourceStore
+import app.zapitch.domain.port.TitleReader
+import app.zapitch.domain.port.TitleWriter
+import app.zapitch.domain.port.UserLibrary
+import app.zapitch.domain.port.WatchStore
+import app.zapitch.domain.usecase.AddSource
+import app.zapitch.domain.usecase.ObserveStations
+import app.zapitch.domain.usecase.RefreshSource
+import app.zapitch.domain.usecase.RefreshStaleSources
+import app.zapitch.domain.usecase.RemoveSource
+import app.zapitch.presentation.guide.GuideNow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+
+internal val testAccount = ProviderAccount.Xtream("http://tv.example", "user", "s3cret")
+internal val testSource = SourceId(1)
+internal val testCategory = CategoryKey(testSource, "10")
+
+internal fun testKey(id: Long) = ChannelKey(testSource, id)
+
+internal fun testChannel(id: Long) = Channel(testKey(id), "Channel $id", null, null, 0, StreamSpec("$id"))
+
+/** One station in several qualities, best first. */
+internal fun testStation(
+    name: String,
+    vararg ids: Long,
+) = ids.mapIndexed { index, id ->
+    testChannel(id).copy(name = "$name ${QUALITIES[index]}", variant = Variant("US/$name", QUALITIES[index], 9 - index))
+}
+
+private val QUALITIES = listOf("4K", "FHD", "HD", "SD")
+
+/** An in-memory app: every store, wired to real use cases. */
+internal class FakeWorld(
+    initialChannels: List<Channel> = emptyList(),
+) {
+    var now = 1_000_000_000L
+    val provider = FakeProvider()
+    val sources = FakeSources()
+    val profiles = FakeProfiles()
+    val vault = FakeVault()
+    val catalog = FakeCatalog(initialChannels, sources)
+    val clock = Clock { now }
+    val guide = FakeGuide()
+    val guideNow = GuideNow(guide, clock)
+    val settings = FakeSettings()
+    val observeStations = ObserveStations(catalog, catalog, settings)
+    val refresh = RefreshSource(provider, catalog, vault, clock)
+    val refreshStale = RefreshStaleSources(sources, refresh, clock)
+    val addSource = AddSource(provider, sources, profiles, vault, refresh)
+    val removeSource = RemoveSource(sources, vault)
+}
+
+internal class FakeProvider : CatalogSource {
+    var failure: Exception? = null
+    var authentications = 0
+    var loads = 0
+
+    override suspend fun authenticate(account: ProviderAccount): ProviderAccount {
+        authentications++
+        failure?.let { throw it }
+        return account
+    }
+
+    override suspend fun relocate(
+        account: ProviderAccount,
+        address: String,
+    ): ProviderAccount {
+        failure?.let { throw it }
+        return (account as ProviderAccount.Xtream).copy(baseUrl = address)
+    }
+
+    override suspend fun load(
+        account: ProviderAccount,
+        onBatch: (List<CatalogChannel>) -> Unit,
+    ): List<CatalogCategory> {
+        loads++
+        failure?.let { throw it }
+        onBatch((1L..3L).map { CatalogChannel(it, listOf("10"), "Channel $it", stream = StreamSpec("$it")) })
+        return listOf(CatalogCategory("10", "US| SPORTS", "US"))
+    }
+}
+
+internal class FakeSources : SourceStore {
+    val all = MutableStateFlow(emptyList<Source>())
+    private var nextId = 1L
+
+    override fun sources(): Flow<List<Source>> = all
+
+    override suspend fun create(name: String): SourceId {
+        val id = SourceId(nextId++)
+        all.update { it + Source(id, name, 0) }
+        return id
+    }
+
+    override suspend fun rename(
+        source: SourceId,
+        name: String,
+    ) = all.update { list -> list.map { if (it.id == source) it.copy(name = name) else it } }
+
+    override suspend fun remove(source: SourceId) = all.update { list -> list.filter { it.id != source } }
+}
+
+internal class FakeProfiles : ProfileStore {
+    val all = MutableStateFlow(emptyList<Profile>())
+    private var nextId = 1L
+
+    override fun profiles(): Flow<List<Profile>> = all
+
+    override suspend fun create(
+        name: String,
+        color: ProfileColor,
+        sources: Set<SourceId>,
+    ): ProfileId {
+        val id = ProfileId(nextId++)
+        all.update { it + Profile(id, name, color, sources) }
+        return id
+    }
+
+    override suspend fun update(profile: Profile) =
+        all.update { list -> list.map { if (it.id == profile.id) profile else it } }
+
+    override suspend fun remove(profile: ProfileId) = all.update { list -> list.filter { it.id != profile } }
+}
+
+internal class FakeVault : AccountVault {
+    val accounts = mutableMapOf<SourceId, ProviderAccount>()
+
+    override suspend fun load(source: SourceId) = accounts[source]
+
+    override suspend fun save(
+        source: SourceId,
+        account: ProviderAccount,
+    ) {
+        accounts[source] = account
+    }
+
+    override suspend fun remove(source: SourceId) {
+        accounts -= source
+    }
+}
+
+internal class FakeCatalog(
+    initial: List<Channel>,
+    private val sources: FakeSources,
+) : CatalogReader,
+    CatalogWriter,
+    UserLibrary {
+    private val channels = MutableStateFlow(initial)
+    val categories =
+        MutableStateFlow(if (initial.isEmpty()) emptyList() else listOf(Category(testCategory, "US| NEWS", "US")))
+    private val favorites = MutableStateFlow(emptySet<ChannelKey>())
+    val chosen = MutableStateFlow(emptySet<ChannelKey>())
+    private val recent = MutableStateFlow(emptyList<Long>())
+    val watched: List<Long> get() = recent.value
+    val searches = mutableListOf<String>()
+
+    override fun visibleCategories(): Flow<List<Category>> = categories
+
+    override fun channels(query: ChannelQuery): Flow<List<Channel>> {
+        if (query is ChannelQuery.Search) searches += query.text
+        return combine(channels, favorites, recent) { all, favorite, _ ->
+            all.filter {
+                when (query) {
+                    is ChannelQuery.InCategory -> query.category == testCategory
+                    is ChannelQuery.Search -> query.text in it.name
+                    is ChannelQuery.Exactly -> it.key in query.channels
+                    is ChannelQuery.WithGuide -> it.guideId != null && query.group == "US"
+                    ChannelQuery.Favorites -> it.key in favorite
+                    ChannelQuery.Recent -> it.key.id in watched
+                }
+            }
+        }
+    }
+
+    override suspend fun variantsOf(channels: List<Channel>): List<Channel> {
+        val stems = channels.mapNotNull { it.variant?.stem }.toSet()
+        return this.channels.value.filter { it.variant?.stem in stems }
+    }
+
+    override fun chosenVariants(): Flow<Set<ChannelKey>> = chosen
+
+    override suspend fun chooseVariant(channel: Channel) = chosen.update { it + channel.key }
+
+    override suspend fun replace(
+        source: SourceId,
+        categories: List<CatalogCategory>,
+        channels: List<CatalogChannel>,
+        atEpochMillis: Long,
+    ) {
+        this.categories.value = categories.map { Category(CategoryKey(source, it.id), it.name, it.group) }
+        this.channels.value = channels.map { testChannel(it.id).copy(key = ChannelKey(source, it.id)) }
+        sources.all.update { list ->
+            list.map { if (it.id == source) it.copy(refreshedAtEpochMillis = atEpochMillis) else it }
+        }
+    }
+
+    override fun favorites(): Flow<Set<ChannelKey>> = favorites
+
+    override suspend fun setFavorite(
+        channel: ChannelKey,
+        favorite: Boolean,
+    ) = favorites.update { if (favorite) it + channel else it - channel }
+
+    override suspend fun markWatched(
+        channel: ChannelKey,
+        atEpochMillis: Long,
+    ) {
+        recent.update { it + channel.id }
+    }
+
+    override suspend fun forgetWatched(channels: Set<ChannelKey>) =
+        recent.update { all -> all - channels.map { it.id }.toSet() }
+
+    override suspend fun forgetEverythingWatched() = recent.update { emptyList() }
+}
+
+internal class FakeSettings : PlaybackSettingsStore {
+    override val settings = MutableStateFlow(PlaybackSettings())
+
+    override fun update(settings: PlaybackSettings) {
+        this.settings.value = settings
+    }
+}
+
+internal class FakeGroups : GroupSelection {
+    private val all =
+        MutableStateFlow(listOf("US", "UK").map { CategoryGroup(testSource, it, 1, selected = false) })
+
+    override fun groups(): Flow<List<CategoryGroup>> = all
+
+    override suspend fun setSelected(
+        group: CategoryGroup,
+        selected: Boolean,
+    ) = all.update { list -> list.map { if (it.name == group.name) it.copy(selected = selected) else it } }
+
+    override suspend fun clearSelection() = all.update { list -> list.map { it.copy(selected = false) } }
+}
+
+internal class FakeFollows : FollowStore {
+    val state = MutableStateFlow(Follows())
+
+    override fun follows(): Flow<Follows> = state
+
+    override suspend fun setTeam(
+        team: String,
+        followed: Boolean,
+    ) = state.update { it.copy(teams = if (followed) it.teams + team else it.teams - team) }
+
+    override suspend fun setSport(
+        sport: Sport,
+        followed: Boolean,
+    ) = state.update { it.copy(sports = if (followed) it.sports + sport else it.sports - sport) }
+}
+
+internal fun testTitle(
+    id: Long,
+    kind: TitleKind = TitleKind.Movie,
+) = Title(TitleKey(testSource, kind, id), "Title $id", extension = "mkv")
+
+/** Two seasons of two episodes, numbered 11, 12, 21 and 22. */
+internal val testSeasons =
+    listOf(1, 2).map { season ->
+        Season(season, listOf(1, 2).map { Episode(season * 10L + it, season, it, "E$it", "mp4") })
+    }
+
+/** Movies and shows, from the provider to the profile. */
+internal class FakeTitles :
+    TitleReader,
+    TitleWriter,
+    WatchStore,
+    OnDemandSource {
+    val categories = MutableStateFlow(emptyList<TitleCategory>())
+    val titles = MutableStateFlow(emptyMap<String, List<Title>>())
+    val complete = MutableStateFlow(false)
+    val loadedAt = mutableMapOf<String?, Long>()
+    val requested = mutableListOf<String>()
+    var failure: ProviderException? = null
+    var details = TitleDetails("Plot")
+    val watched = MutableStateFlow(emptyList<ContinueItem>())
+    val kept = MutableStateFlow(emptyList<Title>())
+
+    override fun categories(kind: TitleKind): Flow<List<TitleCategory>> = categories
+
+    override fun titles(category: TitleCategoryKey): Flow<List<Title>> = titles.map { it[category.id].orEmpty() }
+
+    override fun search(
+        text: String,
+        kinds: Set<TitleKind>,
+    ): Flow<List<Title>> = titles.map { all -> all.values.flatten().filter { text in it.name && it.key.kind in kinds } }
+
+    override suspend fun find(key: TitleKey): Title? =
+        titles.value.values
+            .flatten()
+            .firstOrNull { it.key == key }
+
+    override fun isComplete(kind: TitleKind): Flow<Boolean> = complete
+
+    override suspend fun loadedAt(
+        source: SourceId,
+        kind: TitleKind,
+        categoryId: String?,
+    ) = loadedAt[categoryId] ?: 0
+
+    override suspend fun replaceCategories(
+        source: SourceId,
+        kind: TitleKind,
+        categories: List<CatalogCategory>,
+        atEpochMillis: Long,
+    ) {
+        this.categories.value =
+            categories.map { TitleCategory(TitleCategoryKey(source, kind, it.id), it.name, it.group) }
+        loadedAt[null] = atEpochMillis
+    }
+
+    override suspend fun replaceTitles(
+        category: TitleCategoryKey,
+        titles: List<CatalogTitle>,
+        atEpochMillis: Long,
+    ) {
+        this.titles.update { all -> all + (category.id to titles.map { testTitle(it.id, category.kind) }) }
+        loadedAt[category.id] = atEpochMillis
+    }
+
+    override fun addTitles(
+        source: SourceId,
+        kind: TitleKind,
+        titles: List<CatalogTitle>,
+    ) = this.titles.update { all -> all + ("$kind" to titles.map { testTitle(it.id, kind) }) }
+
+    override suspend fun markComplete(
+        source: SourceId,
+        kind: TitleKind,
+        atEpochMillis: Long,
+    ) {
+        complete.value = true
+    }
+
+    override suspend fun titleCategories(
+        account: ProviderAccount,
+        kind: TitleKind,
+    ): List<CatalogCategory> {
+        requested += "categories"
+        failure?.let { throw it }
+        return listOf("A" to "EN", "B" to "EN", "C" to "FR").map { (id, group) -> CatalogCategory(id, id, group) }
+    }
+
+    override suspend fun titles(
+        account: ProviderAccount,
+        kind: TitleKind,
+        categoryId: String?,
+        onBatch: (List<CatalogTitle>) -> Unit,
+    ) {
+        requested += categoryId ?: "everything"
+        failure?.let { throw it }
+        onBatch(listOf(CatalogTitle(1, listOfNotNull(categoryId), "x")))
+    }
+
+    override suspend fun details(
+        account: ProviderAccount,
+        kind: TitleKind,
+        id: Long,
+    ): TitleDetails {
+        requested += "details"
+        failure?.let { throw it }
+        return details
+    }
+
+    override suspend fun locate(
+        account: ProviderAccount,
+        kind: TitleKind,
+        id: Long,
+        extension: String,
+    ) = StreamLocation("$kind/$id.$extension")
+
+    override fun continueWatching(): Flow<List<ContinueItem>> = watched
+
+    override fun history(): Flow<List<ContinueItem>> = watched
+
+    override suspend fun forget(title: TitleKey) = watched.update { all -> all.filter { it.playable.title != title } }
+
+    override suspend fun forgetEverything() = watched.update { emptyList() }
+
+    override fun progressOf(title: TitleKey): Flow<Map<Long?, Progress>> =
+        watched.map { all ->
+            all.filter { it.playable.title == title }.associate { it.playable.episode to it.progress }
+        }
+
+    override suspend fun progress(playable: PlayableKey) =
+        watched.value.firstOrNull { it.playable == playable }?.progress
+
+    override suspend fun record(
+        item: ContinueItem,
+        atEpochMillis: Long,
+    ) = watched.update { all -> listOf(item) + all.filter { it.playable != item.playable } }
+
+    override fun myList(): Flow<List<Title>> = kept
+
+    override suspend fun setInMyList(
+        title: Title,
+        kept: Boolean,
+        atEpochMillis: Long,
+    ) = this.kept.update { if (kept) it + title else it - title }
+}
+
+/** Programmes by guide id, all of one source. */
+internal class FakeGuide : GuideReader {
+    val programmes = MutableStateFlow(emptyMap<String, List<Programme>>())
+    val requested = mutableListOf<Set<GuideKey>>()
+
+    override fun changes(): Flow<Unit> = programmes.map {}
+
+    override suspend fun programmes(
+        channels: Set<GuideKey>,
+        fromMillis: Long,
+        toMillis: Long,
+    ): Map<GuideKey, List<Programme>> {
+        requested += channels
+        return channels
+            .associateWith { key ->
+                programmes.value[key.id].orEmpty().filter { it.endMillis > fromMillis && it.startMillis < toMillis }
+            }.filterValues { it.isNotEmpty() }
+    }
+
+    override suspend fun groups(
+        fromMillis: Long,
+        toMillis: Long,
+    ): List<String> = if (covered(fromMillis, toMillis).isEmpty()) emptyList() else listOf("US")
+
+    override suspend fun covered(
+        fromMillis: Long,
+        toMillis: Long,
+    ): Set<GuideKey> =
+        programmes.value.keys
+            .map { GuideKey(testSource, it) }
+            .toSet()
+}

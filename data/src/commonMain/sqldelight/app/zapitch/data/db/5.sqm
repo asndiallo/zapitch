@@ -1,0 +1,19 @@
+CREATE TABLE programme (
+  sourceId INTEGER NOT NULL,
+  -- Programmes being loaded have the next version, so nobody sees half a guide.
+  version INTEGER NOT NULL,
+  guideId TEXT NOT NULL,
+  startAt INTEGER NOT NULL,
+  endAt INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  PRIMARY KEY (sourceId, version, guideId, startAt)
+) WITHOUT ROWID;
+
+CREATE TABLE guide (
+  sourceId INTEGER NOT NULL PRIMARY KEY,
+  version INTEGER NOT NULL,
+  loadedAt INTEGER NOT NULL
+);
+
+UPDATE channel SET guideId = lower(trim(guideId)) WHERE guideId IS NOT NULL;

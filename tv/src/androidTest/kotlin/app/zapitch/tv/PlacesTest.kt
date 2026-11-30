@@ -1,0 +1,533 @@
+package app.zapitch.tv
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.zapitch.domain.model.Category
+import app.zapitch.domain.model.CategoryGroup
+import app.zapitch.domain.model.CategoryKey
+import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.Fixture
+import app.zapitch.domain.model.Follows
+import app.zapitch.domain.model.PlayableKey
+import app.zapitch.domain.model.PlaybackSettings
+import app.zapitch.domain.model.Profile
+import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.model.Programme
+import app.zapitch.domain.model.Progress
+import app.zapitch.domain.model.Source
+import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.Sport
+import app.zapitch.domain.model.Title
+import app.zapitch.domain.model.TitleCategory
+import app.zapitch.domain.model.TitleCategoryKey
+import app.zapitch.domain.model.TitleKey
+import app.zapitch.domain.model.TitleKind
+import app.zapitch.presentation.browse.ChannelBrowserUiState
+import app.zapitch.presentation.common.Operation
+import app.zapitch.presentation.groups.GroupSection
+import app.zapitch.presentation.guide.GuideCursor
+import app.zapitch.presentation.guide.GuideRow
+import app.zapitch.presentation.guide.GuideTab
+import app.zapitch.presentation.guide.GuideUiState
+import app.zapitch.presentation.home.HomeUiState
+import app.zapitch.presentation.library.LibraryShelf
+import app.zapitch.presentation.library.LibraryUiState
+import app.zapitch.presentation.ondemand.TitleBrowserUiState
+import app.zapitch.presentation.search.SearchUiState
+import app.zapitch.presentation.source.SourcesUiState
+import app.zapitch.presentation.sports.FixtureFilter
+import app.zapitch.presentation.sports.FixtureRow
+import app.zapitch.presentation.sports.SportsUiState
+import app.zapitch.tv.platform.AppVersion
+import app.zapitch.tv.ui.groups.GroupsPane
+import app.zapitch.tv.ui.guide.GuideMoves
+import app.zapitch.tv.ui.guide.GuidePlace
+import app.zapitch.tv.ui.home.HomePlace
+import app.zapitch.tv.ui.library.HistoryActions
+import app.zapitch.tv.ui.library.LibraryPlace
+import app.zapitch.tv.ui.live.ChannelBrowser
+import app.zapitch.tv.ui.ondemand.TitleBrowser
+import app.zapitch.tv.ui.profile.ProfilesPane
+import app.zapitch.tv.ui.search.SearchPlace
+import app.zapitch.tv.ui.settings.AboutPane
+import app.zapitch.tv.ui.settings.PlaybackPane
+import app.zapitch.tv.ui.settings.SettingsPlace
+import app.zapitch.tv.ui.settings.SettingsTopic
+import app.zapitch.tv.ui.shell.Place
+import app.zapitch.tv.ui.shell.ShellScreen
+import app.zapitch.tv.ui.source.SourcesPane
+import app.zapitch.tv.ui.sports.FollowsPane
+import app.zapitch.tv.ui.sports.SportsPlace
+import app.zapitch.tv.ui.sports.SportsTab
+import app.zapitch.tv.ui.theme.ZapitchTheme
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Every place is fully usable with a remote. */
+@RunWith(AndroidJUnit4::class)
+class PlacesTest : RemoteTest() {
+    private val events = mutableListOf<String>()
+    private val profile = Profile(ProfileId(1), "Me", ProfileColor.Lime, emptySet())
+    private val fixtures =
+        (1..9).map {
+            Fixture(
+                "$it",
+                "Home $it – Away $it",
+                listOf("Home $it", "Away $it"),
+                Sport.Soccer,
+                null,
+                listOf(channel(1)),
+            )
+        }
+
+    private fun titles(count: Int) =
+        (1L..count).map { Title(TitleKey(SourceId(1), TitleKind.Movie, it), "Title $it", year = 2020) }
+
+    private fun showIn(
+        place: Place,
+        content: @Composable () -> Unit,
+    ) = show { ShellScreen(place, profile, inFront = true, {}, {}) { content() } }
+
+    @Test
+    fun homeRowsAreReachableAndRememberTheirCard() {
+        showIn(Place.Home) {
+            HomePlace(
+                HomeUiState(loaded = true, fixtures.take(3), emptyList(), stations(4), stations(6)),
+                onFixture = { events += it.title },
+                onContinue = {},
+                onPlay = { _, station -> events += station.name },
+                onToggleFavorite = {},
+                onBrowse = {},
+                onFollow = {},
+            )
+        }
+        assertFocused("Home 1 – Away 1")
+        press(listOf(right, ok, down, ok))
+        press(listOf(up))
+        assertFocused("Home 2 – Away 2")
+        assertEquals("Home 2 – Away 2", events.first())
+        assertEquals(2, events.size)
+    }
+
+    @Test
+    fun anEmptyHomePointsSomewhere() {
+        showIn(Place.Home) {
+            HomePlace(
+                HomeUiState(loaded = true),
+                {},
+                {},
+                { _, _ -> },
+                {},
+                { events += "browse" },
+                { events += "follow" },
+            )
+        }
+        assertFocused("Browse Live TV")
+        press(listOf(ok, right, ok))
+        assertEquals(listOf("browse", "follow"), events)
+    }
+
+    @Test
+    fun liveTvGoesFromCountryToCategoryToChannel() {
+        val categories = listOf("News", "Kids").map { Category(CategoryKey(SourceId(1), it), it, "US") }
+        showIn(Place.LiveTv) {
+            ChannelBrowser(
+                ChannelBrowserUiState(true, listOf("US", "UK"), "US", categories, categories.first().key, stations(30)),
+                lastPlayed = null,
+                onGroup = { events += it },
+                onCategory = { events += it.name },
+                onPlay = { _, station -> events += station.name },
+                onToggleFavorite = {},
+            )
+        }
+        assertFocused("US")
+        press(listOf(right, ok, down))
+        assertFocused("News")
+        press(listOf(down, ok, right, ok))
+        assertEquals(listOf("UK", "Kids"), events.take(2))
+        assertEquals(true, events.last().startsWith("Channel"))
+        press(listOf(left))
+        assertFocused("Kids")
+    }
+
+    @Test
+    fun sportsShowsEventsFirstAndChannelsInTheirOwnTab() {
+        var tab by mutableStateOf(SportsTab.LiveNow)
+        val state =
+            SportsUiState(
+                loaded = true,
+                filters = listOf(FixtureFilter.All, FixtureFilter.OfSport(Sport.Soccer)),
+                rows = fixtures.map { FixtureRow(it, followed = false, live = true) },
+            )
+        showIn(Place.Sports) {
+            SportsPlace(
+                state,
+                tab,
+                onTab = { tab = it },
+                onFilter = { events += "filter" },
+                onOpen = { events += it.title },
+                channels = { LibraryPlace(LibraryUiState(), null, {}, {}, {}, {}, HistoryActions({}, {}, {})) },
+            )
+        }
+        assertFocused("Live now (0)")
+        press(listOf(down, right, ok, down, ok))
+        assertEquals(listOf("filter", "Home 1 – Away 1"), events)
+        press(listOf(up, up))
+        press(listOf(right, right, right, ok))
+        assertEquals(SportsTab.Channels, tab)
+    }
+
+    @Test
+    fun searchResultsAreReachable() {
+        showIn(Place.Search) {
+            SearchPlace(
+                SearchUiState("", fixtures.take(1), titles(1), stations(2), missing = setOf(TitleKind.Movie)),
+                {},
+                onFixture = { events += it.title },
+                onTitle = { events += it.name },
+                onLoadEverything = { events += "everything" },
+                onPlay = { events += it.name },
+                onToggleFavorite = {},
+            )
+        }
+        assertFocused("Team, event, movie, show or channel")
+        press(List(5) { listOf(down, ok) }.flatten())
+        assertEquals(listOf("Home 1 – Away 1", "Title 1", "Channel 1", "Channel 2", "everything"), events)
+    }
+
+    @Test
+    fun libraryHasShelvesAndChannels() {
+        showIn(Place.Library) {
+            LibraryPlace(
+                LibraryUiState(true, LibraryShelf.Favorites, stations(3)),
+                lastPlayed = null,
+                onShelf = { events += it.name },
+                onPlay = { events += it.name },
+                onToggleFavorite = {},
+                onTitle = {},
+                history = HistoryActions({}, {}, {}),
+            )
+        }
+        assertFocused("Favorites")
+        press(listOf(right, ok, down, ok))
+        assertEquals(listOf("MyList", "Channel 1"), events)
+    }
+
+    @Test
+    fun settingsTopicsOpenBesideTheList() {
+        var topic by mutableStateOf(SettingsTopic.Profiles)
+        showIn(Place.Settings) {
+            SettingsPlace(topic, { topic = it }) { shown ->
+                when (shown) {
+                    SettingsTopic.Profiles -> ProfilesPane(listOf(profile), { events += "edit" }, { events += "add" })
+                    SettingsTopic.Sources -> Sources()
+                    SettingsTopic.Countries -> Countries()
+                    SettingsTopic.Follows -> FollowsPane(Follows(), {}, {}, { events += it.name })
+                    SettingsTopic.Playback -> PlaybackPane(PlaybackSettings(), { events += "start" }, {}, {}, {})
+                    SettingsTopic.About -> AboutPane(AppVersion("1", 1))
+                }
+            }
+        }
+        assertFocused("Profiles")
+        listOf("edit", "add-source", "US", "Soccer", "start").forEachIndexed { index, expected ->
+            press(List(index) { down } + ok)
+            press(listOf(right))
+            press(listOf(ok))
+            assertEquals(expected, events.last())
+            press(listOf(left))
+            assertFocused(compose.activity.getString(SettingsTopic.entries[index].label))
+            press(List(index) { up })
+        }
+    }
+
+    @Composable
+    private fun Sources() =
+        SourcesPane(
+            SourcesUiState(listOf(Source(SourceId(1), "A", 0), Source(SourceId(2), "B", 0))),
+            onAdd = { events += "add-source" },
+            onEdit = { events += "edit ${it.value}" },
+            onRefresh = { events += "refresh ${it.value}" },
+            onRemove = { events += "remove ${it.value}" },
+        )
+
+    @Composable
+    private fun Countries() {
+        val groups = listOf("US", "UK").map { CategoryGroup(SourceId(1), it, 3, selected = false) }
+        GroupsPane(listOf(GroupSection("S", groups)), { events += it.name }, { events += "US" })
+    }
+
+    @Test
+    fun everySourceActionIsReachableAndRemoveIsNeverFirst() {
+        showIn(Place.Settings) { Sources() }
+        assertFocused("Add source")
+        press(listOf(ok, down))
+        assertFocused("Edit")
+        press(listOf(ok, right, ok, right, ok))
+        assertEquals(listOf("add-source", "edit 1", "refresh 1", "remove 1"), events)
+        press(listOf(down))
+        assertFocused("Edit")
+        press(listOf(ok, right, ok, right, ok))
+        assertEquals(listOf("edit 2", "refresh 2", "remove 2"), events.takeLast(3))
+    }
+
+    @Test
+    fun followedTeamsCanBeRemoved() {
+        showIn(Place.Settings) {
+            FollowsPane(Follows(teams = setOf("Arsenal")), {}, { events += it }, {})
+        }
+        assertFocused("Soccer")
+        press(listOf(right) + List(2) { down } + ok)
+        assertEquals(listOf("Arsenal"), events)
+    }
+
+    @Test
+    fun moviesGoFromLanguageToCategoryToPoster() {
+        val categories =
+            listOf(
+                "Drama",
+                "Comedy",
+            ).map { TitleCategory(TitleCategoryKey(SourceId(1), TitleKind.Movie, it), it, "EN") }
+        showIn(Place.Movies) {
+            TitleBrowser(
+                "Movies",
+                TitleBrowserUiState(
+                    listOf("EN", "FR"),
+                    "EN",
+                    categories,
+                    categories.first().key,
+                    titles(40),
+                    Operation.Done,
+                ),
+                onGroup = { events += it },
+                onCategory = { events += it.name },
+                onOpen = { events += it.name },
+                onSearch = { events += "search ${it.name}" },
+            )
+        }
+        assertFocused("EN")
+        press(listOf(right, ok, down))
+        assertFocused("Search")
+        press(listOf(ok, down))
+        press(listOf(down, ok, right, ok))
+        assertEquals(listOf("FR", "search Drama", "Comedy"), events.take(3))
+        assertEquals(true, events.last().startsWith("Title"))
+        press(listOf(down, down, down))
+        press(listOf(ok))
+        assertEquals(true, events.last().startsWith("Title"))
+        press(listOf(left))
+        assertFocused("Comedy")
+    }
+
+    @Test
+    fun continueWatchingComesBeforeChannels() {
+        val item =
+            ContinueItem(
+                PlayableKey(titles(1).single().key),
+                "Title 1",
+                null,
+                progress = Progress(50_000, 100_000),
+            )
+        showIn(Place.Home) {
+            HomePlace(
+                HomeUiState(loaded = true, unfinished = listOf(item), recent = stations(2)),
+                onFixture = {},
+                onContinue = { events += it.name },
+                onPlay = { _, station -> events += station.name },
+                onToggleFavorite = {},
+                onBrowse = {},
+                onFollow = {},
+            )
+        }
+        press(listOf(ok, down, ok))
+        assertEquals(listOf("Title 1", "Channel 1"), events)
+    }
+
+    private var history by mutableStateOf(LibraryUiState())
+
+    private fun showHistory() {
+        val watched =
+            titles(2).map { ContinueItem(PlayableKey(it.key), it.name, null, progress = Progress(50_000, 100_000)) }
+        history = LibraryUiState(true, LibraryShelf.History, stations(2), watched = watched)
+        showIn(Place.Library) {
+            LibraryPlace(
+                history,
+                lastPlayed = null,
+                onShelf = {},
+                onPlay = { events += it.name },
+                onToggleFavorite = {},
+                onTitle = { events += "title ${it.id}" },
+                history =
+                    HistoryActions(
+                        onForgetStation = { gone ->
+                            events += "forget ${gone.name}"
+                            history = history.copy(stations = history.stations.filter { it.station != gone })
+                        },
+                        onForgetTitle = { gone ->
+                            events += "forget ${gone.id}"
+                            history = history.copy(watched = history.watched.filter { it.playable.title != gone })
+                        },
+                        onClear = { events += "clear" },
+                    ),
+            )
+        }
+    }
+
+    @Test
+    fun historyIsRemovedRowByRowOnTheSecondPress() {
+        showHistory()
+        press(listOf(down, ok, right))
+        assertFocused("Remove")
+        press(listOf(ok))
+        assertFocused("Press again")
+        press(listOf(ok))
+        assertFocused("Remove")
+        press(listOf(ok, ok))
+        assertFocused("Remove")
+        press(listOf(ok, ok, ok, ok))
+        assertEquals(
+            listOf("title 1", "forget 1", "forget 2", "forget Channel 1", "forget Channel 2"),
+            events,
+        )
+        assertEquals(true, history.isEmpty)
+        assertFocused("Favorites")
+    }
+
+    @Test
+    fun movingAwayCallsOffARemoval() {
+        showHistory()
+        press(listOf(down, right, ok, down, up, ok))
+        assertFocused("Press again")
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Test
+    fun clearingHistoryTakesTwoPresses() {
+        showHistory()
+        press(listOf(down, right, up))
+        assertFocused("Clear all")
+        press(listOf(ok))
+        assertEquals(emptyList<String>(), events)
+        press(listOf(ok))
+        assertEquals(listOf("clear"), events)
+    }
+
+    private val halfHour = 1_800_000L
+
+    private fun programme(
+        title: String,
+        start: Int,
+        halfHours: Int,
+    ) = Programme(title, "About $title", start * halfHour, (start + halfHours) * halfHour)
+
+    private var guide by mutableStateOf(GuideUiState())
+
+    private fun showGuide() {
+        val rows =
+            stations(3).map { GuideRow(it.station, listOf(programme("News", 0, 1), programme("Film", 1, 4))) }
+        guide = GuideUiState(true, listOf(GuideTab(), GuideTab("US")), GuideTab(), rows, GuideCursor(0, 0, 0))
+
+        fun move(
+            can: Boolean,
+            next: GuideCursor,
+        ): Boolean {
+            if (can) guide = guide.copy(cursor = next)
+            return can
+        }
+        showIn(Place.Guide) {
+            val at = guide.cursor
+            GuidePlace(
+                guide,
+                GuideMoves(
+                    up = { move(at.row > 0, at.copy(row = at.row - 1)) },
+                    down = { move(true, at.copy(row = minOf(at.row + 1, 2))) },
+                    left = { move(at.timeMillis > 0, at.copy(timeMillis = 0)) },
+                    right = { move(true, at.copy(timeMillis = halfHour)) },
+                ),
+                onTab = { events += it.group.orEmpty() },
+                onRefresh = { events += "refresh" },
+                onPlay = { events += it.name },
+            )
+        }
+    }
+
+    @Test
+    fun theGuideMovesByProgrammeAndLeavesAtItsEdges() {
+        showGuide()
+        assertFocused("Favorites")
+        press(listOf(right, ok, down))
+        assertFocused("Channel 1, News")
+        press(listOf(right))
+        assertFocused("Channel 1, Film")
+        press(listOf(down, ok))
+        assertFocused("Channel 2, Film")
+        assertEquals(listOf("US", "Channel 2"), events)
+        press(listOf(up, up))
+        assertFocused("US")
+        press(listOf(down, left))
+        assertFocused("Channel 1, News")
+        press(listOf(left))
+        assertFocused("Guide")
+    }
+
+    @Test
+    fun anEmptyGuideCanBeRefreshed() {
+        showIn(Place.Guide) {
+            GuidePlace(
+                GuideUiState(loaded = true),
+                GuideMoves({ false }, { false }, { false }, { false }),
+                onTab = {},
+                onRefresh = { events += "refresh" },
+                onPlay = {},
+            )
+        }
+        assertFocused("Refresh")
+        press(listOf(ok))
+        assertEquals(listOf("refresh"), events)
+    }
+
+    @Test
+    fun aGuideThatIsStillLoadingDoesNotGiveFocusToRefresh() {
+        var state by mutableStateOf(GuideUiState())
+        showIn(Place.Guide) {
+            GuidePlace(
+                state,
+                GuideMoves({ false }, { false }, { false }, { false }),
+                onTab = {},
+                onRefresh = {},
+                onPlay = {},
+            )
+        }
+        compose.mainClock.advanceTimeBy(500)
+        val rows = stations(1).map { GuideRow(it.station) }
+        state = GuideUiState(true, listOf(GuideTab(), GuideTab("US")), GuideTab(), rows)
+        assertFocused("Favorites")
+    }
+
+    @Test
+    fun comingBackToSettingsLandsWhereTheUserWas() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            ZapitchTheme {
+                ShellScreen(Place.Settings, profile, inFront = true, {}, {}) {
+                    SettingsPlace(SettingsTopic.Sources, {}) { Sources() }
+                }
+            }
+        }
+        compose.waitForIdle()
+        press(listOf(down, right, down))
+        assertFocused("Edit")
+        press(listOf(down))
+        assertFocused("Edit")
+        press(listOf(up))
+        restoration.emulateSavedInstanceStateRestore()
+        assertFocused("Edit")
+        press(listOf(up))
+        assertFocused("Add source")
+    }
+}

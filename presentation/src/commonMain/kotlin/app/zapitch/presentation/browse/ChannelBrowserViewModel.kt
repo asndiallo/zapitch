@@ -1,0 +1,119 @@
+package app.zapitch.presentation.browse
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.zapitch.domain.model.Category
+import app.zapitch.domain.model.CategoryKey
+import app.zapitch.domain.model.ChannelKey
+import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.Section
+import app.zapitch.domain.model.Station
+import app.zapitch.domain.port.CatalogReader
+import app.zapitch.domain.port.UserLibrary
+import app.zapitch.domain.usecase.ObserveStations
+import app.zapitch.domain.usecase.ToggleFavorite
+import app.zapitch.presentation.common.StationItem
+import app.zapitch.presentation.common.marked
+import app.zapitch.presentation.guide.GuideNow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+public data class ChannelBrowserUiState(
+    val loaded: Boolean = false,
+    val groups: List<String> = emptyList(),
+    val group: String? = null,
+    val categories: List<Category> = emptyList(),
+    val category: CategoryKey? = null,
+    val stations: List<StationItem> = emptyList(),
+)
+
+/** Country, then category, then channel: three short lists in place of one very long one. */
+public class ChannelBrowserViewModel(
+    section: Section,
+    catalog: CatalogReader,
+    observeStations: ObserveStations,
+    library: UserLibrary,
+    private val toggleFavorite: ToggleFavorite,
+    guide: GuideNow,
+) : ViewModel() {
+    private data class Choice(
+        val group: String? = null,
+        val category: CategoryKey? = null,
+    )
+
+    private data class Place(
+        val groups: List<String>,
+        val group: String?,
+        val categories: List<Category>,
+        val category: CategoryKey?,
+    )
+
+    private val choice = MutableStateFlow(Choice())
+
+    /** A choice that no longer exists, for example after hiding a country, falls back to the first. */
+    private val place: Flow<Place> =
+        combine(catalog.visibleCategories(), choice) { all, choice ->
+            val own = all.filter { it.section == section }
+            val groups = own.map { it.group }.distinct()
+            val group = choice.group?.takeIf { it in groups } ?: groups.firstOrNull()
+            val categories = own.filter { it.group == group }
+            val category = categories.firstOrNull { it.key == choice.category } ?: categories.firstOrNull()
+            Place(groups, group, categories, category?.key)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val stations: Flow<Pair<CategoryKey?, List<Station>>> =
+        place
+            .map { it.category }
+            .distinctUntilChanged()
+            .flatMapLatest { category ->
+                if (category == null) {
+                    flowOf(null to emptyList())
+                } else {
+                    observeStations(ChannelQuery.InCategory(category)).map { category to it }
+                }
+            }
+
+    public val state: StateFlow<ChannelBrowserUiState> =
+        guide
+            .fill(combine(place, stations, library.favorites(), ::uiState), { it.stations }) { state, stations ->
+                state.copy(stations = stations)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MILLIS), ChannelBrowserUiState())
+
+    public fun openGroup(group: String): Unit = choice.update { Choice(group = group) }
+
+    public fun openCategory(category: Category): Unit = choice.update { Choice(category.group, category.key) }
+
+    public fun toggle(station: Station) {
+        viewModelScope.launch { toggleFavorite(station) }
+    }
+
+    private fun uiState(
+        place: Place,
+        stations: Pair<CategoryKey?, List<Station>>,
+        favorites: Set<ChannelKey>,
+    ) = ChannelBrowserUiState(
+        loaded = true,
+        groups = place.groups,
+        group = place.group,
+        categories = place.categories,
+        category = place.category,
+        // Never shows one category's channels under another's name while the next ones load.
+        stations = if (stations.first == place.category) stations.second.marked(favorites) else emptyList(),
+    )
+
+    private companion object {
+        const val KEEP_MILLIS = 5_000L
+    }
+}

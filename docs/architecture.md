@@ -1,0 +1,55 @@
+# Architecture
+
+| Module | Holds | May depend on |
+|---|---|---|
+| `domain` | Models, interfaces (`port`), use cases, reconnect rules | Coroutines only |
+| `data` | Xtream client, SQLite storage | `domain` |
+| `presentation` | View models and UI state | `domain` |
+| `pairing` | QR sign-in: the local form server and its encryption | `presentation` |
+| `tv` | Compose for TV screens, player, keystore, wiring | all of the above |
+
+`domain`, `data` and `presentation` are Kotlin Multiplatform and contain no Android code. Adding Apple targets means
+adding platform code, not rewriting these modules.
+
+`AppContainer` is the composition root: the only class that names concrete implementations.
+
+## Decisions
+
+- **Small interfaces.** For example, `CatalogReader` and `CatalogWriter` are separate, so screens can't write.
+- **Adding a provider** means a `ProviderAccount` type, a `ProviderAdapter` and a `SignInMethod`. The compiler points
+  out every place that must handle it.
+- **Stream URLs are requested for each start**, including reconnects, because portal links expire.
+- **Refresh replaces everything or nothing.** A failed download keeps the previous catalog.
+- **User choices live in separate tables** and survive a refresh.
+- **Errors never carry a URL or cause**, because provider URLs contain the login.
+- **One player, one connection.** It's released when the app leaves the screen. `ReconnectPolicy` alone decides
+  retries of HTTP errors.
+- **The keyboard is detached unless a field is being edited**, because some TV keyboards keep swallowing arrow keys.
+- **QR sign-in stays on the local network.** The TV listens on one private address, only while the code is shown, for
+  one submission and at most five minutes. The form is encrypted with a key that exists only in the QR code, which
+  protects against eavesdropping but not against someone who can alter the page in transit.
+- **A profile can use several sources.** Channel ids are unique only within a source, so keys always include it.
+- **Qualities are grouped strictly.** Same source, same country and the same name apart from quality; event channels
+  never. A missed match leaves a duplicate, while a wrong one would hide a channel. The rules are in `domain/catalog`
+  and run while loading, so browsing stays fast.
+- **Events come from channel names.** Times with a zone are exact. Others use the channel's country and are marked as
+  unclear, and a bare clock time needs another channel to confirm it. A time beats a "LIVE" or "END" label, which are
+  often wrong. The rules are in `domain/sports`.
+- **Events respect hidden countries**, like channels do.
+- **Each place has one job and its own view model.** The shell holds the sidebar, and knows nothing about what places
+  show. `FocusMemory` remembers the focused item, so coming back from the player or an event lands where the user was.
+- **Focus entry is explicit.** The sidebar always opens at the current place, and settings panes at their top.
+- **Movies and shows load as they're opened.** A category loads when it's looked at and is kept for a day. Loading
+  everything, for search, only happens when asked. Kinds of provider without any simply have no categories.
+- **A profile's place in a title is stored with what's needed to show it**, so Home doesn't ask the provider.
+- **Focus never strays.** When the focused item disappears, the shell puts focus back into the place. Don't nest a
+  focusable panel inside another focusable area, or Back first steps out of it.
+- **A guide is read as a stream and kept only for channels the user has.** It's written in short transactions under the
+  next version number, so the previous guide stays until the new one is complete. Readers follow the small `guide`
+  table, because the programmes change hundreds of times while one loads.
+- **The guide grid is one focusable thing with its own cursor**, a row and a moment. Its rules are in `GuideCursor`.
+- **Large downloads take turns** (`LargeWork`), and images have fixed limits, because a TV gives an app little memory.
+- **A guide download never starts while something plays**, and only on its own when that's the setting.
+- **Recordings are addressed by the server's clock**, which is asked for each time, since a source can move. They go on
+  after the listed end, because live events run over.
+- **A source that moves keeps its kind and its id.** The new address must work before the old one is replaced.

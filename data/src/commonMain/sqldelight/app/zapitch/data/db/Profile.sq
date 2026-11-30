@@ -1,0 +1,241 @@
+CREATE TABLE profile (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  color TEXT NOT NULL
+);
+
+CREATE TABLE profileSource (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId)
+) WITHOUT ROWID;
+
+-- What a profile chose is kept apart from the channels, so a refresh never loses it.
+CREATE TABLE selectedGroup (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  PRIMARY KEY (profileId, sourceId, name)
+) WITHOUT ROWID;
+
+CREATE TABLE favorite (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  channelId INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId, channelId)
+) WITHOUT ROWID;
+
+CREATE TABLE recent (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  channelId INTEGER NOT NULL,
+  watchedAt INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId, channelId)
+) WITHOUT ROWID;
+
+CREATE TABLE chosenVariant (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  stem TEXT NOT NULL,
+  channelId INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId, stem)
+) WITHOUT ROWID;
+
+CREATE TABLE followedTeam (
+  profileId INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  PRIMARY KEY (profileId, name)
+) WITHOUT ROWID;
+
+CREATE TABLE followedSport (
+  profileId INTEGER NOT NULL,
+  sport TEXT NOT NULL,
+  PRIMARY KEY (profileId, sport)
+) WITHOUT ROWID;
+
+CREATE VIEW visibleCategory AS
+SELECT profileSource.profileId, category.*
+FROM profileSource
+JOIN category ON category.sourceId = profileSource.sourceId
+WHERE NOT EXISTS (
+    SELECT 1 FROM selectedGroup
+    WHERE selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = category.sourceId
+  )
+  OR category.groupName IN (
+    SELECT selectedGroup.name FROM selectedGroup
+    WHERE selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = category.sourceId
+  );
+
+insertProfile:
+INSERT INTO profile (name, color) VALUES (?, ?);
+
+lastInsertedId:
+SELECT last_insert_rowid();
+
+updateProfile:
+UPDATE profile SET name = :name, color = :color WHERE id = :id;
+
+profiles:
+SELECT profile.id, profile.name, profile.color, profileSource.sourceId
+FROM profile LEFT JOIN profileSource ON profileSource.profileId = profile.id
+ORDER BY profile.id, profileSource.sourceId;
+
+addSource:
+INSERT OR IGNORE INTO profileSource VALUES (?, ?);
+
+removeSources:
+DELETE FROM profileSource WHERE profileId = ?;
+
+deleteProfile:
+DELETE FROM profile WHERE id = ?;
+
+deleteSelectionsOfProfile:
+DELETE FROM selectedGroup WHERE profileId = ?;
+
+deleteFavoritesOfProfile:
+DELETE FROM favorite WHERE profileId = ?;
+
+deleteRecentsOfProfile:
+DELETE FROM recent WHERE profileId = ?;
+
+deleteChosenVariantsOfProfile:
+DELETE FROM chosenVariant WHERE profileId = ?;
+
+deleteChosenVariantsOfSource:
+DELETE FROM chosenVariant WHERE sourceId = ?;
+
+chosenVariants:
+SELECT sourceId, channelId FROM chosenVariant WHERE profileId = ?;
+
+chooseVariant:
+INSERT OR REPLACE INTO chosenVariant VALUES (?, ?, ?, ?);
+
+detachSource:
+DELETE FROM profileSource WHERE sourceId = ?;
+
+deleteSelectionsOfSource:
+DELETE FROM selectedGroup WHERE sourceId = ?;
+
+deleteFavoritesOfSource:
+DELETE FROM favorite WHERE sourceId = ?;
+
+deleteRecentsOfSource:
+DELETE FROM recent WHERE sourceId = ?;
+
+visibleCategories:
+SELECT sourceId, id, name, groupName FROM visibleCategory WHERE profileId = :profileId ORDER BY sourceId, position;
+
+channelsInCategory:
+SELECT channel.* FROM channelCategory
+JOIN channel ON channel.sourceId = channelCategory.sourceId AND channel.id = channelCategory.channelId
+WHERE channelCategory.sourceId = :sourceId AND channelCategory.categoryId = :categoryId
+ORDER BY channel.position;
+
+searchChannels:
+SELECT channel.* FROM profileSource
+JOIN channel ON channel.sourceId = profileSource.sourceId
+WHERE profileSource.profileId = :profileId
+  AND channel.name LIKE :pattern ESCAPE '\'
+  AND EXISTS (
+    SELECT 1 FROM channelCategory
+    JOIN visibleCategory
+      ON visibleCategory.sourceId = channelCategory.sourceId AND visibleCategory.id = channelCategory.categoryId
+    WHERE channelCategory.sourceId = channel.sourceId
+      AND channelCategory.channelId = channel.id
+      AND visibleCategory.profileId = :profileId
+  )
+ORDER BY channel.name LIMIT :max;
+
+broadcasts:
+SELECT channel.*, event.title, event.home, event.away, event.sport, event.startAt, event.startPrecision
+FROM profileSource
+JOIN event ON event.sourceId = profileSource.sourceId
+JOIN channel ON channel.sourceId = event.sourceId AND channel.id = event.channelId
+WHERE profileSource.profileId = :profileId
+  AND EXISTS (
+    SELECT 1 FROM channelCategory
+    JOIN visibleCategory
+      ON visibleCategory.sourceId = channelCategory.sourceId AND visibleCategory.id = channelCategory.categoryId
+    WHERE channelCategory.sourceId = channel.sourceId
+      AND channelCategory.channelId = channel.id
+      AND visibleCategory.profileId = :profileId
+  )
+ORDER BY channel.position;
+
+followedTeams:
+SELECT name FROM followedTeam WHERE profileId = ? ORDER BY name;
+
+followedSports:
+SELECT sport FROM followedSport WHERE profileId = ?;
+
+followTeam:
+INSERT OR IGNORE INTO followedTeam VALUES (?, ?);
+
+unfollowTeam:
+DELETE FROM followedTeam WHERE profileId = ? AND name = ?;
+
+followSport:
+INSERT OR IGNORE INTO followedSport VALUES (?, ?);
+
+unfollowSport:
+DELETE FROM followedSport WHERE profileId = ? AND sport = ?;
+
+deleteFollowedTeams:
+DELETE FROM followedTeam WHERE profileId = ?;
+
+deleteFollowedSports:
+DELETE FROM followedSport WHERE profileId = ?;
+
+favoriteChannels:
+SELECT channel.* FROM favorite
+JOIN profileSource ON profileSource.profileId = favorite.profileId AND profileSource.sourceId = favorite.sourceId
+JOIN channel ON channel.sourceId = favorite.sourceId AND channel.id = favorite.channelId
+WHERE favorite.profileId = :profileId ORDER BY channel.name;
+
+recentChannels:
+SELECT channel.* FROM recent
+JOIN profileSource ON profileSource.profileId = recent.profileId AND profileSource.sourceId = recent.sourceId
+JOIN channel ON channel.sourceId = recent.sourceId AND channel.id = recent.channelId
+WHERE recent.profileId = :profileId ORDER BY recent.watchedAt DESC LIMIT :max;
+
+favorites:
+SELECT sourceId, channelId FROM favorite WHERE profileId = ?;
+
+addFavorite:
+INSERT OR IGNORE INTO favorite VALUES (?, ?, ?);
+
+removeFavorite:
+DELETE FROM favorite WHERE profileId = ? AND sourceId = ? AND channelId = ?;
+
+markWatched:
+INSERT OR REPLACE INTO recent VALUES (?, ?, ?, ?);
+
+keepNewestWatched:
+DELETE FROM recent WHERE profileId = :profileId AND watchedAt < (
+  SELECT watchedAt FROM recent WHERE profileId = :profileId ORDER BY watchedAt DESC LIMIT 1 OFFSET :kept - 1
+);
+
+recentKeys:
+SELECT channelId FROM recent WHERE profileId = ?;
+
+forgetWatched:
+DELETE FROM recent WHERE profileId = ? AND sourceId = ? AND channelId = ?;
+
+groups:
+SELECT category.sourceId, category.groupName, count(*) AS categoryCount,
+  EXISTS (
+    SELECT 1 FROM selectedGroup
+    WHERE selectedGroup.profileId = :profileId
+      AND selectedGroup.sourceId = category.sourceId
+      AND selectedGroup.name = category.groupName
+  ) AS selected
+FROM profileSource JOIN category ON category.sourceId = profileSource.sourceId
+WHERE profileSource.profileId = :profileId
+GROUP BY category.sourceId, category.groupName
+ORDER BY category.sourceId, min(category.position);
+
+selectGroup:
+INSERT OR IGNORE INTO selectedGroup VALUES (?, ?, ?);
+
+deselectGroup:
+DELETE FROM selectedGroup WHERE profileId = ? AND sourceId = ? AND name = ?;

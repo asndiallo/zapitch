@@ -1,0 +1,16 @@
+ALTER TABLE channel ADD COLUMN stem TEXT;
+ALTER TABLE channel ADD COLUMN quality TEXT NOT NULL DEFAULT '';
+ALTER TABLE channel ADD COLUMN qualityRank INTEGER NOT NULL DEFAULT 0;
+
+CREATE INDEX channelByStem ON channel(sourceId, stem);
+
+CREATE TABLE chosenVariant (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  stem TEXT NOT NULL,
+  channelId INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId, stem)
+) WITHOUT ROWID;
+
+-- Qualities are worked out while loading, so every source is due a refresh.
+UPDATE source SET refreshedAt = 0;

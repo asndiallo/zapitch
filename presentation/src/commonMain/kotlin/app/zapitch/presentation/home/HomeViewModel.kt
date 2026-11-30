@@ -1,0 +1,122 @@
+package app.zapitch.presentation.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.zapitch.domain.model.ChannelKey
+import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.Fixture
+import app.zapitch.domain.model.FixtureWindow
+import app.zapitch.domain.model.Follows
+import app.zapitch.domain.model.Profile
+import app.zapitch.domain.model.Station
+import app.zapitch.domain.port.Clock
+import app.zapitch.domain.port.FollowStore
+import app.zapitch.domain.port.UserLibrary
+import app.zapitch.domain.port.WatchStore
+import app.zapitch.domain.sports.FixtureBoard
+import app.zapitch.domain.usecase.ObserveStations
+import app.zapitch.domain.usecase.RefreshStaleSources
+import app.zapitch.domain.usecase.ToggleFavorite
+import app.zapitch.presentation.common.Operation
+import app.zapitch.presentation.common.StationItem
+import app.zapitch.presentation.common.marked
+import app.zapitch.presentation.common.minuteTicks
+import app.zapitch.presentation.common.runOperation
+import app.zapitch.presentation.guide.GuideNow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+public data class HomeUiState(
+    val loaded: Boolean = false,
+    /** On now, for followed teams and then followed sports. */
+    val events: List<Fixture> = emptyList(),
+    val unfinished: List<ContinueItem> = emptyList(),
+    val recent: List<StationItem> = emptyList(),
+    val favorites: List<StationItem> = emptyList(),
+    val refresh: Operation = Operation.Idle,
+) {
+    val isEmpty: Boolean get() = events.isEmpty() && unfinished.isEmpty() && recent.isEmpty() && favorites.isEmpty()
+}
+
+/** What someone most likely came for. */
+public class HomeViewModel(
+    observeStations: ObserveStations,
+    library: UserLibrary,
+    fixtures: Flow<List<Fixture>>,
+    follows: FollowStore,
+    private val board: FixtureBoard,
+    private val clock: Clock,
+    private val toggleFavorite: ToggleFavorite,
+    watch: WatchStore,
+    refreshStale: RefreshStaleSources,
+    profile: Profile,
+    guide: GuideNow,
+) : ViewModel() {
+    private val refresh = MutableStateFlow<Operation>(Operation.Idle)
+
+    private val events: Flow<List<Fixture>> =
+        // Events take a moment to work out, and the rest shouldn't wait for them.
+        combine(fixtures.onStart { emit(emptyList()) }, follows.follows(), minuteTicks(clock), ::eventsFor)
+
+    private val stations: Flow<Pair<List<StationItem>, List<StationItem>>> =
+        combine(
+            observeStations(ChannelQuery.Recent),
+            observeStations(ChannelQuery.Favorites),
+            library.favorites(),
+            ::stationsFor,
+        )
+
+    public val state: StateFlow<HomeUiState> =
+        combine(
+            events,
+            guide.fill(
+                guide.fill(stations, { it.first }) { (_, favorites), recent -> recent to favorites },
+                { it.second },
+            ) { (recent, _), favorites -> recent to favorites },
+            watch.continueWatching(),
+            refresh,
+        ) { events, (recent, favorites), unfinished, refresh ->
+            HomeUiState(loaded = true, events, unfinished, recent, favorites, refresh)
+        }.stateIn(
+            viewModelScope,
+            // An old Home would flash by, and take focus to things about to vanish.
+            SharingStarted.WhileSubscribed(KEEP_MILLIS, replayExpirationMillis = 0),
+            HomeUiState(),
+        )
+
+    init {
+        viewModelScope.launch { runOperation({ refresh.value = it }) { refreshStale(profile) } }
+    }
+
+    public fun toggle(station: Station) {
+        viewModelScope.launch { toggleFavorite(station) }
+    }
+
+    private fun eventsFor(
+        fixtures: List<Fixture>,
+        follows: Follows,
+        now: Long,
+    ): List<Fixture> {
+        val live =
+            fixtures.filter { board.isForYou(it, follows) && board.window(it, now) == FixtureWindow.LiveNow }
+        return board.arrange(live, follows).take(MAX_CARDS)
+    }
+
+    private fun stationsFor(
+        recent: List<Station>,
+        favorites: List<Station>,
+        favoriteKeys: Set<ChannelKey>,
+    ) = recent.take(MAX_CARDS).marked(favoriteKeys) to favorites.take(MAX_CARDS).marked(favoriteKeys)
+
+    private companion object {
+        const val MAX_CARDS = 20
+        const val KEEP_MILLIS = 5_000L
+    }
+}

@@ -1,0 +1,126 @@
+package app.zapitch.tv.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.zapitch.presentation.common.Operation
+import app.zapitch.presentation.groups.GroupsViewModel
+import app.zapitch.presentation.settings.SettingsViewModel
+import app.zapitch.presentation.source.SourceEditorViewModel
+import app.zapitch.presentation.source.SourcesViewModel
+import app.zapitch.presentation.sports.FollowsViewModel
+import app.zapitch.tv.di.AppContainer
+import app.zapitch.tv.di.ProfileServices
+import app.zapitch.tv.ui.groups.GroupsPane
+import app.zapitch.tv.ui.profile.ProfilesPane
+import app.zapitch.tv.ui.settings.AboutPane
+import app.zapitch.tv.ui.settings.PlaybackPane
+import app.zapitch.tv.ui.settings.SettingsPlace
+import app.zapitch.tv.ui.settings.SettingsTopic
+import app.zapitch.tv.ui.source.SourceEditorScreen
+import app.zapitch.tv.ui.source.SourcesPane
+import app.zapitch.tv.ui.sports.FollowsPane
+
+@Composable
+internal fun SettingsEntry(
+    container: AppContainer,
+    services: ProfileServices,
+    topic: SettingsTopic,
+    onTopic: (SettingsTopic) -> Unit,
+    onGo: (Route) -> Unit,
+) {
+    SettingsPlace(topic, onTopic) { shown ->
+        when (shown) {
+            SettingsTopic.Profiles -> Profiles(container, onGo)
+            SettingsTopic.Sources -> Sources(container, onGo)
+            SettingsTopic.Countries -> Countries(container, services)
+            SettingsTopic.Follows -> Follows(services)
+            SettingsTopic.Playback -> Playback(container)
+            SettingsTopic.About -> AboutPane(container.version)
+        }
+    }
+}
+
+@Composable
+private fun Profiles(
+    container: AppContainer,
+    onGo: (Route) -> Unit,
+) {
+    val profiles by remember { container.profiles.profiles() }.collectAsStateWithLifecycle(emptyList())
+    ProfilesPane(
+        profiles = profiles,
+        onEdit = { onGo(Route.EditProfile(it)) },
+        onAdd = { onGo(Route.EditProfile(null)) },
+    )
+}
+
+@Composable
+private fun Sources(
+    container: AppContainer,
+    onGo: (Route) -> Unit,
+) {
+    val viewModel =
+        viewModel(key = "sources") {
+            SourcesViewModel(container.sources, container.refreshSource, container.removeSource)
+        }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    SourcesPane(
+        state = state,
+        onAdd = { onGo(Route.AddSource) },
+        onEdit = { onGo(Route.EditSource(it)) },
+        onRefresh = viewModel::refresh,
+        onRemove = viewModel::requestRemove,
+    )
+}
+
+@Composable
+internal fun EditSourceEntry(
+    route: Route.EditSource,
+    container: AppContainer,
+    onDone: () -> Unit,
+) {
+    val viewModel = viewModel { SourceEditorViewModel(route.id, container.sources, container.editSource) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.operation) { if (state.operation == Operation.Done) onDone() }
+    if (state.loaded) {
+        SourceEditorScreen(
+            state = state,
+            onRename = viewModel::rename,
+            onReaddress = viewModel::readdress,
+            onSave = viewModel::save,
+        )
+    }
+}
+
+@Composable
+private fun Countries(
+    container: AppContainer,
+    services: ProfileServices,
+) {
+    val viewModel = viewModel(key = "countries") { GroupsViewModel(services.groups, container.sources) }
+    val sections by viewModel.sections.collectAsStateWithLifecycle()
+    GroupsPane(sections, viewModel::toggle, viewModel::showAll)
+}
+
+@Composable
+private fun Follows(services: ProfileServices) {
+    val viewModel = viewModel(key = "follows") { FollowsViewModel(services.follows) }
+    val follows by viewModel.follows.collectAsStateWithLifecycle()
+    FollowsPane(follows, viewModel::addTeam, viewModel::removeTeam, viewModel::toggle)
+}
+
+@Composable
+private fun Playback(container: AppContainer) {
+    val viewModel = viewModel(key = "playback") { SettingsViewModel(container.playbackSettings) }
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
+    PlaybackPane(
+        playback = playback,
+        onBuffering = viewModel::nextBuffering,
+        onFormat = viewModel::nextFormat,
+        onGroupQualities = viewModel::toggleGroupQualities,
+        onGuideDownload = viewModel::nextGuideDownload,
+    )
+}

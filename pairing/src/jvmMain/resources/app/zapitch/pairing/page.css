@@ -1,0 +1,15 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0e1512; color: #e4ece7; font: 17px/1.5 system-ui, sans-serif; }
+main { max-width: 30rem; margin: 0 auto; padding: 2rem 1rem; }
+h1 { color: #c6f24e; font-size: 1.5rem; line-height: 1.25; }
+#methods { display: flex; gap: .5rem; margin-bottom: 1.25rem; }
+#methods label { flex: 1; padding: .75rem .25rem; text-align: center; border-radius: .5rem; background: #1c2823; font-size: .9rem; }
+#methods label:has(:checked) { background: #c6f24e; color: #141f00; }
+#methods label:has(:focus-visible) { outline: 2px solid #e4ece7; outline-offset: 2px; }
+#methods input { position: absolute; opacity: 0; }
+#fields label { display: block; margin-bottom: 1rem; color: #b4c2ba; font-size: .9rem; }
+#fields input { display: block; width: 100%; margin-top: .25rem; padding: .75rem; border: 2px solid transparent; border-radius: .5rem; background: #1c2823; color: #e4ece7; font: inherit; font-size: 1rem; }
+#fields input:focus { border-color: #c6f24e; outline: none; }
+button { width: 100%; padding: .9rem; border: 0; border-radius: .5rem; background: #c6f24e; color: #141f00; font: inherit; font-weight: 600; }
+button:disabled { opacity: .5; }

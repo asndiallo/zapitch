@@ -1,0 +1,200 @@
+CREATE TABLE titleCategory (
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  groupName TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  loadedAt INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (sourceId, kind, id)
+) WITHOUT ROWID;
+
+-- When the list of categories was loaded, and when everything in them was.
+CREATE TABLE titleList (
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  loadedAt INTEGER NOT NULL DEFAULT 0,
+  completeAt INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (sourceId, kind)
+) WITHOUT ROWID;
+
+CREATE TABLE title (
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  posterUrl TEXT,
+  year INTEGER,
+  rating REAL,
+  quality TEXT NOT NULL,
+  extension TEXT NOT NULL,
+  PRIMARY KEY (sourceId, kind, id)
+);
+
+CREATE TABLE titleInCategory (
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  categoryId TEXT NOT NULL,
+  titleId INTEGER NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (sourceId, kind, categoryId, titleId)
+) WITHOUT ROWID;
+
+-- Keeps enough to show and resume something without asking the provider.
+CREATE TABLE watch (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  titleId INTEGER NOT NULL,
+  -- 0 for a movie.
+  episodeId INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  posterUrl TEXT,
+  season INTEGER,
+  number INTEGER,
+  position INTEGER NOT NULL,
+  duration INTEGER NOT NULL,
+  watchedAt INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId, kind, titleId, episodeId)
+) WITHOUT ROWID;
+
+CREATE TABLE myList (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  titleId INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  posterUrl TEXT,
+  year INTEGER,
+  rating REAL,
+  quality TEXT NOT NULL,
+  extension TEXT NOT NULL,
+  addedAt INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId, kind, titleId)
+) WITHOUT ROWID;
+
+listLoadedAt:
+SELECT loadedAt FROM titleList WHERE sourceId = ? AND kind = ?;
+
+categoryLoadedAt:
+SELECT loadedAt FROM titleCategory WHERE sourceId = ? AND kind = ? AND id = ?;
+
+addList:
+INSERT OR IGNORE INTO titleList (sourceId, kind) VALUES (?, ?);
+
+setListLoaded:
+UPDATE titleList SET loadedAt = :at WHERE sourceId = :sourceId AND kind = :kind;
+
+setListComplete:
+UPDATE titleList SET completeAt = :at WHERE sourceId = :sourceId AND kind = :kind;
+
+setAllCategoriesLoaded:
+UPDATE titleCategory SET loadedAt = :at WHERE sourceId = :sourceId AND kind = :kind;
+
+setCategoryLoaded:
+UPDATE titleCategory SET loadedAt = :at WHERE sourceId = :sourceId AND kind = :kind AND id = :id;
+
+categoryIds:
+SELECT id FROM titleCategory WHERE sourceId = ? AND kind = ?;
+
+addCategory:
+INSERT OR IGNORE INTO titleCategory VALUES (?, ?, ?, ?, ?, ?, 0);
+
+updateCategory:
+UPDATE titleCategory SET name = :name, groupName = :groupName, position = :position
+WHERE sourceId = :sourceId AND kind = :kind AND id = :id;
+
+deleteCategory:
+DELETE FROM titleCategory WHERE sourceId = ? AND kind = ? AND id = ?;
+
+deleteMembersOfCategory:
+DELETE FROM titleInCategory WHERE sourceId = ? AND kind = ? AND categoryId = ?;
+
+insertTitle:
+INSERT OR REPLACE INTO title VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertMember:
+INSERT OR REPLACE INTO titleInCategory VALUES (?, ?, ?, ?, ?);
+
+deleteTitleCategories:
+DELETE FROM titleCategory WHERE sourceId = ?;
+
+deleteTitleLists:
+DELETE FROM titleList WHERE sourceId = ?;
+
+deleteTitles:
+DELETE FROM title WHERE sourceId = ?;
+
+deleteMembers:
+DELETE FROM titleInCategory WHERE sourceId = ?;
+
+deleteWatchOfSource:
+DELETE FROM watch WHERE sourceId = ?;
+
+deleteMyListOfSource:
+DELETE FROM myList WHERE sourceId = ?;
+
+deleteWatchOfProfile:
+DELETE FROM watch WHERE profileId = ?;
+
+deleteMyListOfProfile:
+DELETE FROM myList WHERE profileId = ?;
+
+categories:
+SELECT titleCategory.sourceId, titleCategory.id, titleCategory.name, titleCategory.groupName
+FROM profileSource JOIN titleCategory ON titleCategory.sourceId = profileSource.sourceId
+WHERE profileSource.profileId = :profileId AND titleCategory.kind = :kind
+ORDER BY titleCategory.sourceId, titleCategory.position;
+
+titlesInCategory:
+SELECT title.* FROM titleInCategory
+JOIN title
+  ON title.sourceId = titleInCategory.sourceId AND title.kind = titleInCategory.kind AND title.id = titleInCategory.titleId
+WHERE titleInCategory.sourceId = ? AND titleInCategory.kind = ? AND titleInCategory.categoryId = ?
+ORDER BY titleInCategory.position;
+
+searchTitles:
+SELECT title.* FROM profileSource JOIN title ON title.sourceId = profileSource.sourceId
+WHERE profileSource.profileId = :profileId AND title.kind IN :kinds AND title.name LIKE :pattern ESCAPE '\'
+ORDER BY length(title.name), title.name LIMIT :max;
+
+findTitle:
+SELECT * FROM title WHERE sourceId = ? AND kind = ? AND id = ?;
+
+incompleteLists:
+SELECT count(*) FROM profileSource JOIN titleList ON titleList.sourceId = profileSource.sourceId
+WHERE profileSource.profileId = :profileId AND titleList.kind = :kind AND titleList.completeAt = 0
+  AND EXISTS (
+    SELECT 1 FROM titleCategory
+    WHERE titleCategory.sourceId = titleList.sourceId AND titleCategory.kind = titleList.kind
+  );
+
+watched:
+SELECT watch.* FROM watch
+JOIN profileSource ON profileSource.profileId = watch.profileId AND profileSource.sourceId = watch.sourceId
+WHERE watch.profileId = :profileId ORDER BY watch.watchedAt DESC LIMIT :max;
+
+watchOfTitle:
+SELECT episodeId, position, duration FROM watch
+WHERE profileId = ? AND sourceId = ? AND kind = ? AND titleId = ?;
+
+watchOf:
+SELECT position, duration FROM watch
+WHERE profileId = ? AND sourceId = ? AND kind = ? AND titleId = ? AND episodeId = ?;
+
+recordWatch:
+INSERT OR REPLACE INTO watch VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+forgetTitle:
+DELETE FROM watch WHERE profileId = ? AND sourceId = ? AND kind = ? AND titleId = ?;
+
+myListTitles:
+SELECT myList.* FROM myList
+JOIN profileSource ON profileSource.profileId = myList.profileId AND profileSource.sourceId = myList.sourceId
+WHERE myList.profileId = ? ORDER BY myList.addedAt DESC;
+
+addToMyList:
+INSERT OR REPLACE INTO myList VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+removeFromMyList:
+DELETE FROM myList WHERE profileId = ? AND sourceId = ? AND kind = ? AND titleId = ?;

@@ -1,0 +1,91 @@
+CREATE TABLE programme (
+  sourceId INTEGER NOT NULL,
+  -- Programmes being loaded have the next version, so nobody sees half a guide.
+  version INTEGER NOT NULL,
+  guideId TEXT NOT NULL,
+  startAt INTEGER NOT NULL,
+  endAt INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  PRIMARY KEY (sourceId, version, guideId, startAt)
+) WITHOUT ROWID;
+
+CREATE TABLE guide (
+  sourceId INTEGER NOT NULL PRIMARY KEY,
+  version INTEGER NOT NULL,
+  loadedAt INTEGER NOT NULL
+);
+
+loadedAt:
+SELECT loadedAt FROM guide WHERE sourceId = ?;
+
+version:
+SELECT version FROM guide WHERE sourceId = ?;
+
+wantedIds:
+SELECT DISTINCT guideId FROM channel WHERE sourceId = ? AND guideId IS NOT NULL;
+
+addProgramme:
+INSERT OR REPLACE INTO programme VALUES (?, ?, ?, ?, ?, ?, ?);
+
+setGuide:
+INSERT OR REPLACE INTO guide VALUES (?, ?, ?);
+
+deleteOtherVersions:
+DELETE FROM programme WHERE sourceId = ? AND version <> ?;
+
+deleteProgrammes:
+DELETE FROM programme WHERE sourceId = ?;
+
+deleteGuide:
+DELETE FROM guide WHERE sourceId = ?;
+
+guides:
+SELECT * FROM guide;
+
+programmes:
+SELECT programme.guideId, programme.startAt, programme.endAt, programme.title, programme.description
+FROM guide JOIN programme ON programme.sourceId = guide.sourceId AND programme.version = guide.version
+WHERE guide.sourceId = :sourceId AND programme.guideId IN :guideIds
+  AND programme.endAt > :fromMillis AND programme.startAt < :toMillis
+ORDER BY programme.guideId, programme.startAt;
+
+covered:
+SELECT DISTINCT programme.sourceId, programme.guideId
+FROM guide
+JOIN profileSource ON profileSource.sourceId = guide.sourceId
+JOIN programme ON programme.sourceId = guide.sourceId AND programme.version = guide.version
+WHERE profileSource.profileId = :profileId
+  AND programme.endAt > :fromMillis AND programme.startAt < :toMillis;
+
+groupsWithGuide:
+SELECT visibleCategory.groupName FROM visibleCategory
+WHERE visibleCategory.profileId = :profileId AND EXISTS (
+  SELECT 1 FROM channelCategory
+  JOIN channel ON channel.sourceId = channelCategory.sourceId AND channel.id = channelCategory.channelId
+  JOIN guide ON guide.sourceId = channel.sourceId
+  JOIN programme
+    ON programme.sourceId = guide.sourceId AND programme.version = guide.version AND programme.guideId = channel.guideId
+  WHERE channelCategory.sourceId = visibleCategory.sourceId AND channelCategory.categoryId = visibleCategory.id
+    AND programme.endAt > :fromMillis AND programme.startAt < :toMillis
+)
+ORDER BY visibleCategory.sourceId, visibleCategory.position;
+
+channelsWithGuide:
+SELECT channel.* FROM channel
+JOIN guide ON guide.sourceId = channel.sourceId
+WHERE channel.guideId IS NOT NULL
+  AND EXISTS (
+    SELECT 1 FROM programme
+    WHERE programme.sourceId = channel.sourceId AND programme.version = guide.version
+      AND programme.guideId = channel.guideId
+      AND programme.endAt > :fromMillis AND programme.startAt < :toMillis
+  )
+  AND EXISTS (
+    SELECT 1 FROM channelCategory
+    JOIN visibleCategory
+      ON visibleCategory.sourceId = channelCategory.sourceId AND visibleCategory.id = channelCategory.categoryId
+    WHERE channelCategory.sourceId = channel.sourceId AND channelCategory.channelId = channel.id
+      AND visibleCategory.profileId = :profileId AND visibleCategory.groupName = :groupName
+  )
+ORDER BY channel.position;

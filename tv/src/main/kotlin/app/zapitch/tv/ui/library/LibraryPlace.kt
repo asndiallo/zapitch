@@ -1,0 +1,106 @@
+package app.zapitch.tv.ui.library
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.zapitch.domain.model.ChannelKey
+import app.zapitch.domain.model.Station
+import app.zapitch.domain.model.TitleKey
+import app.zapitch.presentation.library.LibraryShelf
+import app.zapitch.presentation.library.LibraryUiState
+import app.zapitch.tv.R
+import app.zapitch.tv.ui.component.PlaceTitle
+import app.zapitch.tv.ui.component.RemoveAction
+import app.zapitch.tv.ui.component.Segments
+import app.zapitch.tv.ui.component.SoftText
+import app.zapitch.tv.ui.component.StationList
+import app.zapitch.tv.ui.ondemand.TitleGrid
+
+private const val COLUMNS = 7
+
+@Composable
+fun LibraryPlace(
+    state: LibraryUiState,
+    lastPlayed: ChannelKey?,
+    onShelf: (LibraryShelf) -> Unit,
+    onPlay: (Station) -> Unit,
+    onToggleFavorite: (Station) -> Unit,
+    onTitle: (TitleKey) -> Unit,
+    history: HistoryActions,
+) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PlaceTitle(stringResource(R.string.library))
+        Shelves(state, onShelf, history.onClear)
+        if (state.loaded && state.isEmpty) SoftText(stringResource(state.shelf.emptyText))
+        when (state.shelf) {
+            LibraryShelf.Favorites -> {
+                StationList(state.stations, state.shelf, lastPlayed, onPlay, onToggleFavorite)
+            }
+
+            LibraryShelf.MyList -> {
+                TitleGrid(state.titles, state.shelf, COLUMNS, onOpen = { onTitle(it.key) })
+            }
+
+            LibraryShelf.History -> {
+                HistoryList(state, onPlay, onTitle, history.onForgetStation, history.onForgetTitle)
+            }
+        }
+    }
+}
+
+class HistoryActions(
+    val onForgetStation: (Station) -> Unit,
+    val onForgetTitle: (TitleKey) -> Unit,
+    val onClear: () -> Unit,
+)
+
+@Composable
+private fun Shelves(
+    state: LibraryUiState,
+    onShelf: (LibraryShelf) -> Unit,
+    onClear: () -> Unit,
+) {
+    var hint by remember { mutableStateOf<String?>(null) }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            Segments(
+                "shelf",
+                LibraryShelf.entries,
+                state.shelf,
+                label = { stringResource(it.label) },
+                onSelect = onShelf,
+            )
+        }
+        if (state.shelf == LibraryShelf.History && !state.isEmpty) {
+            hint?.let { SoftText(it) }
+            RemoveAction(stringResource(R.string.clear_all), onClear, onHint = { hint = it })
+        }
+    }
+}
+
+private val LibraryShelf.label: Int
+    get() =
+        when (this) {
+            LibraryShelf.Favorites -> R.string.favorites
+            LibraryShelf.MyList -> R.string.my_list
+            LibraryShelf.History -> R.string.history
+        }
+
+private val LibraryShelf.emptyText: Int
+    get() =
+        when (this) {
+            LibraryShelf.Favorites -> R.string.favorites_empty
+            LibraryShelf.MyList -> R.string.my_list_empty
+            LibraryShelf.History -> R.string.history_empty
+        }

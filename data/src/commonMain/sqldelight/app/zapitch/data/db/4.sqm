@@ -1,0 +1,73 @@
+CREATE TABLE titleCategory (
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  groupName TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  loadedAt INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (sourceId, kind, id)
+) WITHOUT ROWID;
+
+-- When the list of categories was loaded, and when everything in them was.
+CREATE TABLE titleList (
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  loadedAt INTEGER NOT NULL DEFAULT 0,
+  completeAt INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (sourceId, kind)
+) WITHOUT ROWID;
+
+CREATE TABLE title (
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  posterUrl TEXT,
+  year INTEGER,
+  rating REAL,
+  quality TEXT NOT NULL,
+  extension TEXT NOT NULL,
+  PRIMARY KEY (sourceId, kind, id)
+);
+
+CREATE TABLE titleInCategory (
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  categoryId TEXT NOT NULL,
+  titleId INTEGER NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (sourceId, kind, categoryId, titleId)
+) WITHOUT ROWID;
+
+-- Keeps enough to show and resume something without asking the provider.
+CREATE TABLE watch (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  titleId INTEGER NOT NULL,
+  episodeId INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  posterUrl TEXT,
+  season INTEGER,
+  number INTEGER,
+  position INTEGER NOT NULL,
+  duration INTEGER NOT NULL,
+  watchedAt INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId, kind, titleId, episodeId)
+) WITHOUT ROWID;
+
+CREATE TABLE myList (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  titleId INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  posterUrl TEXT,
+  year INTEGER,
+  rating REAL,
+  quality TEXT NOT NULL,
+  extension TEXT NOT NULL,
+  addedAt INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId, kind, titleId)
+) WITHOUT ROWID;

@@ -1,0 +1,270 @@
+package app.zapitch.presentation
+
+import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.PlaybackSettings
+import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.StreamLocation
+import app.zapitch.domain.playback.PlaybackFailure
+import app.zapitch.domain.usecase.ToggleFavorite
+import app.zapitch.presentation.common.UiError
+import app.zapitch.presentation.player.LastPlayed
+import app.zapitch.presentation.player.PlayerViewModel
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+
+internal class PlayerViewModelTest : ViewModelTest() {
+    private val world = FakeWorld((1L..3L).map(::testChannel))
+    private val lastPlayed = LastPlayed()
+    private var locateFailure: ProviderException? = null
+
+    private suspend fun viewModel(
+        firstId: Long,
+        from: FakeWorld = world,
+    ): PlayerViewModel {
+        from.vault.save(testSource, testAccount)
+        return PlayerViewModel(
+            query = ChannelQuery.InCategory(testCategory),
+            firstChannel = testKey(firstId),
+            observeStations = from.observeStations,
+            library = from.catalog,
+            vault = from.vault,
+            locator = { _, stream, _ ->
+                locateFailure?.let { throw it }
+                StreamLocation("s3cret/${stream.ref}")
+            },
+            settings = from.settings,
+            lastPlayed = lastPlayed,
+            clock = { 0 },
+            toggleFavorite = ToggleFavorite(from.catalog),
+            guide = from.guideNow,
+        )
+    }
+
+    @Test
+    fun startsOnTheChosenChannel() =
+        test {
+            val viewModel = viewModel(firstId = 2)
+            advanceUntilIdle()
+            assertEquals(
+                2,
+                viewModel.state.value.channel
+                    ?.key
+                    ?.id,
+            )
+            assertEquals(
+                "s3cret/2",
+                viewModel.state.value.stream
+                    ?.location
+                    ?.url,
+            )
+        }
+
+    @Test
+    fun zappingWrapsAroundAndRecordsHistory() =
+        test {
+            val viewModel = viewModel(firstId = 3)
+            advanceUntilIdle()
+            viewModel.next()
+            viewModel.previous()
+            viewModel.previous()
+            advanceUntilIdle()
+            assertEquals(listOf(3L, 1L, 3L, 2L), world.catalog.watched)
+            assertEquals(2, lastPlayed.channel.value?.id)
+        }
+
+    @Test
+    fun zappingASingleChannelDoesNotReopenIt() =
+        test {
+            val single = FakeWorld(listOf(testChannel(1)))
+            val viewModel = viewModel(firstId = 1, from = single)
+            advanceUntilIdle()
+            viewModel.next()
+            advanceUntilIdle()
+            assertEquals(listOf(1L), single.catalog.watched)
+        }
+
+    @Test
+    fun zappingDropsTheOldStreamBeforeFindingTheNext() =
+        test {
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            viewModel.next()
+            assertNull(viewModel.state.value.stream)
+        }
+
+    @Test
+    fun reloadingIsANewRequestEvenForTheSameUrl() =
+        test {
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            val first = viewModel.state.value.stream
+            viewModel.reload()
+            advanceUntilIdle()
+            assertEquals(
+                first?.location?.url,
+                viewModel.state.value.stream
+                    ?.location
+                    ?.url,
+            )
+            assertNotEquals(first, viewModel.state.value.stream)
+        }
+
+    @Test
+    fun reportsWhenAStreamCannotBeFoundAndRecovers() =
+        test {
+            locateFailure = ProviderException.Unreachable()
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            assertEquals(UiError.Unreachable, viewModel.state.value.error)
+            locateFailure = null
+            viewModel.reload()
+            advanceUntilIdle()
+            assertNull(viewModel.state.value.error)
+        }
+
+    @Test
+    fun stateNeverPrintsTheLogin() =
+        test {
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            assertFalse("s3cret" in viewModel.state.value.toString())
+        }
+
+    @Test
+    fun aMissingLoginIsExplained() =
+        test {
+            val viewModel = viewModel(firstId = 1)
+            world.vault.remove(testSource)
+            advanceUntilIdle()
+            assertEquals(UiError.InvalidLogin, viewModel.state.value.error)
+        }
+
+    private val grouped = FakeWorld(testStation("TF1", 1, 2, 3) + testChannel(9))
+
+    @Test
+    fun zapMovesBetweenStationsNotQualities() =
+        test {
+            val viewModel = viewModel(firstId = 1, from = grouped)
+            advanceUntilIdle()
+            viewModel.next()
+            advanceUntilIdle()
+            assertEquals(listOf(1L, 9L), grouped.catalog.watched)
+        }
+
+    @Test
+    fun changingQualityIsRememberedAcrossZaps() =
+        test {
+            val viewModel = viewModel(firstId = 1, from = grouped)
+            advanceUntilIdle()
+            viewModel.chooseOtherQuality()
+            viewModel.next()
+            viewModel.previous()
+            advanceUntilIdle()
+            assertEquals(
+                testKey(2),
+                viewModel.state.value.channel
+                    ?.key,
+            )
+            assertEquals(setOf(testKey(2)), grouped.catalog.chosen.value)
+        }
+
+    @Test
+    fun failuresFallBackThroughEachQualityOnceWithoutBeingRemembered() =
+        test {
+            val viewModel = viewModel(firstId = 1, from = grouped)
+            advanceUntilIdle()
+            val played =
+                List(4) {
+                    viewModel.onFailed(PlaybackFailure.Interrupted)
+                    advanceUntilIdle()
+                    viewModel.state.value.channel
+                        ?.key
+                        ?.id
+                }
+            assertEquals(listOf<Long?>(2, 3, 3, 3), played)
+            assertEquals(emptySet(), grouped.catalog.chosen.value)
+        }
+
+    @Test
+    fun aRefusalDoesNotTryOtherQualities() =
+        test {
+            val viewModel = viewModel(firstId = 1, from = grouped)
+            advanceUntilIdle()
+            viewModel.onFailed(PlaybackFailure.Refused)
+            advanceUntilIdle()
+            assertEquals(
+                testKey(1),
+                viewModel.state.value.channel
+                    ?.key,
+            )
+        }
+
+    @Test
+    fun opensTheStationOfAnyQuality() =
+        test {
+            val viewModel = viewModel(firstId = 3, from = grouped)
+            advanceUntilIdle()
+            assertEquals(
+                "TF1",
+                viewModel.state.value.station
+                    ?.name,
+            )
+            assertEquals(
+                testKey(1),
+                viewModel.state.value.channel
+                    ?.key,
+            )
+        }
+
+    @Test
+    fun ungroupedQualitiesAreSeparateStations() =
+        test {
+            grouped.settings.update(PlaybackSettings(groupQualities = false))
+            val viewModel = viewModel(firstId = 2, from = grouped)
+            advanceUntilIdle()
+            assertEquals(
+                "TF1 FHD",
+                viewModel.state.value.station
+                    ?.name,
+            )
+            viewModel.chooseOtherQuality()
+            advanceUntilIdle()
+            assertEquals(
+                testKey(2),
+                viewModel.state.value.channel
+                    ?.key,
+            )
+        }
+
+    @Test
+    fun theStarFollowsTheStationAndCanBeToggled() =
+        test {
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            assertEquals(false, viewModel.state.value.favorite)
+            viewModel.toggleFavorite()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.state.value.favorite)
+            viewModel.next()
+            advanceUntilIdle()
+            assertEquals(false, viewModel.state.value.favorite)
+            viewModel.previous()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.state.value.favorite)
+            viewModel.toggleFavorite()
+            advanceUntilIdle()
+            assertEquals(false, viewModel.state.value.favorite)
+        }
+
+    private fun PlayerViewModel.chooseOtherQuality() {
+        val playing = state.value.channel
+        checkNotNull(state.value.station)
+            .variants
+            .firstOrNull { it != playing }
+            ?.let(::chooseQuality)
+    }
+}

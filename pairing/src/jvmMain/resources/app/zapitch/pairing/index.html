@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zapitch</title>
+  <link rel="stylesheet" href="page.css">
+  <script type="module" src="page.js"></script>
+</head>
+<body>
+  <main>
+    <h1 id="title">Zapitch</h1>
+    <form id="form" autocomplete="off" hidden>
+      <div id="methods" role="radiogroup" aria-labelledby="title"></div>
+      <div id="fields"></div>
+      <button id="send" type="submit"></button>
+    </form>
+    <p id="status" role="status">{{loading}}</p>
+  </main>
+</body>
+</html>

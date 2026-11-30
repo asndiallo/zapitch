@@ -1,0 +1,109 @@
+-- Version 1 held a single login's channels. They become source 1, owned by profile 1.
+CREATE TABLE source (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  refreshedAt INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE profile (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  color TEXT NOT NULL
+);
+
+CREATE TABLE profileSource (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId)
+) WITHOUT ROWID;
+
+INSERT INTO source (id, name) SELECT 1, 'My TV' WHERE EXISTS (SELECT 1 FROM channel);
+INSERT INTO profile (id, name, color) SELECT 1, 'Me', 'Lime' WHERE EXISTS (SELECT 1 FROM channel);
+INSERT INTO profileSource SELECT 1, 1 WHERE EXISTS (SELECT 1 FROM channel);
+
+DROP VIEW visibleCategory;
+
+CREATE TABLE channelCategory (
+  sourceId INTEGER NOT NULL,
+  categoryId TEXT NOT NULL,
+  channelId INTEGER NOT NULL,
+  PRIMARY KEY (sourceId, categoryId, channelId)
+) WITHOUT ROWID;
+
+INSERT INTO channelCategory SELECT 1, categoryId, id FROM channel;
+CREATE INDEX categoryOfChannel ON channelCategory(sourceId, channelId);
+
+DROP INDEX channelByCategory;
+ALTER TABLE channel RENAME TO oldChannel;
+CREATE TABLE channel (
+  sourceId INTEGER NOT NULL,
+  id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  logoUrl TEXT,
+  guideId TEXT,
+  archiveDays INTEGER NOT NULL,
+  streamRef TEXT NOT NULL,
+  userAgent TEXT,
+  referrer TEXT,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (sourceId, id)
+);
+INSERT INTO channel
+SELECT 1, id, name, logoUrl, guideId, archiveDays, streamRef, NULL, NULL, position FROM oldChannel;
+DROP TABLE oldChannel;
+
+ALTER TABLE category RENAME TO oldCategory;
+CREATE TABLE category (
+  sourceId INTEGER NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  groupName TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (sourceId, id)
+);
+INSERT INTO category SELECT 1, id, name, groupName, position FROM oldCategory;
+DROP TABLE oldCategory;
+
+ALTER TABLE selectedGroup RENAME TO oldSelectedGroup;
+CREATE TABLE selectedGroup (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  PRIMARY KEY (profileId, sourceId, name)
+) WITHOUT ROWID;
+INSERT INTO selectedGroup SELECT 1, 1, name FROM oldSelectedGroup;
+DROP TABLE oldSelectedGroup;
+
+ALTER TABLE favorite RENAME TO oldFavorite;
+CREATE TABLE favorite (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  channelId INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId, channelId)
+) WITHOUT ROWID;
+INSERT INTO favorite SELECT 1, 1, channelId FROM oldFavorite;
+DROP TABLE oldFavorite;
+
+ALTER TABLE recent RENAME TO oldRecent;
+CREATE TABLE recent (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  channelId INTEGER NOT NULL,
+  watchedAt INTEGER NOT NULL,
+  PRIMARY KEY (profileId, sourceId, channelId)
+) WITHOUT ROWID;
+INSERT INTO recent SELECT 1, 1, channelId, watchedAt FROM oldRecent;
+DROP TABLE oldRecent;
+
+CREATE VIEW visibleCategory AS
+SELECT profileSource.profileId, category.*
+FROM profileSource
+JOIN category ON category.sourceId = profileSource.sourceId
+WHERE NOT EXISTS (
+    SELECT 1 FROM selectedGroup
+    WHERE selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = category.sourceId
+  )
+  OR category.groupName IN (
+    SELECT selectedGroup.name FROM selectedGroup
+    WHERE selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = category.sourceId
+  );

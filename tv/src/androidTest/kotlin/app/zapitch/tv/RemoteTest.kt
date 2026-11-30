@@ -1,0 +1,72 @@
+package app.zapitch.tv
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import app.zapitch.domain.model.Channel
+import app.zapitch.domain.model.ChannelKey
+import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.Station
+import app.zapitch.domain.model.StreamSpec
+import app.zapitch.presentation.common.StationItem
+import app.zapitch.tv.ui.theme.ZapitchTheme
+import org.junit.Rule
+
+/** Drives screens the way someone with a remote does. */
+@OptIn(ExperimentalTestApi::class)
+abstract class RemoteTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    protected val up = Key.DirectionUp
+    protected val down = Key.DirectionDown
+    protected val left = Key.DirectionLeft
+    protected val right = Key.DirectionRight
+    protected val ok = Key.DirectionCenter
+
+    protected fun show(content: @Composable () -> Unit) {
+        compose.setContent { ZapitchTheme(content) }
+        compose.waitForIdle()
+    }
+
+    protected fun press(keys: List<Key>) =
+        keys.forEach { key ->
+            compose.onRoot().performKeyInput { pressKey(key) }
+            compose.waitForIdle()
+        }
+
+    protected fun pressBack() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    protected fun assertFocused(text: String) {
+        val named: SemanticsMatcher = hasText(text) or hasAnyDescendant(hasText(text)) or hasContentDescription(text)
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onAllNodes(isFocused() and named).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(isFocused() and named).assertIsFocused()
+    }
+
+    protected fun key(id: Long) = ChannelKey(SourceId(1), id)
+
+    protected fun channel(id: Long) = Channel(key(id), "Channel $id", null, null, 0, StreamSpec(""))
+
+    protected fun stations(count: Int): List<StationItem> =
+        (1L..count).map { StationItem(Station("Channel $it", listOf(channel(it)), channel(it)), favorite = false) }
+
+    private companion object {
+        const val WAIT_MILLIS = 4_000L
+    }
+}

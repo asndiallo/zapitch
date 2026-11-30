@@ -1,0 +1,25 @@
+package app.zapitch.domain.port
+
+import app.zapitch.domain.model.Title
+import app.zapitch.domain.model.TitleCategory
+import app.zapitch.domain.model.TitleCategoryKey
+import app.zapitch.domain.model.TitleKey
+import app.zapitch.domain.model.TitleKind
+import kotlinx.coroutines.flow.Flow
+
+/** The movies and shows one profile can see, as far as they've been loaded. */
+public interface TitleReader {
+    public fun categories(kind: TitleKind): Flow<List<TitleCategory>>
+
+    public fun titles(category: TitleCategoryKey): Flow<List<Title>>
+
+    public fun search(
+        text: String,
+        kinds: Set<TitleKind>,
+    ): Flow<List<Title>>
+
+    public suspend fun find(key: TitleKey): Title?
+
+    /** True once everything of a kind has been loaded, rather than only opened categories. */
+    public fun isComplete(kind: TitleKind): Flow<Boolean>
+}

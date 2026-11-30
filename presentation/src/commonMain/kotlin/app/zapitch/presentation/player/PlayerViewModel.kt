@@ -1,0 +1,161 @@
+package app.zapitch.presentation.player
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.zapitch.domain.model.Channel
+import app.zapitch.domain.model.ChannelKey
+import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.Station
+import app.zapitch.domain.playback.PlaybackFailure
+import app.zapitch.domain.port.AccountVault
+import app.zapitch.domain.port.Clock
+import app.zapitch.domain.port.PlaybackSettingsStore
+import app.zapitch.domain.port.StreamLocator
+import app.zapitch.domain.port.UserLibrary
+import app.zapitch.domain.usecase.ObserveStations
+import app.zapitch.domain.usecase.ToggleFavorite
+import app.zapitch.presentation.common.toUiError
+import app.zapitch.presentation.guide.GuideNow
+import app.zapitch.presentation.guide.NowNext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+public class PlayerViewModel(
+    query: ChannelQuery,
+    private val firstChannel: ChannelKey,
+    observeStations: ObserveStations,
+    private val library: UserLibrary,
+    private val vault: AccountVault,
+    private val locator: StreamLocator,
+    private val settings: PlaybackSettingsStore,
+    private val lastPlayed: LastPlayed,
+    private val clock: Clock,
+    private val toggleFavorite: ToggleFavorite,
+    guide: GuideNow,
+) : ViewModel() {
+    private var queue: List<Station> = emptyList()
+    private var index = 0
+    private var channel: Channel? = null
+    private var favorites: Set<ChannelKey> = emptySet()
+    private val failed = mutableSetOf<ChannelKey>()
+    private var requests = 0
+    private var locateJob: Job? = null
+
+    /** Qualities picked since this player opened. The queue is a snapshot, so it doesn't know them. */
+    private val picked = mutableMapOf<String, Channel>()
+
+    private val _state = MutableStateFlow(PlayerUiState(buffering = settings.settings.value.buffering))
+    public val state: StateFlow<PlayerUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            // A snapshot: watching reorders "Recent", which must not shuffle the queue mid-zap.
+            queue = observeStations(query).first()
+            index = queue.indexOfFirst { firstChannel in it }.coerceAtLeast(0)
+            showStation()
+        }
+        showGuide(guide)
+        viewModelScope.launch {
+            library.favorites().collect { keys ->
+                favorites = keys
+                _state.update { it.copy(favorite = isFavorite(it.station)) }
+            }
+        }
+    }
+
+    /** Nothing is shown rather than what the previous channel shows. */
+    private fun showGuide(guide: GuideNow) {
+        viewModelScope.launch {
+            _state.map { it.station }.distinctUntilChanged().collectLatest { station ->
+                _state.update { it.copy(guide = NowNext()) }
+                if (station != null) guide.of(station).collect { found -> _state.update { it.copy(guide = found) } }
+            }
+        }
+    }
+
+    public fun next(): Unit = zap(1)
+
+    public fun previous(): Unit = zap(-1)
+
+    public fun chooseQuality(choice: Channel) {
+        val station = queue.getOrNull(index) ?: return
+        if (choice.key == channel?.key || choice !in station.variants) return
+        picked[station.id] = choice
+        viewModelScope.launch { library.chooseVariant(choice) }
+        failed.clear()
+        play(choice)
+    }
+
+    public fun toggleFavorite() {
+        val station = queue.getOrNull(index) ?: return
+        viewModelScope.launch { toggleFavorite(station) }
+    }
+
+    /** Asks for a new URL, because a provider's links can expire. */
+    public fun reload() {
+        val current = channel ?: return
+        locateJob?.cancel()
+        locateJob =
+            viewModelScope.launch {
+                try {
+                    val account = vault.load(current.key.source) ?: throw ProviderException.InvalidLogin()
+                    val location = locator.locate(account, current.stream, settings.settings.value.format)
+                    _state.update { it.copy(stream = StreamRequest(++requests, location), error = null) }
+                } catch (e: ProviderException) {
+                    _state.update { it.copy(error = e.toUiError()) }
+                }
+            }
+    }
+
+    /**
+     * Moves on to a quality that hasn't failed yet. Not after a refusal, which usually means the connection limit, so
+     * other qualities would be refused too.
+     */
+    public fun onFailed(failure: PlaybackFailure) {
+        val current = channel ?: return
+        failed += current.key
+        if (failure == PlaybackFailure.Refused) return
+        val alternative = queue[index].variants.firstOrNull { it.key !in failed } ?: return
+        play(alternative)
+    }
+
+    private fun zap(step: Int) {
+        if (queue.size < 2) return
+        index = (index + step).mod(queue.size)
+        showStation()
+    }
+
+    private fun isFavorite(station: Station?) = station != null && station.variants.any { it.key in favorites }
+
+    private fun showStation() {
+        val station = queue.getOrNull(index) ?: return
+        failed.clear()
+        play(picked[station.id] ?: station.preferred)
+    }
+
+    private fun play(target: Channel) {
+        channel = target
+        // Clearing the stream stops the old one, so two are never open at once.
+        _state.update {
+            it.copy(
+                station = queue[index],
+                channel = target,
+                favorite = isFavorite(queue[index]),
+                stream = null,
+                error = null,
+            )
+        }
+        lastPlayed.set(target.key)
+        viewModelScope.launch { library.markWatched(target.key, clock.epochMillis()) }
+        reload()
+    }
+}

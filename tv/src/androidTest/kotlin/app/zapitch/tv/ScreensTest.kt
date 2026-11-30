@@ -1,0 +1,414 @@
+package app.zapitch.tv
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.zapitch.domain.model.CategoryGroup
+import app.zapitch.domain.model.Episode
+import app.zapitch.domain.model.Fixture
+import app.zapitch.domain.model.Profile
+import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.model.Programme
+import app.zapitch.domain.model.Progress
+import app.zapitch.domain.model.Season
+import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.Sport
+import app.zapitch.domain.model.Station
+import app.zapitch.domain.model.Title
+import app.zapitch.domain.model.TitleDetails
+import app.zapitch.domain.model.TitleKey
+import app.zapitch.domain.model.TitleKind
+import app.zapitch.presentation.catchup.CatchUpUiState
+import app.zapitch.presentation.common.Operation
+import app.zapitch.presentation.common.UiError
+import app.zapitch.presentation.groups.GroupSection
+import app.zapitch.presentation.ondemand.EpisodeItem
+import app.zapitch.presentation.ondemand.PlayTarget
+import app.zapitch.presentation.ondemand.TitleSearchUiState
+import app.zapitch.presentation.ondemand.TitleUiState
+import app.zapitch.presentation.ondemand.WatchUiState
+import app.zapitch.presentation.pairing.PairingState
+import app.zapitch.presentation.player.PlayerUiState
+import app.zapitch.presentation.profile.ProfileEditorUiState
+import app.zapitch.presentation.profile.SourceChoice
+import app.zapitch.presentation.source.SourceEditorUiState
+import app.zapitch.presentation.sports.FixtureUiState
+import app.zapitch.presentation.sports.TeamChoice
+import app.zapitch.tv.player.PlayerScreen
+import app.zapitch.tv.player.ondemand.SeekSteps
+import app.zapitch.tv.player.ondemand.WatchScreen
+import app.zapitch.tv.ui.catchup.CatchUpScreen
+import app.zapitch.tv.ui.groups.GroupsScreen
+import app.zapitch.tv.ui.ondemand.TitleScreen
+import app.zapitch.tv.ui.ondemand.TitleSearchScreen
+import app.zapitch.tv.ui.profile.ProfileEditorScreen
+import app.zapitch.tv.ui.profile.ProfilePickerScreen
+import app.zapitch.tv.ui.signin.SignInScreen
+import app.zapitch.tv.ui.source.SourceEditorScreen
+import app.zapitch.tv.ui.sports.FixtureScreen
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Screens that open on top of the sidebar. */
+@RunWith(AndroidJUnit4::class)
+class ScreensTest : RemoteTest() {
+    private val events = mutableListOf<String>()
+
+    @Test
+    fun signInFieldsNeverTrapFocus() {
+        show { SignInScreen(Operation.Idle, PairingState.Off, { _, _ -> }, {}) }
+        press(List(4) { down })
+        assertFocused("Sign in")
+        press(listOf(up))
+        assertFocused("Password")
+    }
+
+    @Test
+    fun everySignInMethodShowsItsOwnFields() {
+        show { SignInScreen(Operation.Idle, PairingState.Off, { _, _ -> }, {}) }
+        assertFocused("Xtream")
+        press(listOf(right, ok, down))
+        assertFocused("Playlist link")
+        press(listOf(up))
+        assertFocused("M3U link")
+        press(listOf(right, ok, down))
+        assertFocused("Portal address")
+        press(listOf(down))
+        assertFocused("MAC address")
+    }
+
+    @Test
+    fun anExpiredCodeCanBeRenewedByRemote() {
+        show { SignInScreen(Operation.Idle, PairingState.Expired, { _, _ -> }, { events += "renew" }) }
+        press(List(2) { down } + listOf(right, ok))
+        assertEquals(listOf("renew"), events)
+    }
+
+    @Test
+    fun countriesCanBeChosenAfterSigningIn() {
+        val groups = listOf("US", "UK").map { CategoryGroup(SourceId(1), it, 3, selected = false) }
+        show { GroupsScreen(listOf(GroupSection("S", groups)), { events += it.name }, { events += "all" }, {}) }
+        assertFocused("Done")
+        press(listOf(down, ok, down, ok))
+        assertEquals(listOf("all", "US"), events)
+    }
+
+    @Test
+    fun profilesCanBePicked() {
+        val profiles =
+            listOf("Me", "Kid").mapIndexed { index, name ->
+                Profile(ProfileId(index + 1L), name, ProfileColor.Sky, emptySet())
+            }
+        show { ProfilePickerScreen(profiles) { events += "${it.value}" } }
+        press(listOf(right, ok))
+        assertEquals(listOf("2"), events)
+    }
+
+    @Test
+    fun profileEditorReachesSaveBeforeRemove() {
+        val state =
+            ProfileEditorUiState(
+                loaded = true,
+                isNew = false,
+                name = "Me",
+                sources = listOf(SourceChoice(SourceId(1), "My TV", selected = false)),
+            )
+        show {
+            ProfileEditorScreen(
+                state,
+                onRename = {},
+                onNextColor = { events += "color" },
+                onToggleSource = { events += "source" },
+                onSave = { events += "save" },
+                onRemove = { events += "remove" },
+            )
+        }
+        press(List(4) { listOf(down, ok) }.flatten())
+        assertEquals(listOf("color", "source", "save", "remove"), events)
+    }
+
+    @Test
+    fun aFixtureOffersItsChannelsAndTeams() {
+        val fixture =
+            Fixture("1", "Home – Away", listOf("Home", "Away"), Sport.Soccer, null, listOf(channel(1), channel(2)))
+        val state = FixtureUiState(fixture, listOf(TeamChoice("Home", false), TeamChoice("Away", true)))
+        show { FixtureScreen(state, onPlay = { events += it.name }, onToggleTeam = { events += it.name }) }
+        assertFocused("Channel 1")
+        press(listOf(down, ok, up, up, ok))
+        assertEquals(listOf("Channel 2", "Home"), events)
+    }
+
+    private val show = Title(TitleKey(SourceId(1), TitleKind.Show, 1), "The Show")
+    private val episodes = (1..3).map { Episode(it.toLong(), 1, it, "Part $it", "mkv") }
+
+    private fun showState(
+        resumes: Progress? = null,
+        loading: Operation = Operation.Done,
+    ) = TitleUiState(
+        title = show,
+        details = TitleDetails("Plot", seasons = listOf(Season(1, episodes), Season(2, episodes))),
+        loading = loading,
+        target = PlayTarget(episodes[1], resumes),
+        season = 1,
+        episodes = episodes.map { EpisodeItem(it, null) },
+    )
+
+    private fun showTitle(state: TitleUiState) =
+        show {
+            TitleScreen(
+                state,
+                onPlay = { episode, over -> events += "${episode?.id} $over" },
+                onToggleMyList = { events += "list" },
+                onForget = { events += "forget" },
+                onSeason = { events += "season $it" },
+                onRetry = { events += "retry" },
+            )
+        }
+
+    @Test
+    fun aShowStartsAtWhatIsNextAndOffersTheRest() {
+        showTitle(showState(Progress(60_000, 100_000)))
+        assertFocused("Resume S1 E2")
+        press(listOf(ok, right, ok, right, ok))
+        assertEquals(listOf("2 false", "2 true", "list"), events)
+        press(listOf(down, down, ok))
+        assertEquals("1 false", events.last())
+        press(listOf(up, right, ok))
+        assertEquals("season 2", events.last())
+    }
+
+    @Test
+    fun aWatchedTitleCanBeRemovedFromHistory() {
+        showTitle(showState().copy(inHistory = true))
+        press(listOf(right, right))
+        assertFocused("Remove from history")
+        press(listOf(ok))
+        assertEquals(emptyList<String>(), events)
+        press(listOf(ok))
+        assertEquals(listOf("forget"), events)
+    }
+
+    @Test
+    fun aTitleThatCannotLoadCanBeTriedAgain() {
+        showTitle(
+            showState(
+                loading = Operation.Failed(UiError.Unreachable),
+            ).copy(target = null, details = null, episodes = emptyList()),
+        )
+        assertFocused("Try again")
+        press(listOf(ok))
+        assertEquals(listOf("retry"), events)
+    }
+
+    @Test
+    fun holdingAKeySeeksFasterAndStaysInsideTheFile() {
+        assertEquals(40_000, SeekSteps.next(30_000, repeats = 0, forward = true, durationMillis = 100_000))
+        assertEquals(60_000, SeekSteps.next(30_000, repeats = 5, forward = true, durationMillis = 100_000))
+        assertEquals(100_000, SeekSteps.next(90_000, repeats = 30, forward = true, durationMillis = 100_000))
+        assertEquals(0, SeekSteps.next(5_000, repeats = 0, forward = false, durationMillis = 100_000))
+    }
+
+    private fun showPlayer(next: Episode?) =
+        show {
+            WatchScreen(
+                WatchUiState(name = "The Show", episode = episodes[0], next = next),
+                onProgress = { _, _ -> },
+                onEnded = {},
+                onNext = { events += "next" },
+                onReload = {},
+                onExit = { events += "exit" },
+            )
+        }
+
+    @Test
+    fun theNextEpisodeIsAButtonInTheRow() {
+        showPlayer(next = episodes[1])
+        assertFocused("Pause")
+        press(listOf(right, right))
+        assertFocused("Next episode · S1 E2")
+        press(listOf(ok))
+        assertEquals(listOf("next"), events)
+    }
+
+    @Test
+    fun everyPlayerButtonIsReachableAndPauseKeepsFocus() {
+        showPlayer(next = null)
+        assertFocused("Pause")
+        press(listOf(ok))
+        assertFocused("Play")
+        press(listOf(left))
+        assertFocused("Back 10 s")
+        press(listOf(left))
+        assertFocused("Start over")
+        press(listOf(up))
+        assertFocused("Position")
+        press(listOf(ok, down, right, right))
+        assertFocused("Pause")
+        press(listOf(left, left))
+        assertFocused("Start over")
+        press(List(5) { right })
+        assertFocused("Forward 10 s")
+        pressBack()
+        assertEquals(listOf("exit"), events)
+    }
+
+    @Test
+    fun theVideoTakesOneOkForOneAction() {
+        showPlayer(next = null)
+        assertFocused("Pause")
+        press(listOf(up, up))
+        // The controls are hidden now, so OK pauses and shows them.
+        press(listOf(ok))
+        assertFocused("Play")
+    }
+
+    @Test
+    fun liveControlsHaveAStarAndQualitiesWhileUpAndDownChangeChannel() {
+        val variants = listOf(channel(1), channel(2).copy(archiveDays = 3))
+        show {
+            PlayerScreen(
+                PlayerUiState(Station("Channel 1", variants, variants[0]), variants[0]),
+                onNext = { events += "up" },
+                onPrevious = { events += "down" },
+                onQuality = { events += it.name },
+                onToggleFavorite = { events += "star" },
+                onCatchUp = { _, recorded -> events += "catch up ${recorded.name}" },
+                onReload = {},
+                onFailed = {},
+            )
+        }
+        press(listOf(ok))
+        assertFocused("Add to favorites")
+        assertEquals(emptyList<String>(), events)
+        press(listOf(ok, right))
+        assertFocused("Catch up")
+        press(listOf(ok, right, right, ok))
+        assertEquals(listOf("star", "catch up Channel 2", "Channel 2"), events)
+        press(listOf(up, down))
+        assertEquals(listOf("up", "down"), events.takeLast(2))
+    }
+
+    @Test
+    fun titleSearchGoesFromTextToScopeToDownloadToPosters() {
+        val found = (1L..20L).map { Title(TitleKey(SourceId(1), TitleKind.Movie, it), "Title $it") }
+        var state by mutableStateOf(TitleSearchUiState(titles = found, hasEverything = false))
+        show {
+            TitleSearchScreen(
+                kind = TitleKind.Movie,
+                category = "Drama",
+                state = state,
+                onSearch = {},
+                onScope = { state = state.copy(scope = it) },
+                onDownload = {
+                    events += "download"
+                    state = state.copy(download = Operation.Running)
+                },
+                onOpen = { events += it.name },
+            )
+        }
+        assertFocused("Search")
+        press(listOf(down))
+        // The nearer of the two.
+        assertFocused("All movies")
+        press(listOf(left))
+        assertFocused("Drama")
+        press(listOf(right, ok))
+        assertFocused("All movies")
+        press(listOf(right))
+        assertFocused("Get the full list (large download)")
+        press(listOf(ok, ok))
+        assertFocused("Get the full list (large download)")
+        state = state.copy(download = Operation.Done, hasEverything = true)
+        assertFocused("Refresh")
+        press(listOf(down, ok))
+        assertEquals("download", events.first())
+        assertEquals(2, events.size)
+        assertEquals(true, events.last().startsWith("Title"))
+    }
+
+    @Test
+    fun aSourceIsEditedFromTopToBottom() {
+        show {
+            SourceEditorScreen(
+                SourceEditorUiState(loaded = true, name = "Mine", address = "http://tv.example"),
+                onRename = {},
+                onReaddress = {},
+                onSave = { events += "save" },
+            )
+        }
+        assertFocused("Mine")
+        press(listOf(down))
+        assertFocused("http://tv.example")
+        press(listOf(down, ok))
+        assertEquals(listOf("save"), events)
+        press(listOf(up, up))
+        assertFocused("Mine")
+    }
+
+    private fun recording(
+        title: String,
+        hoursAgo: Int,
+    ) = System.currentTimeMillis().let { now ->
+        val start = now - hoursAgo * 3_600_000L
+        Programme(title, "About $title", start, start + 1_800_000)
+    }
+
+    @Test
+    fun catchUpStartsAtTheNewestAndReachesEarlierDays() {
+        show {
+            CatchUpScreen(
+                "Channel 1",
+                CatchUpUiState(listOf(recording("New", 1), recording("Old", 49)), Operation.Done),
+                onPlay = { events += it.title },
+                onRetry = {},
+            )
+        }
+        assertFocused("New")
+        press(listOf(ok, down, ok))
+        assertEquals(listOf("New", "Old"), events)
+    }
+
+    @Test
+    fun catchUpThatCannotLoadCanBeTriedAgain() {
+        show {
+            CatchUpScreen(
+                "Channel 1",
+                CatchUpUiState(loading = Operation.Failed(UiError.Unreachable)),
+                onPlay = {},
+                onRetry = { events += "retry" },
+            )
+        }
+        assertFocused("Try again")
+        press(listOf(ok))
+        assertEquals(listOf("retry"), events)
+    }
+
+    @Test
+    fun liveControlsStayWhileChoosingThenHide() {
+        show {
+            PlayerScreen(
+                PlayerUiState(Station("Channel 1", listOf(channel(1)), channel(1)), channel(1)),
+                onNext = {},
+                onPrevious = {},
+                onQuality = {},
+                onToggleFavorite = { events += "star" },
+                onCatchUp = { _, _ -> },
+                onReload = {},
+                onFailed = {},
+            )
+        }
+        press(listOf(ok))
+        compose.mainClock.advanceTimeBy(6_000)
+        assertFocused("Add to favorites")
+        press(listOf(ok))
+        assertEquals(listOf("star"), events)
+        compose.mainClock.advanceTimeBy(9_000)
+        compose.waitForIdle()
+        // Hidden now, so OK only brings them back.
+        press(listOf(ok))
+        assertEquals(listOf("star"), events)
+    }
+}

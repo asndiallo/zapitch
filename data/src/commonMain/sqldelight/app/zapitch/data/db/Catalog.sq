@@ -1,0 +1,102 @@
+CREATE TABLE source (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  refreshedAt INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE category (
+  sourceId INTEGER NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  groupName TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (sourceId, id)
+);
+
+CREATE TABLE channel (
+  sourceId INTEGER NOT NULL,
+  id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  logoUrl TEXT,
+  guideId TEXT,
+  archiveDays INTEGER NOT NULL,
+  streamRef TEXT NOT NULL,
+  userAgent TEXT,
+  referrer TEXT,
+  position INTEGER NOT NULL,
+  stem TEXT,
+  quality TEXT NOT NULL DEFAULT '',
+  qualityRank INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (sourceId, id)
+);
+
+CREATE INDEX channelByStem ON channel(sourceId, stem);
+
+CREATE TABLE channelCategory (
+  sourceId INTEGER NOT NULL,
+  categoryId TEXT NOT NULL,
+  channelId INTEGER NOT NULL,
+  PRIMARY KEY (sourceId, categoryId, channelId)
+) WITHOUT ROWID;
+
+CREATE INDEX categoryOfChannel ON channelCategory(sourceId, channelId);
+
+CREATE TABLE event (
+  sourceId INTEGER NOT NULL,
+  channelId INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  home TEXT,
+  away TEXT,
+  sport TEXT NOT NULL,
+  startAt INTEGER,
+  startPrecision TEXT,
+  PRIMARY KEY (sourceId, channelId)
+) WITHOUT ROWID;
+
+insertSource:
+INSERT INTO source (name) VALUES (?);
+
+renameSource:
+UPDATE source SET name = ? WHERE id = ?;
+
+lastInsertedId:
+SELECT last_insert_rowid();
+
+sources:
+SELECT * FROM source ORDER BY id;
+
+setRefreshed:
+UPDATE source SET refreshedAt = :at WHERE id = :sourceId;
+
+deleteSource:
+DELETE FROM source WHERE id = ?;
+
+insertCategory:
+INSERT OR REPLACE INTO category VALUES (?, ?, ?, ?, ?);
+
+insertChannel:
+INSERT OR REPLACE INTO channel VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+channelsWithStems:
+SELECT * FROM channel WHERE sourceId = :sourceId AND stem IN :stems ORDER BY position;
+
+insertChannelCategory:
+INSERT OR IGNORE INTO channelCategory VALUES (?, ?, ?);
+
+deleteCategories:
+DELETE FROM category WHERE sourceId = ?;
+
+deleteChannels:
+DELETE FROM channel WHERE sourceId = ?;
+
+insertEvent:
+INSERT OR REPLACE INTO event VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteEvents:
+DELETE FROM event WHERE sourceId = ?;
+
+channelsByIds:
+SELECT * FROM channel WHERE sourceId = :sourceId AND id IN :ids;
+
+deleteChannelCategories:
+DELETE FROM channelCategory WHERE sourceId = ?;

@@ -1,0 +1,171 @@
+package app.zapitch.data
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import app.zapitch.data.db.ZapitchDatabase
+import app.zapitch.data.sql.SqlCatalogReader
+import app.zapitch.data.sql.SqlFollowStore
+import app.zapitch.data.sql.SqlGuideWriter
+import app.zapitch.data.sql.SqlProfileStore
+import app.zapitch.data.sql.SqlSourceStore
+import app.zapitch.data.sql.SqlTitleReader
+import app.zapitch.data.sql.SqlUserLibrary
+import app.zapitch.data.sql.SqlWatchStore
+import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.TitleKind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class MigrationTest {
+    private val io = Dispatchers.Unconfined
+
+    private fun migrated(
+        vararg statements: String,
+        from: Long = 1,
+    ): ZapitchDatabase {
+        val file = Files.createTempFile("zapitch", ".db").toFile().apply { deleteOnExit() }
+        File("src/commonMain/sqldelight/databases/$from.db").copyTo(file, overwrite = true)
+        val driver = JdbcSqliteDriver("jdbc:sqlite:${file.path}")
+        statements.forEach { driver.execute(null, it, 0) }
+        ZapitchDatabase.Schema.migrate(driver, from, ZapitchDatabase.Schema.version)
+        return ZapitchDatabase(driver)
+    }
+
+    @Test
+    fun version1BecomesTheFirstSourceAndProfile() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO category VALUES ('10', 'US| SPORTS', 'US', 0), ('20', 'UK| NEWS', 'UK', 1)",
+                    "INSERT INTO channel VALUES (7, '10', 'ESPN', NULL, NULL, 0, '7', 0)",
+                    "INSERT INTO favorite VALUES (7)",
+                    "INSERT INTO recent VALUES (7, 99)",
+                    "INSERT INTO selectedGroup VALUES ('US')",
+                )
+            assertEquals(
+                0,
+                SqlSourceStore(db, io)
+                    .sources()
+                    .first()
+                    .single()
+                    .refreshedAtEpochMillis,
+            )
+            val profile = SqlProfileStore(db, io).profiles().first().single()
+            assertEquals(setOf(SourceId(1)), profile.sources)
+            assertEquals(listOf(SourceId(1)), SqlSourceStore(db, io).sources().first().map { it.id })
+            val reader = SqlCatalogReader(db, ProfileId(1), io)
+            listOf(ChannelQuery.Favorites, ChannelQuery.Recent, ChannelQuery.Search("espn")).forEach {
+                assertEquals(listOf(7L), reader.channels(it).first().map { channel -> channel.key.id })
+            }
+            assertEquals(listOf("US| SPORTS"), reader.visibleCategories().first().map { it.name })
+        }
+
+    @Test
+    fun version2KeepsChannelsAndAsksForARefresh() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO channel VALUES (4, 7, 'ESPN', NULL, NULL, 0, '7', NULL, NULL, 0)",
+                    "INSERT INTO favorite VALUES (6, 4, 7)",
+                    from = 2,
+                )
+            val favorite = SqlCatalogReader(db, ProfileId(6), io).channels(ChannelQuery.Favorites).first().single()
+            assertEquals("ESPN" to null, favorite.name to favorite.variant)
+            assertEquals(
+                0,
+                SqlSourceStore(db, io)
+                    .sources()
+                    .first()
+                    .single()
+                    .refreshedAtEpochMillis,
+            )
+        }
+
+    @Test
+    fun version3KeepsEverythingAndAsksForARefresh() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO channel VALUES (4, 7, 'ESPN HD', NULL, NULL, 0, '7', NULL, NULL, 0, 'US/ESPN', 'HD', 400)",
+                    "INSERT INTO favorite VALUES (6, 4, 7)",
+                    "INSERT INTO chosenVariant VALUES (6, 4, 'US/ESPN', 7)",
+                    from = 3,
+                )
+            val favorite = SqlCatalogReader(db, ProfileId(6), io).channels(ChannelQuery.Favorites).first().single()
+            assertEquals("HD", favorite.variant?.label)
+            assertEquals(setOf(favorite.key), SqlUserLibrary(db, ProfileId(6), io).chosenVariants().first())
+            assertEquals(
+                0,
+                SqlSourceStore(db, io)
+                    .sources()
+                    .first()
+                    .single()
+                    .refreshedAtEpochMillis,
+            )
+        }
+
+    @Test
+    fun version4KeepsEverythingWithoutARefresh() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO followedTeam VALUES (6, 'Arsenal')",
+                    from = 4,
+                )
+            assertEquals(
+                99,
+                SqlSourceStore(db, io)
+                    .sources()
+                    .first()
+                    .single()
+                    .refreshedAtEpochMillis,
+            )
+            assertEquals(setOf("Arsenal"), SqlFollowStore(db, ProfileId(6), io).follows().first().teams)
+            assertEquals(
+                emptyList(),
+                SqlTitleReader(db, ProfileId(6), io).search("x", TitleKind.entries.toSet()).first(),
+            )
+        }
+
+    @Test
+    fun version5KeepsEverythingAndMatchesGuidesWhateverTheirCapitals() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO channel VALUES (4, 7, 'ESPN', NULL, ' ESPN.us', 0, '7', NULL, NULL, 0, NULL, '', 0)",
+                    "INSERT INTO watch VALUES (6, 4, 'Movie', 1, 0, 'Film', NULL, NULL, NULL, 5, 10, 3)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    from = 5,
+                )
+            assertEquals(setOf("espn.us"), SqlGuideWriter(db, io).wantedIds(SourceId(4)))
+            assertEquals(0, SqlGuideWriter(db, io).loadedAt(SourceId(4)))
+            assertEquals(1, SqlWatchStore(db, ProfileId(6), io).history().first().size)
+        }
+
+    @Test
+    fun emptyVersion1StaysEmpty() =
+        runTest {
+            val db = migrated()
+            assertEquals(
+                0,
+                SqlProfileStore(db, io).profiles().first().size + SqlSourceStore(db, io).sources().first().size,
+            )
+        }
+}

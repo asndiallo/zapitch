@@ -1,0 +1,162 @@
+package app.zapitch.tv.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import app.zapitch.domain.model.Channel
+import app.zapitch.domain.model.Station
+import app.zapitch.domain.playback.PlaybackFailure
+import app.zapitch.presentation.common.UiError
+import app.zapitch.presentation.guide.NowNext
+import app.zapitch.tv.R
+import app.zapitch.tv.player.ondemand.ProgressLine
+import app.zapitch.tv.ui.component.IconAction
+import app.zapitch.tv.ui.component.Segments
+import app.zapitch.tv.ui.component.clockTime
+import app.zapitch.tv.ui.component.message
+import app.zapitch.tv.ui.component.qualityLabel
+import app.zapitch.tv.ui.component.timeRange
+import app.zapitch.tv.ui.theme.screenMargin
+
+private val scrim = Color.Black.copy(alpha = 0.75f)
+
+@Composable
+internal fun PlaybackStatusMessage(
+    status: PlaybackStatus,
+    error: UiError?,
+    modifier: Modifier = Modifier,
+) {
+    val failure = error?.message ?: (status as? PlaybackStatus.Failed)?.failure?.message
+    val text =
+        when {
+            failure != null -> stringResource(failure)
+            status is PlaybackStatus.Reconnecting -> stringResource(R.string.player_reconnecting, status.attempt)
+            status == PlaybackStatus.Loading -> stringResource(R.string.player_loading)
+            else -> return
+        }
+    Row(
+        modifier.background(scrim).padding(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // OK tries again.
+        if (failure != null) {
+            val label = stringResource(R.string.try_again)
+            Icon(painterResource(R.drawable.ic_retry), label, Modifier.size(32.dp), tint = Color.White)
+        }
+        Text(text, color = Color.White, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+internal fun LiveControls(
+    station: Station,
+    playing: Channel,
+    favorite: Boolean,
+    guide: NowNext,
+    starFocus: FocusRequester,
+    onToggleFavorite: () -> Unit,
+    /** Null when the channel isn't recorded. */
+    onCatchUp: (() -> Unit)?,
+    onQuality: (Channel) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.fillMaxWidth().background(scrim).screenMargin(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                ZapIcon(R.drawable.ic_up)
+                ZapIcon(R.drawable.ic_down)
+            }
+            Text(station.name, color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        }
+        Showing(guide)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+        ) {
+            IconAction(
+                if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
+                stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite),
+                onToggleFavorite,
+                Modifier.focusRequester(starFocus),
+            )
+            onCatchUp?.let { IconAction(R.drawable.ic_history, stringResource(R.string.catch_up), it) }
+            if (station.variants.size > 1) {
+                Box(Modifier.height(52.dp), contentAlignment = Alignment.CenterStart) {
+                    Segments(
+                        id = "quality",
+                        options = station.variants,
+                        selected = station.variants.firstOrNull { it.key == playing.key },
+                        label = { qualityLabel(it) },
+                        onSelect = onQuality,
+                        fillWidth = false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Showing(guide: NowNext) {
+    guide.now?.let { programme ->
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                programme.title,
+                Modifier.weight(1f, fill = false),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(timeRange(programme), color = Color.LightGray, maxLines = 1)
+        }
+        // Shown for seconds at a time, so it needn't move.
+        ProgressLine(remember(programme) { programme.fraction(System.currentTimeMillis()) })
+    }
+    guide.next?.let {
+        Text(
+            stringResource(R.string.next_programme, clockTime(it.startMillis), it.title),
+            color = Color.LightGray,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Says which way changes channel. */
+@Composable
+private fun ZapIcon(icon: Int) =
+    Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), Color.White)
+
+private val PlaybackFailure.message: Int
+    get() =
+        when (this) {
+            PlaybackFailure.Refused -> R.string.failure_refused
+            PlaybackFailure.NotFound -> R.string.failure_not_found
+            PlaybackFailure.ServerError -> R.string.failure_server
+            PlaybackFailure.Interrupted -> R.string.failure_interrupted
+        }

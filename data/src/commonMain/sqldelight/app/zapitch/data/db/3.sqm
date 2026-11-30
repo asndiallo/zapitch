@@ -1,0 +1,26 @@
+CREATE TABLE event (
+  sourceId INTEGER NOT NULL,
+  channelId INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  home TEXT,
+  away TEXT,
+  sport TEXT NOT NULL,
+  startAt INTEGER,
+  startPrecision TEXT,
+  PRIMARY KEY (sourceId, channelId)
+) WITHOUT ROWID;
+
+CREATE TABLE followedTeam (
+  profileId INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  PRIMARY KEY (profileId, name)
+) WITHOUT ROWID;
+
+CREATE TABLE followedSport (
+  profileId INTEGER NOT NULL,
+  sport TEXT NOT NULL,
+  PRIMARY KEY (profileId, sport)
+) WITHOUT ROWID;
+
+-- Events are read while loading, so every source is due a refresh.
+UPDATE source SET refreshedAt = 0;

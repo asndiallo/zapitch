@@ -1,0 +1,73 @@
+package app.zapitch.tv.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.zapitch.domain.model.Buffering
+import app.zapitch.domain.model.GuideDownload
+import app.zapitch.domain.model.PlaybackSettings
+import app.zapitch.domain.model.StreamFormat
+import app.zapitch.tv.R
+import app.zapitch.tv.ui.component.TvRow
+import app.zapitch.tv.ui.shell.rememberFocus
+
+@Composable
+fun PlaybackPane(
+    playback: PlaybackSettings,
+    onBuffering: () -> Unit,
+    onFormat: () -> Unit,
+    onGroupQualities: () -> Unit,
+    onGuideDownload: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        TvRow(
+            stringResource(R.string.buffering),
+            onBuffering,
+            Modifier.rememberFocus("buffering"),
+            detail = stringResource(playback.buffering.label),
+        )
+        TvRow(
+            stringResource(R.string.group_qualities),
+            onGroupQualities,
+            Modifier.rememberFocus("group-qualities"),
+            detail = stringResource(if (playback.groupQualities) R.string.on else R.string.off),
+        )
+        TvRow(
+            stringResource(R.string.stream_type),
+            onFormat,
+            Modifier.rememberFocus("format"),
+            detail = stringResource(playback.format.label),
+        )
+        TvRow(
+            stringResource(R.string.guide_download),
+            onGuideDownload,
+            Modifier.rememberFocus("guide-download"),
+            detail = stringResource(playback.guideDownload.label),
+        )
+    }
+}
+
+private val Buffering.label: Int
+    get() =
+        when (this) {
+            Buffering.Fast -> R.string.buffering_fast
+            Buffering.Balanced -> R.string.buffering_balanced
+            Buffering.Stable -> R.string.buffering_stable
+        }
+
+private val GuideDownload.label: Int
+    get() =
+        when (this) {
+            GuideDownload.Automatic -> R.string.automatic
+            GuideDownload.WhenAsked -> R.string.when_asked
+        }
+
+private val StreamFormat.label: Int
+    get() =
+        when (this) {
+            StreamFormat.MpegTs -> R.string.stream_mpeg_ts
+            StreamFormat.Hls -> R.string.stream_hls
+        }
