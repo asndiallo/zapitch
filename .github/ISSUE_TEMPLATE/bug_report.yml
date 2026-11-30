@@ -1,0 +1,84 @@
+name: Something doesn't work
+description: A crash, something that looks or behaves wrong, or a channel that doesn't play as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public. Never post your provider's address, username, password, MAC address or playlist link.** They can also be in screenshots, photos and logs, so check those first.
+
+        For a security problem, use [a private report](https://github.com/asndiallo/zapitch/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      description: Which place in the sidebar you were in, and which buttons you pressed. Say if it only happens sometimes.
+      placeholder: |
+        1. Open Live TV and choose a channel
+        2. Press OK, then …
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Zapitch build
+      description: In Settings → About
+      placeholder: 0.1.0 (18)
+    validations:
+      required: true
+  - type: input
+    id: tv
+    attributes:
+      label: TV or box, and its Android version
+      placeholder: Sony XBR-85X90CH, Android TV 12
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Kind of source
+      options:
+        - Xtream
+        - M3U link
+        - Portal (MAC)
+        - More than one
+        - It happens before signing in
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Signing in
+        - Home
+        - Search
+        - Live TV
+        - Guide
+        - Catch-up
+        - Sports
+        - Movies or shows
+        - The player
+        - Library or history
+        - Settings
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: A photo of the screen, whether the same channel works in another app, or whether another device was using your account.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before sending
+      options:
+        - label: There's no login, provider address or playlist link in this report, including pictures and logs.
+          required: true
