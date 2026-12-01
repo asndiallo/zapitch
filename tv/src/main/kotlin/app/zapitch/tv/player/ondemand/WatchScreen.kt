@@ -207,7 +207,7 @@ private fun WatchOverlay(
         PlaybackStatusMessage(status, state.error, Modifier.align(Alignment.Center))
         if (visible) {
             val progress = WatchProgress(seekTarget ?: position, player.durationMillis, paused, failed, tracks)
-            WatchControls(state, progress, actions, controls, Modifier.align(Alignment.BottomStart))
+            WatchControls(state, progress, actions, controls)
         }
         if (choosingTracks) {
             TracksPanel(

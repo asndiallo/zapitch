@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Players
+
+- A new look: the title or channel, with its logo, on top, controls at the bottom and the picture clear between them.
+- The timeline has a handle and shows the time left.
+
 ## [0.1.0] - 2026-11-29
 
 The first release.

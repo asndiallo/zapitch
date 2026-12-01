@@ -7,12 +7,12 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -31,16 +32,18 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.R
+import app.zapitch.tv.player.PlayerFrame
 import app.zapitch.tv.player.onOk
 import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.ondemand.episodeCode
 import app.zapitch.tv.ui.ondemand.episodeTitle
-import app.zapitch.tv.ui.theme.screenMargin
 
 /** The controls that focus can be sent to. */
 internal enum class WatchControl { Position, Play, Next, Tracks }
@@ -71,21 +74,25 @@ internal fun WatchControls(
     progress: WatchProgress,
     actions: WatchActions,
     focus: Map<WatchControl, FocusRequester>,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.75f)).screenMargin(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(state.name, color = Color.White, style = MaterialTheme.typography.headlineSmall)
-        state.episode?.let { Text(episodeTitle(it), color = Color.White) }
+) = PlayerFrame(
+    top = {
+        TitleLine(state.name, MaterialTheme.typography.headlineMedium)
+        state.episode?.let { TitleLine(episodeTitle(it), MaterialTheme.typography.titleMedium) }
         if (progress.tracks.audioUnsupported) {
             Text(stringResource(R.string.audio_unsupported), color = MaterialTheme.colorScheme.error)
         }
+    },
+    bottom = {
         Position(progress, actions, Modifier.focusRequester(focus.getValue(WatchControl.Position)))
         Buttons(state, progress, actions, focus)
-    }
-}
+    },
+)
+
+@Composable
+private fun TitleLine(
+    text: String,
+    style: TextStyle,
+) = Text(text, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style)
 
 @Composable
 private fun Position(
@@ -126,12 +133,32 @@ private fun Position(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(clock(progress.positionMillis), color = Color.White)
-        ProgressLine(
+        Timeline(
             if (duration > 0) progress.positionMillis.toFloat() / duration else 0f,
+            focused,
             Modifier.weight(1f),
-            thick = focused,
         )
-        Text(clock(duration), color = Color.White)
+        // A stream that doesn't say how long it is has no time left to show.
+        if (duration > 0) Text(remainingClock(progress.positionMillis, duration), color = Color.White)
+    }
+}
+
+/** Lime is how far it got. White, like everywhere, is focus. */
+@Composable
+private fun Timeline(
+    fraction: Float,
+    focused: Boolean,
+    modifier: Modifier,
+) {
+    val played = MaterialTheme.colorScheme.primary
+    Box(modifier, contentAlignment = Alignment.CenterStart) {
+        ProgressLine(fraction, thick = focused, color = played)
+        Box(
+            Modifier
+                .align(BiasAlignment(fraction.coerceIn(0f, 1f) * 2 - 1, 0f))
+                .size(if (focused) 24.dp else 14.dp)
+                .background(if (focused) Color.White else played, CircleShape),
+        )
     }
 }
 
@@ -198,6 +225,7 @@ internal fun ProgressLine(
     fraction: Float,
     modifier: Modifier = Modifier,
     thick: Boolean = false,
+    color: Color = Color.White,
 ) {
     Box(
         modifier
@@ -206,8 +234,13 @@ internal fun ProgressLine(
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.3f)),
     ) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(Color.White))
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(color))
     }
 }
+
+internal fun remainingClock(
+    positionMillis: Long,
+    durationMillis: Long,
+): String = "-" + clock((durationMillis - positionMillis).coerceAtLeast(0))
 
 private fun clock(millis: Long): String = DateUtils.formatElapsedTime(millis / DateUtils.SECOND_IN_MILLIS)

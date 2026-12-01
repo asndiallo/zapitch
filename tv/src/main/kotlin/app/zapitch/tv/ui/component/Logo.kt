@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import coil3.compose.AsyncImage
@@ -20,7 +21,10 @@ import coil3.compose.AsyncImage
  * it can't be loaded.
  */
 @Composable
-internal fun Logo(url: String?) {
+internal fun Logo(
+    url: String?,
+    size: Dp = 40.dp,
+) {
     var failed by remember(url) { mutableStateOf(false) }
     if (url == null || failed) return
     AsyncImage(
@@ -28,7 +32,7 @@ internal fun Logo(url: String?) {
         contentDescription = null,
         modifier =
             Modifier
-                .size(40.dp)
+                .size(size)
                 .clip(RoundedCornerShape(8.dp))
                 .background(MaterialTheme.colorScheme.background)
                 .padding(4.dp),

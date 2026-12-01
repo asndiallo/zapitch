@@ -136,7 +136,6 @@ fun PlayerScreen(
                 onToggleFavorite = onToggleFavorite,
                 onCatchUp = station.recorded(channel)?.let { recorded -> { onCatchUp(station, recorded) } },
                 onQuality = onQuality,
-                modifier = Modifier.align(Alignment.BottomStart),
             )
         }
     }
