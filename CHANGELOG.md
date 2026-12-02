@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Sports
+
+- Events show the logo of a channel they're on, beside their time.
+
 ## [0.1.0] - 2026-11-29
 
 The first release.

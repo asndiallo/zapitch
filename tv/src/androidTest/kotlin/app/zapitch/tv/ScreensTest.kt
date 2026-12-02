@@ -1,8 +1,11 @@
 package app.zapitch.tv
 
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.zapitch.domain.model.CategoryGroup
 import app.zapitch.domain.model.Episode
@@ -48,6 +51,7 @@ import app.zapitch.tv.ui.profile.ProfilePickerScreen
 import app.zapitch.tv.ui.signin.SignInScreen
 import app.zapitch.tv.ui.source.SourceEditorScreen
 import app.zapitch.tv.ui.sports.FixtureScreen
+import app.zapitch.tv.ui.sports.fixtureRows
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -139,6 +143,19 @@ class ScreensTest : RemoteTest() {
         assertFocused("Channel 1")
         press(listOf(down, ok, up, up, ok))
         assertEquals(listOf("Channel 2", "Home"), events)
+    }
+
+    @Test
+    fun eventsShowTheirChannelsLogoAndTitlesLineUpWithoutOne() {
+        val withLogo = channel(1).copy(logoUrl = "http://logo.invalid/1.png")
+        val fixtures =
+            listOf(
+                Fixture("1", "Home – Away", listOf("Home", "Away"), Sport.Soccer, null, listOf(withLogo)),
+                Fixture("2", "North – South", listOf("North", "South"), Sport.Soccer, null, listOf(channel(2))),
+            )
+        show { LazyColumn { fixtureRows(fixtures, followed = { false }, showDates = false, onOpen = {}) } }
+        val left = { title: String -> compose.onNodeWithText(title).getUnclippedBoundsInRoot().left }
+        assertEquals(left("Home – Away"), left("North – South"))
     }
 
     private val show = Title(TitleKey(SourceId(1), TitleKind.Show, 1), "The Show")
