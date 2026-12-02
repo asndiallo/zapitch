@@ -47,7 +47,14 @@ fun SportsPlace(
         if (tab == SportsTab.Channels) {
             channels()
         } else {
-            Segments("filter", state.filters, state.filter, label = { stringResource(it.label) }, onSelect = onFilter)
+            Segments(
+                "filter",
+                state.filters,
+                state.filter,
+                label = { stringResource(it.label) },
+                onSelect = onFilter,
+                icon = { (it as? FixtureFilter.OfSport)?.sport?.icon },
+            )
             Events(state, onOpen)
         }
     }

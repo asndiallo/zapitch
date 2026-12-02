@@ -8,6 +8,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Sports
 
 - Events show the logo of a channel they're on, beside their time.
+- Each sport has its icon, in the Sports filters, on an event's page and in the sports you follow.
 
 ## [0.1.0] - 2026-11-29
 

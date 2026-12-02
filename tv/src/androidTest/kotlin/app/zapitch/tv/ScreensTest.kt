@@ -52,6 +52,7 @@ import app.zapitch.tv.ui.signin.SignInScreen
 import app.zapitch.tv.ui.source.SourceEditorScreen
 import app.zapitch.tv.ui.sports.FixtureScreen
 import app.zapitch.tv.ui.sports.fixtureRows
+import app.zapitch.tv.ui.sports.icon
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -156,6 +157,17 @@ class ScreensTest : RemoteTest() {
         show { LazyColumn { fixtureRows(fixtures, followed = { false }, showDates = false, onOpen = {}) } }
         val left = { title: String -> compose.onNodeWithText(title).getUnclippedBoundsInRoot().left }
         assertEquals(left("Home – Away"), left("North – South"))
+    }
+
+    @Test
+    fun everySportHasItsOwnIcon() {
+        assertEquals(
+            Sport.entries.size,
+            Sport.entries
+                .map { it.icon }
+                .toSet()
+                .size,
+        )
     }
 
     private val show = Title(TitleKey(SourceId(1), TitleKind.Show, 1), "The Show")
