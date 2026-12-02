@@ -50,6 +50,12 @@ About shows both.
 
 1. In a pull request, rename `[Unreleased]` to the version and date, add an empty `[Unreleased]` above it, set the same
    `versionName` in `tv/build.gradle.kts` and increase `versionCode`.
-2. Once it's merged, run `scripts/build-release.sh` on `main`. It needs the release key, which only the maintainer has.
+2. Once it's merged, run `scripts/build-release.sh` on `main`. It needs the release key, which only the maintainer has,
+   and it never leaves their computer.
 3. Install that APK over the previous release on a TV and try it.
-4. Tag the commit `v` and the version, and publish a GitHub release with the APK and its checksum.
+4. Run `scripts/publish-release.sh --dry-run` to read the release notes, then `scripts/publish-release.sh`. It checks
+   that the APK was built from `main` as it is on GitHub, tags that commit `v` and the version with an annotated tag,
+   and publishes a GitHub release with the APK, its checksum and the changelog's section as notes. Git signs the tag
+   too when `tag.gpgSign` is set.
+
+Release tags can't be moved or deleted, and a published release's files can't be replaced.
