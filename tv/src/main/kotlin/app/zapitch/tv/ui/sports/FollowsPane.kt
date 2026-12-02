@@ -48,7 +48,7 @@ private fun Sports(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.sports_you_follow), style = MaterialTheme.typography.titleMedium)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            items(Sport.entries) { sport ->
+            items(Sport.entries, key = { it.name }) { sport ->
                 val followed = sport in follows.sports
                 TvRow(
                     title = checkedTitle(stringResource(sport.label), followed),
