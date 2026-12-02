@@ -39,6 +39,10 @@ public data class WatchUiState(
     val finished: Boolean = false,
     /** Whether the next episode starts on its own. */
     val autoplay: Boolean = true,
+    /** A show's seasons, to choose another episode from the player. Empty for a movie. */
+    val seasons: List<Season> = emptyList(),
+    /** How far each episode was watched, by episode id. */
+    val progress: Map<Long?, Progress> = emptyMap(),
 )
 
 /** Plays a movie or a show from where it was left, and goes on to the next episode. */
@@ -66,6 +70,14 @@ public class WatchViewModel(
 
     init {
         viewModelScope.launch { reporting { begin() } }
+        viewModelScope.launch { watch.progressOf(start.title).collect { p -> _state.update { it.copy(progress = p) } } }
+    }
+
+    /** Plays another episode of the show, from where it was left unless it was finished. */
+    public fun play(episode: Episode) {
+        position?.let { record(current, it) }
+        val saved = _state.value.progress[episode.id]?.takeIf { it.started && !it.finished }
+        play(episode, saved?.positionMillis ?: 0)
     }
 
     /** Called while playing, and when leaving. */
@@ -124,6 +136,8 @@ public class WatchViewModel(
                 startAtMillis = startAtMillis,
                 next = NextUp.after(seasons, episode?.id),
                 autoplay = settings.settings.value.autoplayNext,
+                seasons = seasons,
+                progress = it.progress,
             )
         }
         viewModelScope.launch { reporting { locate() } }

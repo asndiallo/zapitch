@@ -123,5 +123,6 @@ internal fun WatchEntry(
         onNext = { viewModel.next() },
         onReload = viewModel::reload,
         onExit = onExit,
+        onEpisode = viewModel::play,
     )
 }

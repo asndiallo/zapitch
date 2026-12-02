@@ -242,6 +242,54 @@ internal class OnDemandTest : ViewModelTest() {
         }
 
     @Test
+    fun thePlayerKnowsTheSeasonsAndWhatWasWatched() =
+        test {
+            titles.watched.value = listOf(progress(11, 100), progress(12, 40))
+            val viewModel = player(PlayableKey(show.key, 12))
+            val state = viewModel.state.value
+            assertEquals(listOf(1, 2), state.seasons.map { it.number })
+            assertEquals(true, state.progress[11L]?.finished)
+            assertEquals(true, state.progress[12L]?.started)
+        }
+
+    @Test
+    fun anEpisodeChosenInThePlayerResumesWhereItWasLeft() =
+        test {
+            titles.watched.value = listOf(progress(21, 40), progress(22, 100))
+            val viewModel = player(PlayableKey(show.key, 11))
+            viewModel.play(
+                viewModel.state.value.seasons[1]
+                    .episodes[0],
+            )
+            advanceUntilIdle()
+            assertEquals(
+                21L,
+                viewModel.state.value.episode
+                    ?.id,
+            )
+            assertEquals(
+                "Show/21.mp4" to 4_000_000L,
+                viewModel.state.value.stream
+                    ?.location
+                    ?.url to viewModel.state.value.startAtMillis,
+            )
+            // A finished one starts again from the beginning.
+            viewModel.play(
+                viewModel.state.value.seasons[1]
+                    .episodes[1],
+            )
+            advanceUntilIdle()
+            assertEquals(0L, viewModel.state.value.startAtMillis)
+            // The seasons and what was watched stay known across episodes.
+            assertEquals(2, viewModel.state.value.seasons.size)
+            assertEquals(
+                true,
+                viewModel.state.value.progress[22L]
+                    ?.finished,
+            )
+        }
+
+    @Test
     fun anEndedEpisodeGoesOnToTheNextAcrossSeasons() =
         test {
             val viewModel = player(PlayableKey(show.key, 12))

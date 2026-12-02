@@ -11,6 +11,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The timeline has a handle and shows the time left.
 - As an episode's credits run, a card offers the next one and plays it after a 10-second countdown. Play it at once, keep
   watching the credits, or turn the countdown off in Settings.
+- An Episodes button in the player shows the show's episodes in a row, season by season, starting at the one playing.
+  Watched and started ones are marked, and OK plays one from where it was left.
 
 ### Sports
 

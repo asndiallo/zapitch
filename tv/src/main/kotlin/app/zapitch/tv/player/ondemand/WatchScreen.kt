@@ -26,6 +26,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.zapitch.domain.model.Episode
 import app.zapitch.presentation.ondemand.UpNext
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.player.PlaybackStatus
@@ -48,6 +49,7 @@ fun WatchScreen(
     onNext: () -> Unit,
     onReload: () -> Unit,
     onExit: () -> Unit,
+    onEpisode: (Episode) -> Unit = {},
 ) {
     val player = rememberOnDemandPlayer(onReload, onEnded, onProgress)
     LaunchedEffect(player, state.stream) {
@@ -65,7 +67,7 @@ fun WatchScreen(
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         VideoSurface(player?.player)
-        if (player != null) WatchOverlay(state, player, onNext, onExit)
+        if (player != null) WatchOverlay(state, player, onNext, onEpisode, onExit)
     }
 }
 
@@ -74,6 +76,7 @@ private fun WatchOverlay(
     state: WatchUiState,
     player: OnDemandPlayer,
     onNext: () -> Unit,
+    onEpisode: (Episode) -> Unit,
     onExit: () -> Unit,
 ) {
     val status by player.status.collectAsStateWithLifecycle()
@@ -83,6 +86,9 @@ private fun WatchOverlay(
     var seekTarget by remember { mutableStateOf<Long?>(null) }
     var visible by remember { mutableStateOf(true) }
     var choosingTracks by remember { mutableStateOf(false) }
+    var choosingEpisodes by remember { mutableStateOf(false) }
+    // A panel takes over the remote, so the controls wait and Up next stays away.
+    val choosing = choosingTracks || choosingEpisodes
     var landing by remember { mutableStateOf(WatchControl.Play) }
     var landings by remember { mutableIntStateOf(0) }
     var keyPresses by remember { mutableIntStateOf(0) }
@@ -96,7 +102,7 @@ private fun WatchOverlay(
     val failed = state.error != null || status is PlaybackStatus.Failed
     val next = state.next
     val offering =
-        next != null && !dismissed && !choosingTracks && !failed &&
+        next != null && !dismissed && !choosing && !failed &&
             UpNext.isDue(position, player.durationMillis)
     val countdown = offeredAt.takeIf { offering && state.autoplay }?.let { UpNext.countdownLeft(it, position) }
     val canHide = status == PlaybackStatus.Playing && !paused && !failed
@@ -116,6 +122,7 @@ private fun WatchOverlay(
             onPlayPause = playPause,
             onRetry = player::retry,
             onNext = onNext,
+            onEpisodes = { choosingEpisodes = true },
             onTracks = { choosingTracks = true },
             onHide = { visible = false },
         )
@@ -141,8 +148,8 @@ private fun WatchOverlay(
         if (offering) visible = false
     }
     LaunchedEffect(countdown == 0L) { if (countdown == 0L) onNext() }
-    LaunchedEffect(visible, landings, choosingTracks, offering) {
-        if (choosingTracks) return@LaunchedEffect
+    LaunchedEffect(visible, landings, choosing, offering) {
+        if (choosing) return@LaunchedEffect
         // The controls are there from the next frame on.
         if (visible || offering) withFrameNanos {}
         when {
@@ -151,13 +158,18 @@ private fun WatchOverlay(
             else -> video.requestFocus()
         }
     }
-    LaunchedEffect(visible, keyPresses, canHide, choosingTracks, seekTarget == null) {
-        if (!canHide || choosingTracks || seekTarget != null) return@LaunchedEffect
+    LaunchedEffect(visible, keyPresses, canHide, choosing, seekTarget == null) {
+        if (!canHide || choosing || seekTarget != null) return@LaunchedEffect
         delay(CONTROLS_MILLIS)
         visible = false
     }
     BackHandler {
         when {
+            choosingEpisodes -> {
+                choosingEpisodes = false
+                landing = WatchControl.Episodes
+            }
+
             choosingTracks -> {
                 choosingTracks = false
                 landing = WatchControl.Tracks
@@ -223,9 +235,9 @@ private fun WatchOverlay(
                 }.focusable(),
         )
         PlaybackStatusMessage(status, state.error, Modifier.align(Alignment.Center))
-        if (visible && !offering) {
+        if (visible && !offering && !choosingEpisodes) {
             val progress = WatchProgress(seekTarget ?: position, player.durationMillis, paused, failed, tracks)
-            WatchControls(state, progress, actions, controls)
+            WatchControls(state, progress, actions, controls, landing)
         }
         if (offering) {
             UpNextCard(
@@ -235,6 +247,20 @@ private fun WatchOverlay(
                 onPlay = onNext,
                 onDismiss = { dismissed = true },
                 modifier = Modifier.align(Alignment.BottomEnd).screenMargin(),
+            )
+        }
+        val playing = state.episode
+        if (choosingEpisodes && playing != null) {
+            EpisodesRow(
+                seasons = state.seasons,
+                playing = playing,
+                progress = state.progress,
+                onChoose = { episode ->
+                    choosingEpisodes = false
+                    if (episode.id != playing.id) onEpisode(episode)
+                    show(WatchControl.Play)
+                },
+                modifier = Modifier.align(Alignment.BottomStart),
             )
         }
         if (choosingTracks) {

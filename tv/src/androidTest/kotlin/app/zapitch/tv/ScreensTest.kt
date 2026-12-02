@@ -296,17 +296,53 @@ class ScreensTest : RemoteTest() {
         compose.onNodeWithText("Up next").assertExists()
     }
 
-    private fun showPlayer(next: Episode?) =
-        show {
-            WatchScreen(
-                WatchUiState(name = "The Show", episode = episodes[0], next = next),
-                onProgress = { _, _ -> },
-                onEnded = {},
-                onNext = { events += "next" },
-                onReload = {},
-                onExit = { events += "exit" },
-            )
-        }
+    private fun showPlayer(
+        next: Episode?,
+        seasons: List<Season> = emptyList(),
+    ) = show {
+        WatchScreen(
+            WatchUiState(name = "The Show", episode = episodes[0], next = next, seasons = seasons),
+            onProgress = { _, _ -> },
+            onEnded = {},
+            onNext = { events += "next" },
+            onReload = {},
+            onExit = { events += "exit" },
+            onEpisode = { events += it.name },
+        )
+    }
+
+    @Test
+    fun theEpisodesOpenAtTheOnePlayingAndPlayAnother() {
+        showPlayer(next = episodes[1], seasons = listOf(Season(1, episodes)))
+        assertFocused("Pause")
+        press(listOf(right, right, right))
+        assertFocused("Episodes")
+        press(listOf(ok))
+        assertFocused("Part 1")
+        compose.onNodeWithText("Now playing").assertExists()
+        press(listOf(right, right, ok))
+        assertEquals(listOf("Part 3"), events)
+        assertFocused("Pause")
+    }
+
+    @Test
+    fun backClosesTheEpisodesOnTheirButton() {
+        showPlayer(next = episodes[1], seasons = listOf(Season(1, episodes)))
+        press(listOf(right, right, right, ok))
+        assertFocused("Part 1")
+        pressBack()
+        assertFocused("Episodes")
+        // Choosing the episode playing only closes the row.
+        press(listOf(ok, ok))
+        assertEquals(emptyList<String>(), events)
+        assertFocused("Pause")
+    }
+
+    @Test
+    fun aMovieHasNoEpisodesButton() {
+        showPlayer(next = null)
+        compose.onNodeWithContentDescription("Episodes").assertDoesNotExist()
+    }
 
     @Test
     fun theNextEpisodeIsAButtonInTheRow() {
