@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
+A new player, and pictures in Sports.
+
 ### Players
 
 - A new look: the title or channel, with its logo, on top, controls at the bottom and the picture clear between them.
