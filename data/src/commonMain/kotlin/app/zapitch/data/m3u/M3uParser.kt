@@ -14,8 +14,8 @@ internal data class M3uEntry(
 
 /** Reads a playlist line by line, so its size doesn't matter. */
 internal object M3uParser {
-    private val attribute = Regex("([A-Za-z0-9_-]+)=\"([^\"]*)\"")
-    private val onDemand = Regex("/(movie|series)/|\\.(mp4|mkv|avi|mov)(\\?|$)", RegexOption.IGNORE_CASE)
+    private val onDemandFolders = listOf("/movie/", "/series/")
+    private val onDemandFiles = listOf(".mp4", ".mkv", ".avi", ".mov")
     private const val INFO = "#EXTINF:"
     private const val GROUP = "#EXTGRP:"
     private const val OPTION = "#EXTVLCOPT:"
@@ -64,10 +64,11 @@ internal object M3uParser {
         options: Map<String, String>,
         url: String,
     ): M3uEntry? {
-        if (onDemand.containsMatchIn(url)) return null
-        val attributes = attribute.findAll(info).associate { it.groupValues[1].lowercase() to it.groupValues[2].trim() }
+        if (isOnDemand(url)) return null
+        val parsed = M3uAttributes.of(info)
+        val attributes = parsed.values
         // Attribute values may contain commas, so the name is found after removing them.
-        val title = info.replace(attribute, "").substringAfter(',', "").trim()
+        val title = parsed.rest.substringAfter(',', "").trim()
         val name = title.ifEmpty { attributes["tvg-name"].orEmpty() }
         if (!ChannelNames.isUsable(name)) return null
         return M3uEntry(
@@ -82,6 +83,25 @@ internal object M3uParser {
                     referrer = header("http-referrer", options, attributes),
                 ),
         )
+    }
+
+    /** Films and episodes are listed with the channels in some playlists. */
+    private fun isOnDemand(url: String): Boolean =
+        onDemandFolders.any { url.contains(it, ignoreCase = true) } ||
+            onDemandFiles.any { endsFile(url, it) }
+
+    /** [extension] at the end of [url], or just before its query. */
+    private fun endsFile(
+        url: String,
+        extension: String,
+    ): Boolean {
+        var at = url.indexOf(extension, ignoreCase = true)
+        while (at >= 0) {
+            val after = at + extension.length
+            if (after == url.length || url[after] == '?') return true
+            at = url.indexOf(extension, after, ignoreCase = true)
+        }
+        return false
     }
 
     private fun header(
