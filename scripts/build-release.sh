@@ -33,4 +33,8 @@ if "$apksigner" verify --print-certs "$out/zapitch-$version.apk" | grep -q 'CN=A
     echo "That's the debug key, not the release key." >&2
     exit 1
 fi
+# For scripts/publish-release.sh: which commit this is, and the certificate users can check the APK against.
+git rev-parse HEAD > "$out/commit"
+"$apksigner" verify --print-certs "$out/zapitch-$version.apk" |
+    sed -n 's/^Signer #1 certificate SHA-256 digest: //p' > "$out/certificate"
 cat "$out/zapitch-$version.apk.sha256"
