@@ -13,6 +13,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   watching the credits, or turn the countdown off in Settings.
 - An Episodes button in the player shows the show's episodes in a row, season by season, starting at the one playing.
   Watched and started ones are marked, and OK plays one from where it was left.
+- A turning lime ring while a stream starts or reconnects, in place of a line of text.
 
 ### Sports
 

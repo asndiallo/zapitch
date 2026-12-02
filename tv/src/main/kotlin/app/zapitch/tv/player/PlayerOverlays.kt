@@ -32,6 +32,7 @@ import app.zapitch.presentation.guide.NowNext
 import app.zapitch.tv.R
 import app.zapitch.tv.player.ondemand.ProgressLine
 import app.zapitch.tv.ui.component.IconAction
+import app.zapitch.tv.ui.component.LoadingRing
 import app.zapitch.tv.ui.component.Logo
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.clockTime
@@ -48,24 +49,42 @@ internal fun PlaybackStatusMessage(
     modifier: Modifier = Modifier,
 ) {
     val failure = error?.message ?: (status as? PlaybackStatus.Failed)?.failure?.message
-    val text =
-        when {
-            failure != null -> stringResource(failure)
-            status is PlaybackStatus.Reconnecting -> stringResource(R.string.player_reconnecting, status.attempt)
-            status == PlaybackStatus.Loading -> stringResource(R.string.player_loading)
-            else -> return
-        }
+    if (failure == null) {
+        Waiting(status, modifier)
+        return
+    }
     Row(
         modifier.background(scrim, RoundedCornerShape(16.dp)).padding(24.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // OK tries again.
-        if (failure != null) {
-            val label = stringResource(R.string.try_again)
-            Icon(painterResource(R.drawable.ic_retry), label, Modifier.size(32.dp), tint = Color.White)
+        val label = stringResource(R.string.try_again)
+        Icon(painterResource(R.drawable.ic_retry), label, Modifier.size(32.dp), tint = Color.White)
+        Text(stringResource(failure), color = Color.White, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** A ring while a stream starts, as streaming apps show, and what's happening when it's more than loading. */
+@Composable
+private fun Waiting(
+    status: PlaybackStatus,
+    modifier: Modifier,
+) {
+    val reconnecting =
+        (status as? PlaybackStatus.Reconnecting)?.let {
+            stringResource(R.string.player_reconnecting, it.attempt)
         }
-        Text(text, color = Color.White, style = MaterialTheme.typography.titleMedium)
+    if (status != PlaybackStatus.Loading && reconnecting == null) return
+    Column(
+        modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        LoadingRing(if (reconnecting == null) stringResource(R.string.player_loading) else null)
+        reconnecting?.let {
+            Text(it, color = Color.White, style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 

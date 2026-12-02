@@ -44,6 +44,8 @@ import app.zapitch.presentation.profile.SourceChoice
 import app.zapitch.presentation.source.SourceEditorUiState
 import app.zapitch.presentation.sports.FixtureUiState
 import app.zapitch.presentation.sports.TeamChoice
+import app.zapitch.tv.player.PlaybackStatus
+import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.PlayerScreen
 import app.zapitch.tv.player.ondemand.SeekSteps
 import app.zapitch.tv.player.ondemand.UpNextCard
@@ -246,6 +248,18 @@ class ScreensTest : RemoteTest() {
         assertEquals(60_000, SeekSteps.next(30_000, repeats = 5, forward = true, durationMillis = 100_000))
         assertEquals(100_000, SeekSteps.next(90_000, repeats = 30, forward = true, durationMillis = 100_000))
         assertEquals(0, SeekSteps.next(5_000, repeats = 0, forward = false, durationMillis = 100_000))
+    }
+
+    @Test
+    fun loadingIsARingAndReconnectingSaysSo() {
+        var status by mutableStateOf<PlaybackStatus>(PlaybackStatus.Loading)
+        show { PlaybackStatusMessage(status, error = null) }
+        compose.onNodeWithContentDescription("Loading…").assertExists()
+        compose.onNodeWithText("Loading…").assertDoesNotExist()
+        status = PlaybackStatus.Reconnecting(2)
+        compose.onNodeWithText("Reconnecting… (2)").assertExists()
+        status = PlaybackStatus.Playing
+        compose.onNodeWithContentDescription("Loading…").assertDoesNotExist()
     }
 
     @Test
