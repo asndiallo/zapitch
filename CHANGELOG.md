@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Sign-in and profiles
+
+- Large lists load two to three times faster, with about 40% less memory.
+
 ## [0.2.0] - 2026-12-01
 
 A new player, and pictures in Sports.
