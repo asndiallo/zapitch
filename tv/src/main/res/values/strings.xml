@@ -58,6 +58,10 @@
     <string name="resume_episode">Resume %s</string>
     <string name="start_over">Start over</string>
     <string name="next_episode_is">Next episode  ·  %s</string>
+    <string name="up_next">Up next</string>
+    <string name="play_now">Play now</string>
+    <string name="starts_in">Starts in %d s</string>
+    <string name="keep_watching">Keep watching</string>
     <string name="add_to_list">Add to my list</string>
     <string name="in_my_list">In my list</string>
     <string name="try_again">Try again</string>
@@ -153,6 +157,7 @@
     <string name="sport_other">Other</string>
     <string name="quality_unstated">Standard</string>
     <string name="group_qualities">Group qualities of a channel</string>
+    <string name="autoplay_next">Next episode on its own</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="loading_channels">Loading channels…</string>
