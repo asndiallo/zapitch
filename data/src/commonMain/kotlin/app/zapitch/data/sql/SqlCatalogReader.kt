@@ -39,7 +39,7 @@ public class SqlCatalogReader(
     override fun channels(query: ChannelQuery): Flow<List<Channel>> =
         when (query) {
             is ChannelQuery.InCategory -> {
-                queries.channelsInCategory(query.category.source.value, query.category.id, ::channelOf).asList()
+                queries.channelsInCategory(query.category.source.value, query.category.id, channelOf).asList()
             }
 
             is ChannelQuery.Search -> {
@@ -56,11 +56,11 @@ public class SqlCatalogReader(
             }
 
             ChannelQuery.Favorites -> {
-                queries.favoriteChannels(profile.value, ::channelOf).asList()
+                queries.favoriteChannels(profile.value, channelOf).asList()
             }
 
             ChannelQuery.Recent -> {
-                queries.recentChannels(profile.value, RECENT_LIMIT, ::channelOf).asList()
+                queries.recentChannels(profile.value, RECENT_LIMIT, channelOf).asList()
             }
         }
 
@@ -68,13 +68,13 @@ public class SqlCatalogReader(
         if (text.isBlank()) {
             flowOf(emptyList())
         } else {
-            queries.searchChannels(profile.value, LikePattern.of(text), SEARCH_LIMIT, ::channelOf).asList()
+            queries.searchChannels(profile.value, LikePattern.of(text), SEARCH_LIMIT, channelOf).asList()
         }
 
     private suspend fun channelsWithGuide(query: ChannelQuery.WithGuide): List<Channel> =
         withContext(ioDispatcher) {
             guideQueries
-                .channelsWithGuide(query.fromMillis, query.toMillis, profile.value, query.group, ::channelOf)
+                .channelsWithGuide(query.fromMillis, query.toMillis, profile.value, query.group, channelOf)
                 .executeAsList()
         }
 
@@ -87,7 +87,7 @@ public class SqlCatalogReader(
                     .groupBy({ it.source }, { it.id })
                     .flatMap { (source, ids) ->
                         ids.chunked(MAX_SQL_VARIABLES).flatMap {
-                            catalogQueries.channelsByIds(source.value, it, ::channelOf).executeAsList()
+                            catalogQueries.channelsByIds(source.value, it, channelOf).executeAsList()
                         }
                     }.associateBy { it.key }
             keys.mapNotNull { found[it] }
@@ -99,7 +99,7 @@ public class SqlCatalogReader(
                 .groupBy({ it.key.source }, { it.variant?.stem })
                 .flatMap { (source, stems) ->
                     stems.filterNotNull().distinct().chunked(MAX_SQL_VARIABLES).flatMap {
-                        catalogQueries.channelsWithStems(source.value, it, ::channelOf).executeAsList()
+                        catalogQueries.channelsWithStems(source.value, it, channelOf).executeAsList()
                     }
                 }
         }

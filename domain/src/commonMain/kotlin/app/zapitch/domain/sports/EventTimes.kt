@@ -30,17 +30,14 @@ internal class EventTimes(
     fun find(
         text: String,
         zone: TimeZone?,
-    ): Found? =
-        if (gmt.containsMatchIn(text)) dateThenGmt(text, zone) else readers.firstNotNullOfOrNull { it(text, zone) }
+    ): Found? = if (gmt.containsMatchIn(text)) dateThenGmt(text) else readers.firstNotNullOfOrNull { it(text, zone) }
 
     private val readers: List<(String, TimeZone?) -> Found?> =
-        listOf(::weekdayWithZone, ::isoInBrackets, ::isoAfterAt, ::monthDayAfterAt, ::clockOnly)
+        // Times written with their own zone don't need the channel's.
+        listOf({ text, _ -> weekdayWithZone(text) }, ::isoInBrackets, ::isoAfterAt, ::monthDayAfterAt, ::clockOnly)
 
     /** `| Sun 29 Nov 14:00 EST (US) |` */
-    private fun weekdayWithZone(
-        text: String,
-        @Suppress("UNUSED_PARAMETER") zone: TimeZone?,
-    ): Found? {
+    private fun weekdayWithZone(text: String): Found? {
         val m = weekday.find(text) ?: return null
         val (day, month, hour, minute, zoneName) = m.destructured
         val offset = Countries.offset(zoneName)?.asTimeZone() ?: return null
@@ -49,10 +46,7 @@ internal class EventTimes(
     }
 
     /** `| 29-11-2026 | 21:30 (GMT) |` or `| 2026-11-29 | 17:00 (GMT) |` */
-    private fun dateThenGmt(
-        text: String,
-        @Suppress("UNUSED_PARAMETER") zone: TimeZone?,
-    ): Found? {
+    private fun dateThenGmt(text: String): Found? {
         val m = gmt.find(text) ?: return null
         val (written, hour, minute) = m.destructured
         val parts = written.split('-').map { it.toInt() }

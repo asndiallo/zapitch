@@ -7,27 +7,34 @@ import app.zapitch.domain.model.StreamHeaders
 import app.zapitch.domain.model.StreamSpec
 import app.zapitch.domain.model.Variant
 
-/** Matches the columns of the channel table. */
-internal fun channelOf(
-    sourceId: Long,
-    id: Long,
-    name: String,
-    logoUrl: String?,
-    guideId: String?,
-    archiveDays: Long,
-    streamRef: String,
-    userAgent: String?,
-    referrer: String?,
-    @Suppress("UNUSED_PARAMETER") position: Long,
-    stem: String?,
-    quality: String,
-    qualityRank: Long,
-) = Channel(
-    key = ChannelKey(SourceId(sourceId), id),
-    name = name,
-    logoUrl = logoUrl,
-    guideId = guideId,
-    archiveDays = archiveDays.toInt(),
-    stream = StreamSpec(streamRef, StreamHeaders(userAgent, referrer)),
-    variant = stem?.let { Variant(it, quality, qualityRank.toInt()) },
-)
+/**
+ * Matches the columns of the channel table. A lambda rather than a function, so the position, which only orders
+ * queries, can go unnamed.
+ */
+internal val channelOf:
+    (Long, Long, String, String?, String?, Long, String, String?, String?, Long, String?, String, Long) -> Channel =
+    {
+        sourceId,
+        id,
+        name,
+        logoUrl,
+        guideId,
+        archiveDays,
+        streamRef,
+        userAgent,
+        referrer,
+        _,
+        stem,
+        quality,
+        qualityRank,
+        ->
+        Channel(
+            key = ChannelKey(SourceId(sourceId), id),
+            name = name,
+            logoUrl = logoUrl,
+            guideId = guideId,
+            archiveDays = archiveDays.toInt(),
+            stream = StreamSpec(streamRef, StreamHeaders(userAgent, referrer)),
+            variant = stem?.let { Variant(it, quality, qualityRank.toInt()) },
+        )
+    }
