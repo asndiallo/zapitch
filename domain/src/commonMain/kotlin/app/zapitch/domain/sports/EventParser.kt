@@ -14,8 +14,16 @@ public class EventParser(
     public fun parse(
         name: String,
         category: CatalogCategory,
+    ): SportsEvent? = if (Sections.of(category.name) == Section.Sports) parseSports(name, category) else null
+
+    /** [parse] for a [category] already known to be in Sports. */
+    internal fun parseSports(
+        name: String,
+        category: CatalogCategory,
     ): SportsEvent? {
-        if (Sections.of(category.name) != Section.Sports) return null
+        // Every time has a digit, and without a time only "live" is shown. Most names stop here, sparing the regular
+        // expressions below, which Android keeps native memory for on every match.
+        if (name.none(Char::isDigit) && !name.contains("live", ignoreCase = true)) return null
         val country = countryPrefix.find(name)?.groupValues?.get(1) ?: category.group
         val zone = Countries.zoneOf(country) ?: Countries.zoneOf(category.group)
         val found = times.find(name, zone)
