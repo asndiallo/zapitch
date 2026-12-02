@@ -1,6 +1,5 @@
 package app.zapitch.tv.player.ondemand
 
-import android.text.format.DateUtils
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -42,11 +41,12 @@ import app.zapitch.tv.R
 import app.zapitch.tv.player.PlayerFrame
 import app.zapitch.tv.player.onOk
 import app.zapitch.tv.ui.component.IconAction
+import app.zapitch.tv.ui.ondemand.clock
 import app.zapitch.tv.ui.ondemand.episodeCode
 import app.zapitch.tv.ui.ondemand.episodeTitle
 
 /** The controls that focus can be sent to. */
-internal enum class WatchControl { Position, Play, Tracks }
+internal enum class WatchControl { Position, Play, Episodes, Tracks }
 
 internal class WatchActions(
     val onRestart: () -> Unit,
@@ -54,6 +54,7 @@ internal class WatchActions(
     val onPlayPause: () -> Unit,
     val onRetry: () -> Unit,
     val onNext: () -> Unit,
+    val onEpisodes: () -> Unit,
     val onTracks: () -> Unit,
     val onHide: () -> Unit,
 )
@@ -73,6 +74,8 @@ internal fun WatchControls(
     progress: WatchProgress,
     actions: WatchActions,
     focus: Map<WatchControl, FocusRequester>,
+    /** Where focus is being sent. */
+    landing: WatchControl,
 ) = PlayerFrame(
     top = {
         TitleLine(state.name, MaterialTheme.typography.headlineMedium)
@@ -83,7 +86,7 @@ internal fun WatchControls(
     },
     bottom = {
         Position(progress, actions, Modifier.focusRequester(focus.getValue(WatchControl.Position)))
-        Buttons(state, progress, actions, focus)
+        Buttons(state, progress, actions, focus, landing)
     },
 )
 
@@ -167,14 +170,17 @@ private fun Buttons(
     progress: WatchProgress,
     actions: WatchActions,
     focus: Map<WatchControl, FocusRequester>,
+    landing: WatchControl,
 ) {
     val play = focus.getValue(WatchControl.Play)
+    // The row forgets its last button while a panel hides it, so on its return focus goes where it was sent.
+    val fallback = if (landing == WatchControl.Position) play else focus.getValue(landing)
     Row(
         // Full width, so moving down from anywhere on the line above finds the row.
         Modifier
             .fillMaxWidth()
             .padding(top = 4.dp)
-            .focusRestorer(play)
+            .focusRestorer(fallback)
             .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
     ) {
@@ -187,6 +193,14 @@ private fun Buttons(
                 R.drawable.ic_next,
                 stringResource(R.string.next_episode_is, episodeCode(it.season, it.number)),
                 actions.onNext,
+            )
+        }
+        if (state.episode != null && state.seasons.isNotEmpty()) {
+            IconAction(
+                R.drawable.ic_shows,
+                stringResource(R.string.episodes),
+                actions.onEpisodes,
+                Modifier.focusRequester(focus.getValue(WatchControl.Episodes)),
             )
         }
         if (progress.tracks.offersChoice) {
@@ -238,5 +252,3 @@ internal fun remainingClock(
     positionMillis: Long,
     durationMillis: Long,
 ): String = "-" + clock((durationMillis - positionMillis).coerceAtLeast(0))
-
-private fun clock(millis: Long): String = DateUtils.formatElapsedTime(millis / DateUtils.SECOND_IN_MILLIS)

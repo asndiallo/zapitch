@@ -1,6 +1,5 @@
 package app.zapitch.tv.ui.ondemand
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +33,6 @@ import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleDetails
 import app.zapitch.domain.model.TitleKind
 import app.zapitch.presentation.common.Operation
-import app.zapitch.presentation.ondemand.EpisodeItem
 import app.zapitch.presentation.ondemand.PlayTarget
 import app.zapitch.presentation.ondemand.TitleUiState
 import app.zapitch.tv.R
@@ -50,7 +48,6 @@ import app.zapitch.tv.ui.theme.ScreenFrame
 import coil3.compose.AsyncImage
 
 private const val POSTER_RATIO = 2f / 3f
-private const val SECONDS_PER_MINUTE = 60
 
 @Composable
 fun TitleScreen(
@@ -188,7 +185,7 @@ private fun Episodes(
                 title = episodeTitle(item.episode),
                 onClick = { onPlay(item.episode, false) },
                 modifier = Modifier.rememberFocus("episode/${item.episode.id}"),
-                detail = episodeDetail(item),
+                detail = episodeDetail(item.episode, item.progress),
             )
         }
     }
@@ -207,26 +204,6 @@ private fun playLabel(target: PlayTarget): String {
 }
 
 @Composable
-private fun episodeDetail(item: EpisodeItem): String? {
-    val progress = item.progress
-    return when {
-        progress?.finished == true -> {
-            stringResource(R.string.watched)
-        }
-
-        progress?.started == true -> {
-            stringResource(R.string.resume_at, clock(progress))
-        }
-
-        else -> {
-            item.episode.durationSeconds
-                ?.takeIf { it >= SECONDS_PER_MINUTE }
-                ?.let { minutes(it) }
-        }
-    }
-}
-
-@Composable
 private fun facts(
     title: Title,
     details: TitleDetails?,
@@ -238,13 +215,3 @@ private fun facts(
         title.quality.ifEmpty { null },
         details?.genre,
     ).joinToString("  ·  ")
-
-@Composable
-private fun minutes(seconds: Int): String =
-    stringResource(
-        R.string.minutes,
-        (seconds + SECONDS_PER_MINUTE / 2) / SECONDS_PER_MINUTE,
-    )
-
-private fun clock(progress: Progress?): String =
-    DateUtils.formatElapsedTime((progress?.positionMillis ?: 0) / DateUtils.SECOND_IN_MILLIS)

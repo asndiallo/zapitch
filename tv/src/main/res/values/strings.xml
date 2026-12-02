@@ -59,6 +59,8 @@
     <string name="start_over">Start over</string>
     <string name="next_episode_is">Next episode  ·  %s</string>
     <string name="up_next">Up next</string>
+    <string name="episodes">Episodes</string>
+    <string name="now_playing">Now playing</string>
     <string name="play_now">Play now</string>
     <string name="starts_in">Starts in %d s</string>
     <string name="keep_watching">Keep watching</string>

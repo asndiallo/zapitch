@@ -44,6 +44,8 @@ import app.zapitch.presentation.profile.SourceChoice
 import app.zapitch.presentation.source.SourceEditorUiState
 import app.zapitch.presentation.sports.FixtureUiState
 import app.zapitch.presentation.sports.TeamChoice
+import app.zapitch.tv.player.PlaybackStatus
+import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.PlayerScreen
 import app.zapitch.tv.player.ondemand.SeekSteps
 import app.zapitch.tv.player.ondemand.UpNextCard
@@ -249,6 +251,18 @@ class ScreensTest : RemoteTest() {
     }
 
     @Test
+    fun loadingIsARingAndReconnectingSaysSo() {
+        var status by mutableStateOf<PlaybackStatus>(PlaybackStatus.Loading)
+        show { PlaybackStatusMessage(status, error = null) }
+        compose.onNodeWithContentDescription("Loading…").assertExists()
+        compose.onNodeWithText("Loading…").assertDoesNotExist()
+        status = PlaybackStatus.Reconnecting(2)
+        compose.onNodeWithText("Reconnecting… (2)").assertExists()
+        status = PlaybackStatus.Playing
+        compose.onNodeWithContentDescription("Loading…").assertDoesNotExist()
+    }
+
+    @Test
     fun theTimeLeftCountsDownAndNeverGoesBelowZero() {
         assertEquals("-09:18", remainingClock(positionMillis = 38_000, durationMillis = 596_000))
         assertEquals("-1:00:00", remainingClock(positionMillis = 0, durationMillis = 3_600_000))
@@ -296,17 +310,53 @@ class ScreensTest : RemoteTest() {
         compose.onNodeWithText("Up next").assertExists()
     }
 
-    private fun showPlayer(next: Episode?) =
-        show {
-            WatchScreen(
-                WatchUiState(name = "The Show", episode = episodes[0], next = next),
-                onProgress = { _, _ -> },
-                onEnded = {},
-                onNext = { events += "next" },
-                onReload = {},
-                onExit = { events += "exit" },
-            )
-        }
+    private fun showPlayer(
+        next: Episode?,
+        seasons: List<Season> = emptyList(),
+    ) = show {
+        WatchScreen(
+            WatchUiState(name = "The Show", episode = episodes[0], next = next, seasons = seasons),
+            onProgress = { _, _ -> },
+            onEnded = {},
+            onNext = { events += "next" },
+            onReload = {},
+            onExit = { events += "exit" },
+            onEpisode = { events += it.name },
+        )
+    }
+
+    @Test
+    fun theEpisodesOpenAtTheOnePlayingAndPlayAnother() {
+        showPlayer(next = episodes[1], seasons = listOf(Season(1, episodes)))
+        assertFocused("Pause")
+        press(listOf(right, right, right))
+        assertFocused("Episodes")
+        press(listOf(ok))
+        assertFocused("Part 1")
+        compose.onNodeWithText("Now playing").assertExists()
+        press(listOf(right, right, ok))
+        assertEquals(listOf("Part 3"), events)
+        assertFocused("Pause")
+    }
+
+    @Test
+    fun backClosesTheEpisodesOnTheirButton() {
+        showPlayer(next = episodes[1], seasons = listOf(Season(1, episodes)))
+        press(listOf(right, right, right, ok))
+        assertFocused("Part 1")
+        pressBack()
+        assertFocused("Episodes")
+        // Choosing the episode playing only closes the row.
+        press(listOf(ok, ok))
+        assertEquals(emptyList<String>(), events)
+        assertFocused("Pause")
+    }
+
+    @Test
+    fun aMovieHasNoEpisodesButton() {
+        showPlayer(next = null)
+        compose.onNodeWithContentDescription("Episodes").assertDoesNotExist()
+    }
 
     @Test
     fun theNextEpisodeIsAButtonInTheRow() {
