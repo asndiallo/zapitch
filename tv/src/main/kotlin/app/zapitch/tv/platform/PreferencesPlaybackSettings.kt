@@ -22,6 +22,7 @@ class PreferencesPlaybackSettings(
             putString(FORMAT, settings.format.name)
             putBoolean(GROUP_QUALITIES, settings.groupQualities)
             putString(GUIDE_DOWNLOAD, settings.guideDownload.name)
+            putBoolean(AUTOPLAY_NEXT, settings.autoplayNext)
         }
         _settings.value = settings
     }
@@ -33,6 +34,7 @@ class PreferencesPlaybackSettings(
             format = preferences.enumOr(FORMAT, defaults.format),
             groupQualities = preferences.getBoolean(GROUP_QUALITIES, defaults.groupQualities),
             guideDownload = preferences.enumOr(GUIDE_DOWNLOAD, defaults.guideDownload),
+            autoplayNext = preferences.getBoolean(AUTOPLAY_NEXT, defaults.autoplayNext),
         )
     }
 
@@ -49,5 +51,6 @@ class PreferencesPlaybackSettings(
         const val FORMAT = "format"
         const val GUIDE_DOWNLOAD = "guide-download"
         const val GROUP_QUALITIES = "group-qualities"
+        const val AUTOPLAY_NEXT = "autoplay-next"
     }
 }

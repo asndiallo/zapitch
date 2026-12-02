@@ -9,6 +9,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A new look: the title or channel, with its logo, on top, controls at the bottom and the picture clear between them.
 - The timeline has a handle and shows the time left.
+- As an episode's credits run, a card offers the next one and plays it after a 10-second countdown. Play it at once, keep
+  watching the credits, or turn the countdown off in Settings.
 
 ## [0.1.0] - 2026-11-29
 

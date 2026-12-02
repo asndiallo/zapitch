@@ -32,6 +32,7 @@ import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.VideoSurface
 import app.zapitch.tv.player.onOk
+import app.zapitch.tv.ui.theme.screenMargin
 import kotlinx.coroutines.delay
 
 private const val CONTROLS_MILLIS = 8_000L
@@ -85,12 +86,19 @@ private fun WatchOverlay(
     var landing by remember { mutableStateOf(WatchControl.Play) }
     var landings by remember { mutableIntStateOf(0) }
     var keyPresses by remember { mutableIntStateOf(0) }
-    var onNextButton by remember { mutableStateOf(false) }
     val video = remember { FocusRequester() }
     val controls = remember { WatchControl.entries.associateWith { FocusRequester() } }
+    val playNow = remember { FocusRequester() }
+    // Per episode, so dismissing the offer is final for that episode.
+    var dismissed by remember(state.episode?.id) { mutableStateOf(false) }
+    var offeredAt by remember(state.episode?.id) { mutableStateOf<Long?>(null) }
 
     val failed = state.error != null || status is PlaybackStatus.Failed
-    val upNext = state.next != null && UpNext.isDue(position, player.durationMillis)
+    val next = state.next
+    val offering =
+        next != null && !dismissed && !choosingTracks && !failed &&
+            UpNext.isDue(position, player.durationMillis)
+    val countdown = offeredAt.takeIf { offering && state.autoplay }?.let { UpNext.countdownLeft(it, position) }
     val canHide = status == PlaybackStatus.Playing && !paused && !failed
     val show = { control: WatchControl ->
         landing = control
@@ -110,7 +118,6 @@ private fun WatchOverlay(
             onNext = onNext,
             onTracks = { choosingTracks = true },
             onHide = { visible = false },
-            onNextFocused = { onNextButton = it },
         )
 
     LaunchedEffect(player) {
@@ -128,17 +135,24 @@ private fun WatchOverlay(
         seekTarget = null
     }
     LaunchedEffect(state.episode?.id) { show(WatchControl.Play) }
-    // Once per episode, so dismissing the offer is final.
-    LaunchedEffect(state.episode?.id, upNext) { if (upNext && !choosingTracks) show(WatchControl.Next) }
-    LaunchedEffect(visible, landings, choosingTracks) {
+    LaunchedEffect(offering) {
+        // Counted from when it's offered, and again if it's offered again after seeking back.
+        offeredAt = if (offering) offeredAt ?: position else null
+        if (offering) visible = false
+    }
+    LaunchedEffect(countdown == 0L) { if (countdown == 0L) onNext() }
+    LaunchedEffect(visible, landings, choosingTracks, offering) {
         if (choosingTracks) return@LaunchedEffect
         // The controls are there from the next frame on.
-        if (visible) withFrameNanos {}
-        if (visible) controls.getValue(landing).requestFocus() else video.requestFocus()
+        if (visible || offering) withFrameNanos {}
+        when {
+            offering -> playNow.requestFocus()
+            visible -> controls.getValue(landing).requestFocus()
+            else -> video.requestFocus()
+        }
     }
-    val offering = upNext && onNextButton
-    LaunchedEffect(visible, keyPresses, canHide, choosingTracks, offering, seekTarget == null) {
-        if (!canHide || choosingTracks || offering || seekTarget != null) return@LaunchedEffect
+    LaunchedEffect(visible, keyPresses, canHide, choosingTracks, seekTarget == null) {
+        if (!canHide || choosingTracks || seekTarget != null) return@LaunchedEffect
         delay(CONTROLS_MILLIS)
         visible = false
     }
@@ -147,6 +161,10 @@ private fun WatchOverlay(
             choosingTracks -> {
                 choosingTracks = false
                 landing = WatchControl.Tracks
+            }
+
+            offering -> {
+                dismissed = true
             }
 
             visible && canHide -> {
@@ -205,9 +223,19 @@ private fun WatchOverlay(
                 }.focusable(),
         )
         PlaybackStatusMessage(status, state.error, Modifier.align(Alignment.Center))
-        if (visible) {
+        if (visible && !offering) {
             val progress = WatchProgress(seekTarget ?: position, player.durationMillis, paused, failed, tracks)
             WatchControls(state, progress, actions, controls)
+        }
+        if (offering) {
+            UpNextCard(
+                next = next,
+                countdownMillis = countdown,
+                playFocus = playNow,
+                onPlay = onNext,
+                onDismiss = { dismissed = true },
+                modifier = Modifier.align(Alignment.BottomEnd).screenMargin(),
+            )
         }
         if (choosingTracks) {
             TracksPanel(

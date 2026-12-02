@@ -1,8 +1,11 @@
 package app.zapitch.tv
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -42,6 +45,7 @@ import app.zapitch.presentation.sports.FixtureUiState
 import app.zapitch.presentation.sports.TeamChoice
 import app.zapitch.tv.player.PlayerScreen
 import app.zapitch.tv.player.ondemand.SeekSteps
+import app.zapitch.tv.player.ondemand.UpNextCard
 import app.zapitch.tv.player.ondemand.WatchScreen
 import app.zapitch.tv.player.ondemand.remainingClock
 import app.zapitch.tv.ui.catchup.CatchUpScreen
@@ -232,6 +236,37 @@ class ScreensTest : RemoteTest() {
         assertTrue(compose.onNodeWithContentDescription("Position").getUnclippedBoundsInRoot().top > middle)
         // Nothing has loaded, so its length isn't known.
         compose.onNodeWithText("-00:00").assertDoesNotExist()
+    }
+
+    @Test
+    fun upNextCountsDownAndOffersToPlayNowOrKeepWatching() {
+        show {
+            val playNow = remember { FocusRequester() }
+            LaunchedEffect(Unit) { playNow.requestFocus() }
+            UpNextCard(
+                next = episodes[1],
+                countdownMillis = 6_200,
+                playFocus = playNow,
+                onPlay = { events += "play" },
+                onDismiss = { events += "dismiss" },
+            )
+        }
+        compose.onNodeWithText("Starts in 7 s").assertExists()
+        assertFocused("Play now")
+        press(listOf(ok))
+        press(listOf(right))
+        assertFocused("Keep watching")
+        press(listOf(ok))
+        assertEquals(listOf("play", "dismiss"), events)
+    }
+
+    @Test
+    fun withoutAutoplayUpNextHasNoCountdown() {
+        show {
+            UpNextCard(episodes[1], countdownMillis = null, remember { FocusRequester() }, onPlay = {}, onDismiss = {})
+        }
+        compose.onNodeWithText("Starts in", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Up next").assertExists()
     }
 
     private fun showPlayer(next: Episode?) =

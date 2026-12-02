@@ -34,5 +34,10 @@ public class SettingsViewModel(
         store.update(current.copy(groupQualities = !current.groupQualities))
     }
 
+    public fun toggleAutoplayNext() {
+        val current = playback.value
+        store.update(current.copy(autoplayNext = !current.autoplayNext))
+    }
+
     private fun <T> List<T>.after(current: T): T = this[(indexOf(current) + 1) % size]
 }

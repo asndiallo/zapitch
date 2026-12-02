@@ -46,7 +46,7 @@ import app.zapitch.tv.ui.ondemand.episodeCode
 import app.zapitch.tv.ui.ondemand.episodeTitle
 
 /** The controls that focus can be sent to. */
-internal enum class WatchControl { Position, Play, Next, Tracks }
+internal enum class WatchControl { Position, Play, Tracks }
 
 internal class WatchActions(
     val onRestart: () -> Unit,
@@ -56,7 +56,6 @@ internal class WatchActions(
     val onNext: () -> Unit,
     val onTracks: () -> Unit,
     val onHide: () -> Unit,
-    val onNextFocused: (Boolean) -> Unit,
 )
 
 /** What the controls show about playback. */
@@ -188,9 +187,6 @@ private fun Buttons(
                 R.drawable.ic_next,
                 stringResource(R.string.next_episode_is, episodeCode(it.season, it.number)),
                 actions.onNext,
-                Modifier
-                    .focusRequester(focus.getValue(WatchControl.Next))
-                    .onFocusChanged { state -> actions.onNextFocused(state.isFocused) },
             )
         }
         if (progress.tracks.offersChoice) {

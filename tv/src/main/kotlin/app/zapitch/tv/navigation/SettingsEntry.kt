@@ -122,5 +122,6 @@ private fun Playback(container: AppContainer) {
         onFormat = viewModel::nextFormat,
         onGroupQualities = viewModel::toggleGroupQualities,
         onGuideDownload = viewModel::nextGuideDownload,
+        onAutoplayNext = viewModel::toggleAutoplayNext,
     )
 }

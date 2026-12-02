@@ -229,7 +229,7 @@ class PlacesTest : RemoteTest() {
                     SettingsTopic.Sources -> Sources()
                     SettingsTopic.Countries -> Countries()
                     SettingsTopic.Follows -> FollowsPane(Follows(), {}, {}, { events += it.name })
-                    SettingsTopic.Playback -> PlaybackPane(PlaybackSettings(), { events += "start" }, {}, {}, {})
+                    SettingsTopic.Playback -> PlaybackPane(PlaybackSettings(), { events += "start" }, {}, {}, {}, {})
                     SettingsTopic.About -> AboutPane(AppVersion("1", 1))
                 }
             }
