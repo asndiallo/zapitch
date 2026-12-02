@@ -24,6 +24,15 @@ internal class SettingsTest : ViewModelTest() {
         }
 
     @Test
+    fun autoplayIsOnUntilTurnedOff() =
+        test {
+            val viewModel = SettingsViewModel(FakeSettings())
+            assertEquals(true, viewModel.playback.value.autoplayNext)
+            viewModel.toggleAutoplayNext()
+            assertEquals(false, viewModel.playback.value.autoplayNext)
+        }
+
+    @Test
     fun groupsToggleAndReset() =
         test {
             val sources = FakeSources().apply { create("My TV") }

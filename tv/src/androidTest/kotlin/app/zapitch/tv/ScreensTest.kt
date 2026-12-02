@@ -1,11 +1,16 @@
 package app.zapitch.tv
 
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.zapitch.domain.model.CategoryGroup
 import app.zapitch.domain.model.Episode
@@ -41,7 +46,9 @@ import app.zapitch.presentation.sports.FixtureUiState
 import app.zapitch.presentation.sports.TeamChoice
 import app.zapitch.tv.player.PlayerScreen
 import app.zapitch.tv.player.ondemand.SeekSteps
+import app.zapitch.tv.player.ondemand.UpNextCard
 import app.zapitch.tv.player.ondemand.WatchScreen
+import app.zapitch.tv.player.ondemand.remainingClock
 import app.zapitch.tv.ui.catchup.CatchUpScreen
 import app.zapitch.tv.ui.groups.GroupsScreen
 import app.zapitch.tv.ui.ondemand.TitleScreen
@@ -54,6 +61,7 @@ import app.zapitch.tv.ui.sports.FixtureScreen
 import app.zapitch.tv.ui.sports.fixtureRows
 import app.zapitch.tv.ui.sports.icon
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -238,6 +246,54 @@ class ScreensTest : RemoteTest() {
         assertEquals(60_000, SeekSteps.next(30_000, repeats = 5, forward = true, durationMillis = 100_000))
         assertEquals(100_000, SeekSteps.next(90_000, repeats = 30, forward = true, durationMillis = 100_000))
         assertEquals(0, SeekSteps.next(5_000, repeats = 0, forward = false, durationMillis = 100_000))
+    }
+
+    @Test
+    fun theTimeLeftCountsDownAndNeverGoesBelowZero() {
+        assertEquals("-09:18", remainingClock(positionMillis = 38_000, durationMillis = 596_000))
+        assertEquals("-1:00:00", remainingClock(positionMillis = 0, durationMillis = 3_600_000))
+        assertEquals("-00:00", remainingClock(positionMillis = 600_000, durationMillis = 596_000))
+    }
+
+    @Test
+    fun theTitleIsOnTopAndTheControlsAreBelowIt() {
+        showPlayer(next = null)
+        val middle = compose.onRoot().getUnclippedBoundsInRoot().run { (top + bottom) / 2 }
+        assertTrue(compose.onNodeWithText("The Show").getUnclippedBoundsInRoot().bottom < middle)
+        assertTrue(compose.onNodeWithContentDescription("Position").getUnclippedBoundsInRoot().top > middle)
+        // Nothing has loaded, so its length isn't known.
+        compose.onNodeWithText("-00:00").assertDoesNotExist()
+    }
+
+    @Test
+    fun upNextCountsDownAndOffersToPlayNowOrKeepWatching() {
+        show {
+            val playNow = remember { FocusRequester() }
+            LaunchedEffect(Unit) { playNow.requestFocus() }
+            UpNextCard(
+                next = episodes[1],
+                countdownMillis = 6_200,
+                playFocus = playNow,
+                onPlay = { events += "play" },
+                onDismiss = { events += "dismiss" },
+            )
+        }
+        compose.onNodeWithText("Starts in 7 s").assertExists()
+        assertFocused("Play now")
+        press(listOf(ok))
+        press(listOf(right))
+        assertFocused("Keep watching")
+        press(listOf(ok))
+        assertEquals(listOf("play", "dismiss"), events)
+    }
+
+    @Test
+    fun withoutAutoplayUpNextHasNoCountdown() {
+        show {
+            UpNextCard(episodes[1], countdownMillis = null, remember { FocusRequester() }, onPlay = {}, onDismiss = {})
+        }
+        compose.onNodeWithText("Starts in", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Up next").assertExists()
     }
 
     private fun showPlayer(next: Episode?) =

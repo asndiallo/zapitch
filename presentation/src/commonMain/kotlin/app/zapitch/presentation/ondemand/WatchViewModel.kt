@@ -13,6 +13,7 @@ import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.AccountVault
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.OnDemandSource
+import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.port.WatchStore
 import app.zapitch.domain.usecase.GetTitleDetails
@@ -36,6 +37,8 @@ public data class WatchUiState(
     val error: UiError? = null,
     /** Nothing left to play. */
     val finished: Boolean = false,
+    /** Whether the next episode starts on its own. */
+    val autoplay: Boolean = true,
 )
 
 /** Plays a movie or a show from where it was left, and goes on to the next episode. */
@@ -48,6 +51,7 @@ public class WatchViewModel(
     private val vault: AccountVault,
     private val provider: OnDemandSource,
     private val clock: Clock,
+    private val settings: PlaybackSettingsStore,
     /** Outlives this screen, so leaving it doesn't lose the place. */
     private val recordScope: CoroutineScope,
 ) : ViewModel() {
@@ -77,7 +81,8 @@ public class WatchViewModel(
     public fun onEnded() {
         val last = position ?: Progress(1, 1)
         record(current, last.copy(positionMillis = last.durationMillis))
-        if (!next()) _state.update { it.copy(finished = true) }
+        val goesOn = settings.settings.value.autoplayNext && next()
+        if (!goesOn) _state.update { it.copy(finished = true) }
     }
 
     /** False when there is no next episode. */
@@ -118,6 +123,7 @@ public class WatchViewModel(
                 episode = episode,
                 startAtMillis = startAtMillis,
                 next = NextUp.after(seasons, episode?.id),
+                autoplay = settings.settings.value.autoplayNext,
             )
         }
         viewModelScope.launch { reporting { locate() } }

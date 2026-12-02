@@ -214,6 +214,7 @@ internal class OnDemandTest : ViewModelTest() {
     private suspend fun TestScope.player(
         playable: PlayableKey,
         fromBeginning: Boolean = false,
+        settings: FakeSettings = FakeSettings(),
     ): WatchViewModel {
         details(if (playable.title == show.key) show else movie)
         return WatchViewModel(
@@ -225,6 +226,7 @@ internal class OnDemandTest : ViewModelTest() {
             world.vault,
             titles,
             world.clock,
+            settings,
             backgroundScope,
         ).also { advanceUntilIdle() }
     }
@@ -254,6 +256,36 @@ internal class OnDemandTest : ViewModelTest() {
             )
             assertEquals(true, titles.progress(PlayableKey(show.key, 12))?.finished)
             assertEquals(Progress(0, 0), titles.progress(PlayableKey(show.key, 21)))
+        }
+
+    @Test
+    fun withoutAutoplayAnEndedEpisodeStopsThere() =
+        test {
+            val settings = FakeSettings().apply { update(settings.value.copy(autoplayNext = false)) }
+            val viewModel = player(PlayableKey(show.key, 12), settings = settings)
+            assertEquals(false, viewModel.state.value.autoplay)
+            viewModel.onProgress(9_000, 10_000)
+            viewModel.onEnded()
+            // Recording is background work, which advancing until idle doesn't wait for.
+            runCurrent()
+            assertEquals(true, viewModel.state.value.finished)
+            assertEquals(true, titles.progress(PlayableKey(show.key, 12))?.finished)
+            // The show still goes on at the next episode when it's opened again.
+            assertEquals(
+                21L,
+                viewModel.state.value.next
+                    ?.id,
+            )
+        }
+
+    @Test
+    fun theUpNextCountdownFollowsPlaybackFromWhenItWasOffered() =
+        test {
+            assertEquals(10_000, UpNext.countdownLeft(offeredAtMillis = 50_000, positionMillis = 50_000))
+            assertEquals(3_500, UpNext.countdownLeft(offeredAtMillis = 50_000, positionMillis = 56_500))
+            assertEquals(0, UpNext.countdownLeft(offeredAtMillis = 50_000, positionMillis = 70_000))
+            // Seeking back before the offer doesn't make the wait longer than it was.
+            assertEquals(10_000, UpNext.countdownLeft(offeredAtMillis = 50_000, positionMillis = 40_000))
         }
 
     @Test

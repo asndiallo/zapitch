@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -31,12 +32,12 @@ import app.zapitch.presentation.guide.NowNext
 import app.zapitch.tv.R
 import app.zapitch.tv.player.ondemand.ProgressLine
 import app.zapitch.tv.ui.component.IconAction
+import app.zapitch.tv.ui.component.Logo
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.clockTime
 import app.zapitch.tv.ui.component.message
 import app.zapitch.tv.ui.component.qualityLabel
 import app.zapitch.tv.ui.component.timeRange
-import app.zapitch.tv.ui.theme.screenMargin
 
 private val scrim = Color.Black.copy(alpha = 0.75f)
 
@@ -55,7 +56,7 @@ internal fun PlaybackStatusMessage(
             else -> return
         }
     Row(
-        modifier.background(scrim).padding(24.dp),
+        modifier.background(scrim, RoundedCornerShape(16.dp)).padding(24.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -79,19 +80,9 @@ internal fun LiveControls(
     /** Null when the channel isn't recorded. */
     onCatchUp: (() -> Unit)?,
     onQuality: (Channel) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier.fillMaxWidth().background(scrim).screenMargin(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                ZapIcon(R.drawable.ic_up)
-                ZapIcon(R.drawable.ic_down)
-            }
-            Text(station.name, color = Color.White, style = MaterialTheme.typography.headlineSmall)
-        }
+) = PlayerFrame(
+    top = { StationTitle(station, playing) },
+    bottom = {
         Showing(guide)
         Row(
             Modifier.fillMaxWidth(),
@@ -117,7 +108,27 @@ internal fun LiveControls(
                 }
             }
         }
+    },
+)
+
+@Composable
+private fun StationTitle(
+    station: Station,
+    playing: Channel,
+) = Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column {
+        ZapIcon(R.drawable.ic_up)
+        ZapIcon(R.drawable.ic_down)
     }
+    Logo(playing.logoUrl ?: station.preferred.logoUrl, 56.dp)
+    Text(
+        station.name,
+        Modifier.weight(1f),
+        color = Color.White,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.headlineMedium,
+    )
 }
 
 @Composable
@@ -135,7 +146,10 @@ private fun Showing(guide: NowNext) {
             Text(timeRange(programme), color = Color.LightGray, maxLines = 1)
         }
         // Shown for seconds at a time, so it needn't move.
-        ProgressLine(remember(programme) { programme.fraction(System.currentTimeMillis()) })
+        ProgressLine(
+            remember(programme) { programme.fraction(System.currentTimeMillis()) },
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
     guide.next?.let {
         Text(

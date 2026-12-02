@@ -111,6 +111,7 @@ internal fun WatchEntry(
                 container.vault,
                 container.onDemand,
                 container.clock,
+                container.playbackSettings,
                 container.scope,
             )
         }

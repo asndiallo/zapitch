@@ -21,6 +21,7 @@ fun PlaybackPane(
     onFormat: () -> Unit,
     onGroupQualities: () -> Unit,
     onGuideDownload: () -> Unit,
+    onAutoplayNext: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         TvRow(
@@ -46,6 +47,12 @@ fun PlaybackPane(
             onGuideDownload,
             Modifier.rememberFocus("guide-download"),
             detail = stringResource(playback.guideDownload.label),
+        )
+        TvRow(
+            stringResource(R.string.autoplay_next),
+            onAutoplayNext,
+            Modifier.rememberFocus("autoplay-next"),
+            detail = stringResource(if (playback.autoplayNext) R.string.on else R.string.off),
         )
     }
 }
