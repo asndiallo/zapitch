@@ -10,12 +10,15 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
@@ -43,7 +46,11 @@ fun FixtureScreen(
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(fixture.title, style = MaterialTheme.typography.headlineMedium)
-            Text(summary(fixture), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val tint = MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(painterResource(fixture.sport.icon), contentDescription = null, Modifier.size(20.dp), tint)
+                Text(summary(fixture), color = tint)
+            }
             if (state.teams.isNotEmpty()) TeamButtons(state.teams, onToggleTeam)
             ChannelChoices(fixture.channels, onPlay)
         }

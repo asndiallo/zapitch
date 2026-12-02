@@ -12,6 +12,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - As an episode's credits run, a card offers the next one and plays it after a 10-second countdown. Play it at once, keep
   watching the credits, or turn the countdown off in Settings.
 
+### Sports
+
+- Events show the logo of a channel they're on, beside their time.
+- Each sport has its icon, in the Sports filters, on an event's page and in the sports you follow.
+
 ## [0.1.0] - 2026-11-29
 
 The first release.
