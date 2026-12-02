@@ -13,12 +13,6 @@ public object QualityParser {
         val rank: Int,
     )
 
-    private const val WORDS =
-        "8K|4K|UHD|QHD|FHD|HD|HQ|LQ|SD|HEVC|H\\.?26[45]|RAW|(?:2160|1440|1080|840|720|576|540|480|360|240)[PI]|" +
-            "(?:25|30|50|60)FPS"
-    private val quality = Regex("(?<![\\w+])(?:$WORDS)(?![\\w+])", RegexOption.IGNORE_CASE)
-    private val emptyBrackets = Regex("[(\\[]\\s*[/|-]*\\s*[)\\]]")
-    private val spaces = Regex("\\s+")
     private val edges = charArrayOf(' ', '-', '|', ':', '/')
 
     private val resolutionRank =
@@ -51,28 +45,48 @@ public object QualityParser {
 
     public fun parse(name: String): Result {
         val plain = Superscripts.toPlain(name)
-        val found =
-            quality
-                .findAll(plain)
-                .map { it.value.uppercase() }
-                .distinct()
-                .toList()
-        val title =
-            plain
-                .replace(quality, " ")
-                .replace(emptyBrackets, " ")
-                .replace(spaces, " ")
-                .trim(*edges)
+        val words = QualityWords.find(plain)
+        val found = words.map { plain.substring(it).uppercase() }.distinct()
+        val title = Whitespace.collapse(withoutEmptyBrackets(blankedOut(plain, words))).trim(*edges)
         val best = found.mapNotNull { resolutionRank[it] }.maxOrNull() ?: UNSTATED_RANK
         // Among equals, the plain version is the safest to play.
         val rank = best * 10 - found.count { it !in resolutionRank }
         return Result(title, stemOf(title), found.joinToString(" "), rank)
     }
 
-    private fun stemOf(title: String): String =
-        title
-            .uppercase()
-            .replace('/', ' ')
-            .replace(spaces, " ")
-            .trim()
+    private fun stemOf(title: String): String = Whitespace.collapse(title.uppercase().replace('/', ' ')).trim()
+
+    private fun blankedOut(
+        text: String,
+        ranges: List<IntRange>,
+    ): String = ranges.foldRight(text) { range, result -> result.replaceRange(range, " ") }
+
+    /** Removes `()`, `[ ]`, `(/)` and the like, which quality words leave behind. */
+    private fun withoutEmptyBrackets(text: String): String {
+        if ('(' !in text && '[' !in text) return text
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val end = if (text[i] == '(' || text[i] == '[') emptyBracketsEnd(text, i) else -1
+            if (end < 0) {
+                out.append(text[i++])
+            } else {
+                out.append(' ')
+                i = end
+            }
+        }
+        return out.toString()
+    }
+
+    /** Where empty brackets opened at [open] end, or -1. Between them only spaces and `/`, `|` or `-`. */
+    private fun emptyBracketsEnd(
+        text: String,
+        open: Int,
+    ): Int {
+        var i = open + 1
+        while (i < text.length && Whitespace.isSpace(text[i])) i++
+        while (i < text.length && text[i] in "/|-") i++
+        while (i < text.length && Whitespace.isSpace(text[i])) i++
+        return if (i < text.length && (text[i] == ')' || text[i] == ']')) i + 1 else -1
+    }
 }
