@@ -31,13 +31,5 @@ public class VariantClassifier(
     }
 
     /** Event channels differ by what's on, and their numbers are often the only difference. */
-    private fun isEvent(name: String): Boolean = event.containsMatchIn(name)
-
-    private companion object {
-        val event =
-            Regex(
-                "\\bvs?\\b| @ |\\d{1,2}:\\d{2}|\\d{4}-\\d\\d-\\d\\d|\\d\\s?[ap]m\\b|\\bexclusive\\b|\\bppv\\b|ᴾᴾⱽ|\\bevents?\\b",
-                RegexOption.IGNORE_CASE,
-            )
-    }
+    private fun isEvent(name: String): Boolean = EventNames.isEvent(name)
 }
