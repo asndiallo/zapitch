@@ -18,6 +18,28 @@ need no agreement.
 - Never commit, log or put in a test a real provider address or login.
 - Add user-visible changes to `[Unreleased]` in `CHANGELOG.md`, in words a user would understand.
 
+## Screenshots
+
+The README's screenshots show what the app looks like now, so a change to a screen they show comes with new ones. Take
+them from a release build on the emulator, at 1280×720, with invented content only:
+
+1. Download [Big Buck Bunny](https://peach.blender.org) as an MP4. It's the video every screenshot shows.
+2. Run `scripts/demo-provider.py path/to/video.mp4`, a made-up Xtream provider on this computer. Its channel times and
+   events follow the clock, so take all the screenshots in one sitting.
+3. On the emulator, sign in with Xtream, the server address `http://10.0.2.2:8765` and any username and password, and
+   choose Done to show everything.
+4. Set up what the screenshots show:
+   - In Sports, open Northgate – Vale United and follow Northgate.
+   - In Live TV, US, News, watch Harbor News and Daybreak 24 and star them, then watch Capital Desk.
+   - Watch a little of the film Two Doors Down and of Winter Signal S1 E1.
+5. Take each screenshot with `adb exec-out screencap -p > shot.png`, and resize it to 1280×720 before saving it as JPEG
+   in `docs/screenshots`. Each screenshot's caption in the README says what to show.
+
+The logos and posters are drawn on a Mac, after changing the titles or channels in `scripts/demo-provider.py`:
+
+    rm -r scripts/demo/art
+    scripts/demo-provider.py --art | swift scripts/demo/draw-art.swift scripts/demo/art
+
 ## Versions
 
 Only a release changes `versionName`: a fix raises the last number and features the middle one, however many there are.
