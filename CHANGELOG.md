@@ -9,6 +9,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Large lists load two to three times faster, with about 40% less memory.
 
+### Players
+
+- Channels, films and episodes with AC-3, E-AC-3, DTS or MP2 sound play with sound on TVs and boxes that can't decode it
+  themselves, where they used to be silent.
+
 ## [0.2.0] - 2026-12-01
 
 A new player, and pictures in Sports.
