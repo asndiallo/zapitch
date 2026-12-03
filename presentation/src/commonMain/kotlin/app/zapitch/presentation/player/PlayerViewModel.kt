@@ -58,6 +58,9 @@ public class PlayerViewModel(
     private var last: Position? = null
     private var channel: Channel? = null
     private var favorites: Set<ChannelKey> = emptySet()
+
+    /** The favorites in their order, which numbers them. */
+    private var numbered: List<Station> = emptyList()
     private val failed = mutableSetOf<ChannelKey>()
     private var requests = 0
     private var locateJob: Job? = null
@@ -88,6 +91,12 @@ public class PlayerViewModel(
         }
         showGuide(guide)
         viewModelScope.launch {
+            observeStations(ChannelQuery.Favorites).collect { stations ->
+                numbered = stations
+                _state.update { it.copy(number = numberOf(it.station), favoriteCount = stations.size) }
+            }
+        }
+        viewModelScope.launch {
             library.favorites().collect { keys ->
                 favorites = keys
                 _state.update { it.copy(favorite = isFavorite(it.station)) }
@@ -117,6 +126,20 @@ public class PlayerViewModel(
     }
 
     public fun previous(): Unit = zap(-1)
+
+    /**
+     * Plays the favorite with this number, and goes on zapping through the favorites from there. False when there's no
+     * such favorite.
+     */
+    public fun tune(number: Int): Boolean {
+        if (numbered.getOrNull(number - 1) == null) return false
+        if (queue.getOrNull(index)?.id == numbered[number - 1].id) return true
+        last = Position(queue, index)
+        queue = numbered
+        index = number - 1
+        showStation()
+        return true
+    }
 
     public fun chooseQuality(choice: Channel) {
         val station = queue.getOrNull(index) ?: return
@@ -195,6 +218,9 @@ public class PlayerViewModel(
         val station: Station get() = queue[index]
     }
 
+    private fun numberOf(station: Station?): Int? =
+        station?.let { playing -> numbered.indexOfFirst { it.id == playing.id }.takeIf { it >= 0 }?.plus(1) }
+
     private fun isFavorite(station: Station?) = station != null && station.variants.any { it.key in favorites }
 
     private fun showStation() {
@@ -212,6 +238,7 @@ public class PlayerViewModel(
                 channel = target,
                 favorite = isFavorite(queue[index]),
                 last = last?.station,
+                number = numberOf(queue[index]),
                 stream = null,
                 error = null,
             )

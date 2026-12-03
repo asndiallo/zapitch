@@ -40,6 +40,16 @@ public class SqlUserLibrary(
         }
     }
 
+    override suspend fun orderFavorites(stations: List<Set<ChannelKey>>) {
+        withContext(ioDispatcher) {
+            queries.transaction {
+                stations.forEachIndexed { position, keys ->
+                    keys.forEach { queries.placeFavorite(position.toLong() + 1, profile.value, it.source.value, it.id) }
+                }
+            }
+        }
+    }
+
     override fun chosenVariants(): Flow<Set<ChannelKey>> =
         queries
             .chosenVariants(profile.value) { source, channel -> ChannelKey(SourceId(source), channel) }

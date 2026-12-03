@@ -80,6 +80,18 @@ private fun RoundAction(
     Box(Modifier.size(size), contentAlignment = Alignment.Center) { ActionIcon(icon) }
 }
 
+/** A round button with [text] instead of an icon, such as a digit. */
+@Composable
+internal fun TextAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) = ActionSurface(text, onClick, modifier.size(buttonSize)) {
+    Box(Modifier.size(buttonSize), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
 /** The main thing to do, with [text] beside its icon. [label] says it in full. */
 @Composable
 internal fun MainAction(

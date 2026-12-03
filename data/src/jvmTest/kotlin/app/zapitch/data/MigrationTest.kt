@@ -203,6 +203,30 @@ class MigrationTest {
         }
 
     @Test
+    fun version8KeepsFavoritesInTheirOrderAndAddsNewOnesLast() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO channel(sourceId, id, name, archiveDays, streamRef, position) VALUES (4, 7, 'Zulu', 0, '7', 0)",
+                    "INSERT INTO channel(sourceId, id, name, archiveDays, streamRef, position) VALUES (4, 8, 'Alpha', 0, '8', 0)",
+                    "INSERT INTO channel(sourceId, id, name, archiveDays, streamRef, position) VALUES (4, 9, 'Mike', 0, '9', 0)",
+                    "INSERT INTO favorite VALUES (6, 4, 7)",
+                    "INSERT INTO favorite VALUES (6, 4, 8)",
+                    from = 8,
+                )
+            val reader = SqlCatalogReader(db, ProfileId(6), io)
+
+            suspend fun favorites() = reader.channels(ChannelQuery.Favorites).first().map { it.name }
+            // By name, as before.
+            assertEquals(listOf("Alpha", "Zulu"), favorites())
+            SqlUserLibrary(db, ProfileId(6), io).setFavorite(ChannelKey(SourceId(4), 9), true)
+            assertEquals(listOf("Alpha", "Zulu", "Mike"), favorites())
+        }
+
+    @Test
     fun emptyVersion1StaysEmpty() =
         runTest {
             val db = migrated()

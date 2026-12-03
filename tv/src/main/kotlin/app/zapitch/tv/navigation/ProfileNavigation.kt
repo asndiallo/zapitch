@@ -204,6 +204,7 @@ private fun ProfileScreens(
                         onFailed = viewModel::onFailed,
                         videoOptions = container.video(),
                         sleep = container.sleep(),
+                        onTune = viewModel::tune,
                     )
                 }
             },

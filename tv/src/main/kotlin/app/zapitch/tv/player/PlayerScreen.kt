@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.zapitch.domain.model.Buffering
@@ -33,7 +34,10 @@ import app.zapitch.domain.model.Station
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.presentation.catchup.recorded
 import app.zapitch.presentation.common.StationItem
+import app.zapitch.presentation.player.ChannelNumber
 import app.zapitch.presentation.player.PlayerUiState
+import app.zapitch.tv.R
+import app.zapitch.tv.ui.theme.screenMargin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
@@ -45,8 +49,14 @@ private const val CHOOSING_MILLIS = 8_000L
 /** Of the screen's width: names and what's on stay readable, and the picture stays in view beside it. */
 private const val LIST_WIDTH = 0.45f
 
+/** How long a number waits for another digit, as on a TV. */
+private const val TYPING_MILLIS = 2_000L
+
 /** What can open beside the picture. Up and down move in it rather than change channel. */
-private enum class Aside { Channels, Tracks }
+private enum class Aside { Channels, Tracks, Numbers }
+
+private val digitKeys =
+    (0..9).associateBy { KeyEvent.KEYCODE_0 + it } + (0..9).associateBy { KeyEvent.KEYCODE_NUMPAD_0 + it }
 
 @Composable
 fun PlayerScreen(
@@ -64,12 +74,16 @@ fun PlayerScreen(
     onFailed: (PlaybackFailure) -> Unit,
     videoOptions: VideoOptions,
     sleep: Sleep,
+    /** Goes to the favorite with this number. False when there's none. */
+    onTune: (Int) -> Boolean = { false },
 ) {
     val player = rememberLivePlayer(state.buffering, onReload)
     var keyPresses by remember { mutableIntStateOf(0) }
     var visible by remember { mutableStateOf(true) }
     var inControls by remember { mutableStateOf(false) }
     var aside by remember { mutableStateOf<Aside?>(null) }
+    var typed by remember { mutableStateOf("") }
+    var missing by remember { mutableStateOf<Int?>(null) }
 
     // Leaving a panel goes back to the button that opened it.
     var backFrom by remember { mutableStateOf<Aside?>(null) }
@@ -108,11 +122,33 @@ fun PlayerScreen(
         }
         backFrom = null
     }
+    val tune = {
+        val number = typed.toIntOrNull()
+        typed = ""
+        if (number != null && !onTune(number)) missing = number
+    }
+    val type = { digit: Int ->
+        typed = ChannelNumber.type(typed, digit)
+        missing = null
+    }
+    // The pad waits for Go, since moving to each digit takes longer than pressing it.
+    LaunchedEffect(typed, aside == Aside.Numbers) {
+        if (typed.isEmpty() || aside == Aside.Numbers) return@LaunchedEffect
+        if (!ChannelNumber.complete(typed, state.favoriteCount)) delay(TYPING_MILLIS)
+        tune()
+    }
+    LaunchedEffect(missing) {
+        if (missing == null) return@LaunchedEffect
+        delay(TYPING_MILLIS)
+        missing = null
+    }
     BackHandler(enabled = inControls) {
         visible = false
         inControls = false
     }
     BackHandler(enabled = aside != null) {
+        // Leaving the pad is changing one's mind.
+        if (aside == Aside.Numbers) typed = ""
         backFrom = aside
         aside = null
         openControls()
@@ -124,8 +160,13 @@ fun PlayerScreen(
             .background(Color.Black)
             // Before the controls, so changing channel works from them too.
             .onPreviewKeyEvent { event ->
-                if (aside != null) return@onPreviewKeyEvent false
                 val key = event.nativeKeyEvent
+                val digit = digitKeys[key.keyCode]
+                if (digit != null) {
+                    if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) type(digit)
+                    return@onPreviewKeyEvent true
+                }
+                if (aside != null) return@onPreviewKeyEvent false
                 val step =
                     when (key.keyCode) {
                         KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_DPAD_UP -> onNext
@@ -194,6 +235,16 @@ fun PlayerScreen(
                 onSubtitles = { it?.let(player.tracks::select) ?: player.tracks.disableSubtitles() },
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
+        } else if (aside == Aside.Numbers) {
+            NumberPad(
+                onDigit = type,
+                onDelete = { typed = typed.dropLast(1) },
+                onGo = {
+                    aside = null
+                    tune()
+                },
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
         } else if (visible && station != null && channel != null) {
             LiveControls(
                 station = station,
@@ -211,8 +262,15 @@ fun PlayerScreen(
                 onCatchUp = station.recorded(channel)?.let { recorded -> { onCatchUp(station, recorded) } },
                 onQuality = onQuality,
                 sleep = sleep,
+                number = state.number,
+                numbersFocus = buttons.getValue(Aside.Numbers),
+                onNumbers = if (state.favoriteCount > 0) ({ open(Aside.Numbers) }) else null,
             )
         }
+        val shown = missing?.let { stringResource(R.string.no_favorite_number, it) } ?: typed.ifEmpty { null }
+        // Beside the pad when it's open, so both are in view.
+        val corner = if (aside == Aside.Numbers) Alignment.CenterStart else Alignment.TopEnd
+        shown?.let { TypedNumber(it, Modifier.align(corner).screenMargin()) }
     }
 }
 

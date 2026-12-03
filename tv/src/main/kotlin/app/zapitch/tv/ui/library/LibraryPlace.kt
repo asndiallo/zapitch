@@ -1,17 +1,21 @@
 package app.zapitch.tv.ui.library
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.zapitch.domain.model.ChannelKey
@@ -20,11 +24,13 @@ import app.zapitch.domain.model.TitleKey
 import app.zapitch.presentation.library.LibraryShelf
 import app.zapitch.presentation.library.LibraryUiState
 import app.zapitch.tv.R
+import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.component.PlaceTitle
 import app.zapitch.tv.ui.component.RemoveAction
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.component.StationList
+import app.zapitch.tv.ui.component.StationMove
 import app.zapitch.tv.ui.ondemand.TitleGrid
 
 private const val COLUMNS = 7
@@ -38,14 +44,47 @@ fun LibraryPlace(
     onToggleFavorite: (Station) -> Unit,
     onTitle: (TitleKey) -> Unit,
     history: HistoryActions,
+    onMoveFavorite: (station: Station, up: Boolean) -> Unit = { _, _ -> },
 ) {
+    var moving by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf<String?>(null) }
+    val canMove = state.shelf == LibraryShelf.Favorites && state.stations.size > 1
+    LaunchedEffect(canMove) {
+        if (!canMove) {
+            moving = false
+            picked = null
+        }
+    }
+    BackHandler(moving) {
+        if (picked != null) picked = null else moving = false
+    }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PlaceTitle(stringResource(R.string.library))
-        Shelves(state, onShelf, history.onClear)
+        Shelves(state, onShelf, history.onClear) { onHint ->
+            if (canMove) {
+                val label = stringResource(if (moving) R.string.done else R.string.move_favorites)
+                var focused by remember { mutableStateOf(false) }
+                LaunchedEffect(focused, label) { onHint(label.takeIf { focused }) }
+                DisposableEffect(Unit) { onDispose { onHint(null) } }
+                IconAction(
+                    icon = if (moving) R.drawable.ic_check else R.drawable.ic_swap_vert,
+                    label = label,
+                    onClick = {
+                        moving = !moving
+                        picked = null
+                    },
+                    modifier = Modifier.onFocusChanged { focused = it.isFocused },
+                    small = true,
+                )
+            }
+        }
         if (state.loaded && state.isEmpty) SoftText(stringResource(state.shelf.emptyText))
+        if (moving) SoftText(stringResource(if (picked == null) R.string.move_pick else R.string.move_up_down))
         when (state.shelf) {
             LibraryShelf.Favorites -> {
-                StationList(state.stations, state.shelf, lastPlayed, onPlay, onToggleFavorite)
+                val move =
+                    if (moving) StationMove(picked, onPick = { picked = it?.id }, onMove = onMoveFavorite) else null
+                StationList(state.stations, state.shelf, lastPlayed, onPlay, onToggleFavorite, move = move)
             }
 
             LibraryShelf.MyList -> {
@@ -70,6 +109,7 @@ private fun Shelves(
     state: LibraryUiState,
     onShelf: (LibraryShelf) -> Unit,
     onClear: () -> Unit,
+    actions: @Composable (onHint: (String?) -> Unit) -> Unit,
 ) {
     var hint by remember { mutableStateOf<String?>(null) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -82,10 +122,11 @@ private fun Shelves(
                 onSelect = onShelf,
             )
         }
+        hint?.let { SoftText(it) }
         if (state.shelf == LibraryShelf.History && !state.isEmpty) {
-            hint?.let { SoftText(it) }
             RemoveAction(stringResource(R.string.clear_all), onClear, onHint = { hint = it })
         }
+        actions { hint = it }
     }
 }
 

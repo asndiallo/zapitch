@@ -22,6 +22,8 @@ CREATE TABLE favorite (
   profileId INTEGER NOT NULL,
   sourceId INTEGER NOT NULL,
   channelId INTEGER NOT NULL,
+  -- Its place among the favorites, which is its number. Favorites in the same place go by name.
+  position INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (profileId, sourceId, channelId)
 ) WITHOUT ROWID;
 
@@ -202,7 +204,7 @@ favoriteChannels:
 SELECT channel.* FROM favorite
 JOIN profileSource ON profileSource.profileId = favorite.profileId AND profileSource.sourceId = favorite.sourceId
 JOIN channel ON channel.sourceId = favorite.sourceId AND channel.id = favorite.channelId
-WHERE favorite.profileId = :profileId ORDER BY channel.name;
+WHERE favorite.profileId = :profileId ORDER BY favorite.position, channel.name;
 
 recentChannels:
 SELECT channel.* FROM recent
@@ -213,8 +215,14 @@ WHERE recent.profileId = :profileId ORDER BY recent.watchedAt DESC LIMIT :max;
 favorites:
 SELECT sourceId, channelId FROM favorite WHERE profileId = ?;
 
+-- At the end, so a new favorite never changes another's number.
 addFavorite:
-INSERT OR IGNORE INTO favorite VALUES (?, ?, ?);
+INSERT OR IGNORE INTO favorite(profileId, sourceId, channelId, position)
+VALUES (:profileId, :sourceId, :channelId,
+  (SELECT IFNULL(MAX(position), 0) + 1 FROM favorite WHERE profileId = :profileId));
+
+placeFavorite:
+UPDATE favorite SET position = :position WHERE profileId = :profileId AND sourceId = :sourceId AND channelId = :channelId;
 
 removeFavorite:
 DELETE FROM favorite WHERE profileId = ? AND sourceId = ? AND channelId = ?;

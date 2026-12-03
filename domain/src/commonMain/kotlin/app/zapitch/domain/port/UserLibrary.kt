@@ -13,6 +13,12 @@ public interface UserLibrary {
         favorite: Boolean,
     )
 
+    /**
+     * Puts favorites in this order, which numbers them: one set of keys per station, all of its qualities. A new favorite
+     * comes last.
+     */
+    public suspend fun orderFavorites(stations: List<Set<ChannelKey>>)
+
     /** The qualities chosen by hand, at most one per station. */
     public fun chosenVariants(): Flow<Set<ChannelKey>>
 
