@@ -63,6 +63,7 @@ fun PlayerScreen(
     onReload: () -> Unit,
     onFailed: (PlaybackFailure) -> Unit,
     videoOptions: VideoOptions,
+    sleep: Sleep,
 ) {
     val player = rememberLivePlayer(state.buffering, onReload)
     var keyPresses by remember { mutableIntStateOf(0) }
@@ -209,6 +210,7 @@ fun PlayerScreen(
                 onLastChannel = onLastChannel,
                 onCatchUp = station.recorded(channel)?.let { recorded -> { onCatchUp(station, recorded) } },
                 onQuality = onQuality,
+                sleep = sleep,
             )
         }
     }

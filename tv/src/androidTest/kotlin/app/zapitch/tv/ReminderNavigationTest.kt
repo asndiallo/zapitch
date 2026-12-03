@@ -4,6 +4,7 @@ import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.SourceId
 import app.zapitch.tv.navigation.Route
+import app.zapitch.tv.navigation.stopPlaying
 import app.zapitch.tv.navigation.watch
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -26,5 +27,14 @@ class ReminderNavigationTest {
         val stack = mutableListOf<Route>(Route.Shell, Route.Groups)
         stack.watch(player(1))
         assertEquals(listOf(Route.Shell, Route.Groups, player(1)), stack)
+    }
+
+    @Test
+    fun theSleepTimerClosesOnlyAPlayer() {
+        val stack = mutableListOf<Route>(Route.Shell, Route.Groups, player(1))
+        stack.stopPlaying()
+        assertEquals(listOf(Route.Shell, Route.Groups), stack)
+        stack.stopPlaying()
+        assertEquals(listOf(Route.Shell, Route.Groups), stack)
     }
 }

@@ -42,5 +42,6 @@ internal fun RecordingEntry(
         onReload = viewModel::reload,
         onExit = onExit,
         videoOptions = container.video(),
+        sleep = container.sleep(),
     )
 }

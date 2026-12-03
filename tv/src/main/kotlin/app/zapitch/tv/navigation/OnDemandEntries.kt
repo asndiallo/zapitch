@@ -124,6 +124,7 @@ internal fun WatchEntry(
         onReload = viewModel::reload,
         onExit = onExit,
         videoOptions = container.video(),
+        sleep = container.sleep(),
         onEpisode = viewModel::play,
     )
 }

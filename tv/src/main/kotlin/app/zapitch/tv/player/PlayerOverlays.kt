@@ -107,6 +107,7 @@ internal fun LiveControls(
     /** Null when there's nothing to choose between. */
     onTracks: (() -> Unit)?,
     onQuality: (Channel) -> Unit,
+    sleep: Sleep,
 ) = PlayerFrame(
     top = { StationTitle(station, playing) },
     bottom = {
@@ -155,6 +156,8 @@ internal fun LiveControls(
                     )
                 }
             }
+            // Last: the least used, so it never stands between the others.
+            SleepAction(sleep) { guide.now?.endMillis }
         }
     },
 )

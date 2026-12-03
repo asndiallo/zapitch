@@ -52,6 +52,7 @@ fun ProfileNavigation(
     Box(Modifier.fillMaxSize()) {
         ProfileScreens(container, services, profile, canSwitch, onSwitchProfile, backStack, goBack)
         Reminders(container, services, profile, onWatch = { backStack.watch(reminded(it)) })
+        SleepTimerEnd(container, onStop = { backStack.stopPlaying() })
     }
 }
 
@@ -202,6 +203,7 @@ private fun ProfileScreens(
                         onReload = viewModel::reload,
                         onFailed = viewModel::onFailed,
                         videoOptions = container.video(),
+                        sleep = container.sleep(),
                     )
                 }
             },
