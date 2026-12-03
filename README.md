@@ -31,6 +31,7 @@ Everything shown is invented. The video is [Big Buck Bunny](https://peach.blende
 - A sidebar of places: Search, Home, Live TV, Guide, Sports, Movies, Shows, Library and Settings
 - Search, favorites and recently watched
 - Channel up/down, automatic reconnect, and a choice of fast or stable start
+- Sound in AC-3, E-AC-3, DTS and MP2 even on TVs that can't decode it themselves
 
 ## Privacy
 
