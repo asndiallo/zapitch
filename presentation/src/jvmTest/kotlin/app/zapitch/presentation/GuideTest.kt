@@ -90,8 +90,44 @@ internal class GuideTest : ViewModelTest() {
     }
 
     private fun TestScope.guide(): GuideViewModel =
-        GuideViewModel(setOf(testSource), world.observeStations, world.guide, downloads(), world.clock)
+        GuideViewModel(setOf(testSource), world.observeStations, world.guide, downloads(), world.clock, world.reminders)
             .also { watch(it.state) }
+
+    @Test
+    fun aLaterProgrammeCanBeRemindedOfButNotOneOnNow() =
+        test {
+            world.guide.programmes.value = mapOf("c1" to evening)
+            world.catalog.setFavorite(testKey(1), true)
+            val viewModel = guide()
+            assertEquals(
+                "News",
+                viewModel.state.value.selected
+                    ?.title,
+            )
+            assertEquals(false, viewModel.state.value.selectedIsLater)
+            viewModel.toggleReminder()
+            runCurrent()
+            assertEquals(emptyList(), world.reminders.all.value)
+            viewModel.right()
+            runCurrent()
+            assertEquals(
+                "Film",
+                viewModel.state.value.selected
+                    ?.title,
+            )
+            viewModel.toggleReminder()
+            runCurrent()
+            val reminder =
+                world.reminders.all.value
+                    .single()
+            assertEquals("Film" to "Channel 1", reminder.title to reminder.channelName)
+            assertEquals(41 * halfHour, reminder.startMillis)
+            assertEquals(true, viewModel.state.value.selectedReminded)
+            viewModel.toggleReminder()
+            runCurrent()
+            assertEquals(emptyList(), world.reminders.all.value)
+            assertEquals(false, viewModel.state.value.selectedReminded)
+        }
 
     @Test
     fun overlappingProgrammesAreCutByTheNext() {
