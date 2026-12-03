@@ -25,6 +25,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Settings, Playback, Match frame rate: the screen switches to a refresh rate that suits what's playing, such as 50 Hz
   for European channels and sport, so motion doesn't judder. Off unless turned on, because the screen goes dark for a
   moment as it switches. Shown only on boxes whose TV can change rate; TVs with Google TV built in pace video themselves.
+- A button in the live player goes back to the channel watched before, and the remote's last-channel key does too.
+  Pressed again, it comes back. On opening a channel, it goes to the one watched last, from whichever list.
 
 ### Catch-up
 

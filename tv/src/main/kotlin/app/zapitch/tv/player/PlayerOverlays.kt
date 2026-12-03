@@ -96,6 +96,9 @@ internal fun LiveControls(
     guide: NowNext,
     starFocus: FocusRequester,
     onToggleFavorite: () -> Unit,
+    /** The channel watched before, if any. */
+    last: Station?,
+    onLastChannel: () -> Unit,
     /** Null when the channel isn't recorded. */
     onCatchUp: (() -> Unit)?,
     onQuality: (Channel) -> Unit,
@@ -113,6 +116,13 @@ internal fun LiveControls(
                 onToggleFavorite,
                 Modifier.focusRequester(starFocus),
             )
+            last?.let {
+                IconAction(
+                    R.drawable.ic_swap,
+                    stringResource(R.string.back_to_channel, it.name),
+                    onLastChannel,
+                )
+            }
             onCatchUp?.let { IconAction(R.drawable.ic_history, stringResource(R.string.catch_up), it) }
             if (station.variants.size > 1) {
                 Box(Modifier.height(52.dp), contentAlignment = Alignment.CenterStart) {

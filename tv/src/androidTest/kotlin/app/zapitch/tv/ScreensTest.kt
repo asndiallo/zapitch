@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -411,6 +412,7 @@ class ScreensTest : RemoteTest() {
                 PlayerUiState(Station("Channel 1", variants, variants[0]), variants[0]),
                 onNext = { events += "up" },
                 onPrevious = { events += "down" },
+                onLastChannel = { events += "last" },
                 onQuality = { events += it.name },
                 onToggleFavorite = { events += "star" },
                 onCatchUp = { _, recorded -> events += "catch up ${recorded.name}" },
@@ -428,6 +430,35 @@ class ScreensTest : RemoteTest() {
         assertEquals(listOf("star", "catch up Channel 2", "Channel 2"), events)
         press(listOf(up, down))
         assertEquals(listOf("up", "down"), events.takeLast(2))
+    }
+
+    @Test
+    fun theLastChannelIsOneButtonOrOneKeyAway() {
+        val station = Station("Channel 1", listOf(channel(1)), channel(1))
+        var state by mutableStateOf(PlayerUiState(station, channel(1)))
+        show {
+            PlayerScreen(
+                state,
+                onNext = {},
+                onPrevious = {},
+                onLastChannel = { events += "last" },
+                onQuality = {},
+                onToggleFavorite = {},
+                onCatchUp = { _, _ -> },
+                onReload = {},
+                onFailed = {},
+                videoOptions = VideoOptions(),
+            )
+        }
+        press(listOf(ok, right))
+        // Nothing to go back to yet, so there's no button for it.
+        assertFocused("Add to favorites")
+        state = state.copy(last = Station("Channel 9", listOf(channel(9)), channel(9)))
+        press(listOf(right))
+        assertFocused("Back to Channel 9")
+        press(listOf(ok))
+        press(listOf(Key.LastChannel))
+        assertEquals(listOf("last", "last"), events)
     }
 
     @Test
@@ -532,6 +563,7 @@ class ScreensTest : RemoteTest() {
                 PlayerUiState(Station("Channel 1", listOf(channel(1)), channel(1)), channel(1)),
                 onNext = {},
                 onPrevious = {},
+                onLastChannel = { events += "last" },
                 onQuality = {},
                 onToggleFavorite = { events += "star" },
                 onCatchUp = { _, _ -> },

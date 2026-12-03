@@ -76,6 +76,53 @@ internal class PlayerViewModelTest : ViewModelTest() {
             assertEquals(2, lastPlayed.channel.value?.id)
         }
 
+    private fun PlayerViewModel.playing() =
+        state.value.channel
+            ?.key
+            ?.id
+
+    @Test
+    fun goesBackToTheChannelBeforeAndForthAgain() =
+        test {
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            assertNull(viewModel.state.value.last)
+            viewModel.backToLast()
+            assertEquals(1, viewModel.playing())
+            viewModel.next()
+            assertEquals(
+                "Channel 1",
+                viewModel.state.value.last
+                    ?.name,
+            )
+            viewModel.backToLast()
+            assertEquals(1, viewModel.playing())
+            viewModel.backToLast()
+            assertEquals(2, viewModel.playing())
+        }
+
+    @Test
+    fun startsFromTheNewestOtherRecentChannelAndZapsOnInItsList() =
+        test {
+            world.catalog.markWatched(testKey(3), 1)
+            world.catalog.markWatched(testKey(1), 2)
+            world.catalog.markWatched(testKey(2), 3)
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            assertEquals(
+                "Channel 2",
+                viewModel.state.value.last
+                    ?.name,
+            )
+            viewModel.backToLast()
+            assertEquals(2, viewModel.playing())
+            // Recent was 2, 1, 3 when the player opened; in the category, 1 is before 2.
+            viewModel.previous()
+            assertEquals(3, viewModel.playing())
+            viewModel.backToLast()
+            assertEquals(2, viewModel.playing())
+        }
+
     @Test
     fun zappingASingleChannelDoesNotReopenIt() =
         test {

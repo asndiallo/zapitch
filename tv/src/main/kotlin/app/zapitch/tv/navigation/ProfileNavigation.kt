@@ -192,6 +192,7 @@ private fun ProfileScreens(
                         state = state,
                         onNext = viewModel::next,
                         onPrevious = viewModel::previous,
+                        onLastChannel = viewModel::backToLast,
                         onQuality = viewModel::chooseQuality,
                         onToggleFavorite = viewModel::toggleFavorite,
                         onCatchUp = { station, channel -> backStack.add(Route.CatchUp(station.name, channel)) },

@@ -44,6 +44,7 @@ fun PlayerScreen(
     state: PlayerUiState,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    onLastChannel: () -> Unit,
     onQuality: (Channel) -> Unit,
     onToggleFavorite: () -> Unit,
     onCatchUp: (Station, Channel) -> Unit,
@@ -92,7 +93,12 @@ fun PlayerScreen(
                 val step =
                     when (key.keyCode) {
                         KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_DPAD_UP -> onNext
+
                         KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_DPAD_DOWN -> onPrevious
+
+                        // Remotes with number keys often have one for this.
+                        KeyEvent.KEYCODE_LAST_CHANNEL -> onLastChannel
+
                         else -> null
                     }
                 if (key.action == KeyEvent.ACTION_DOWN) {
@@ -136,6 +142,8 @@ fun PlayerScreen(
                 guide = state.guide,
                 starFocus = star,
                 onToggleFavorite = onToggleFavorite,
+                last = state.last,
+                onLastChannel = onLastChannel,
                 onCatchUp = station.recorded(channel)?.let { recorded -> { onCatchUp(station, recorded) } },
                 onQuality = onQuality,
             )

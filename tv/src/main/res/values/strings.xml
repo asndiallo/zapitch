@@ -166,6 +166,7 @@
     <string name="quality_unstated">Standard</string>
     <string name="group_qualities">Group qualities of a channel</string>
     <string name="autoplay_next">Next episode on its own</string>
+    <string name="back_to_channel">Back to %1$s</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="loading_channels">Loading channels…</string>

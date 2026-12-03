@@ -232,6 +232,10 @@ internal class FakeCatalog(
     override fun channels(query: ChannelQuery): Flow<List<Channel>> {
         if (query is ChannelQuery.Search) searches += query.text
         return combine(channels, favorites, recent) { all, favorite, _ ->
+            // Newest first, as the database lists them.
+            if (query == ChannelQuery.Recent) {
+                return@combine watched.asReversed().distinct().mapNotNull { id -> all.firstOrNull { it.key.id == id } }
+            }
             all.filter {
                 when (query) {
                     is ChannelQuery.InCategory -> query.category == testCategory
