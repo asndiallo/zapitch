@@ -471,16 +471,48 @@ class ScreensTest : RemoteTest() {
                 SourceEditorUiState(loaded = true, name = "Mine", address = "http://tv.example"),
                 onRename = {},
                 onReaddress = {},
+                onAddGuide = { false },
+                onRemoveGuide = {},
                 onSave = { events += "save" },
             )
         }
         assertFocused("Mine")
         press(listOf(down))
         assertFocused("http://tv.example")
+        press(listOf(down))
+        assertFocused("Add a guide address (XMLTV)")
         press(listOf(down, ok))
         assertEquals(listOf("save"), events)
-        press(listOf(up, up))
+        press(listOf(up, up, up))
         assertFocused("Mine")
+    }
+
+    @Test
+    fun aGuideIsRemovedOnTheSecondPressAndNeverFirst() {
+        var state by mutableStateOf(
+            SourceEditorUiState(loaded = true, name = "Mine", guides = listOf("http://a.example", "http://b.example")),
+        )
+        show {
+            SourceEditorScreen(
+                state,
+                onRename = {},
+                onReaddress = {},
+                onAddGuide = { false },
+                onRemoveGuide = { removed ->
+                    events += removed
+                    state = state.copy(guides = state.guides - removed)
+                },
+                onSave = {},
+            )
+        }
+        assertFocused("Mine")
+        press(listOf(down))
+        assertFocused("Remove")
+        press(listOf(ok))
+        assertFocused("Press again")
+        assertEquals(emptyList<String>(), events)
+        press(listOf(ok))
+        assertEquals(listOf("http://a.example"), events)
     }
 
     private fun recording(

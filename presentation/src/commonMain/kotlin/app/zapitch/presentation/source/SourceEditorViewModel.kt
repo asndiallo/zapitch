@@ -3,6 +3,7 @@ package app.zapitch.presentation.source
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.SourceStore
 import app.zapitch.domain.usecase.EditSource
 import app.zapitch.presentation.common.Operation
@@ -21,6 +22,8 @@ public data class SourceEditorUiState(
     val name: String = "",
     /** Null when there's none to change. */
     val address: String? = null,
+    /** Guides besides the provider's, preferred in this order. */
+    val guides: List<String> = emptyList(),
     val operation: Operation = Operation.Idle,
 ) {
     override fun toString(): String = "SourceEditorUiState(redacted)"
@@ -30,9 +33,13 @@ public class SourceEditorViewModel(
     private val source: SourceId,
     private val sources: SourceStore,
     private val editSource: EditSource,
+    private val guides: GuideAddresses,
+    /** Called when the guides changed, so they're downloaded. */
+    private val onGuidesSaved: () -> Unit,
 ) : ViewModel() {
     private var savedName = ""
     private var savedAddress: String? = null
+    private var savedGuides = emptyList<String>()
     private val _state = MutableStateFlow(SourceEditorUiState())
     public val state: StateFlow<SourceEditorUiState> = _state.asStateFlow()
 
@@ -46,7 +53,8 @@ public class SourceEditorViewModel(
                     ?.name
                     .orEmpty()
             savedAddress = editSource.addressOf(source)
-            _state.value = SourceEditorUiState(loaded = true, savedName, savedAddress)
+            savedGuides = guides.of(source)
+            _state.value = SourceEditorUiState(loaded = true, savedName, savedAddress, savedGuides)
         }
     }
 
@@ -54,6 +62,17 @@ public class SourceEditorViewModel(
 
     public fun readdress(address: String): Unit =
         _state.update { if (it.address == null) it else it.copy(address = address) }
+
+    /** False when [address] isn't a web address, or is there already. */
+    public fun addGuide(address: String): Boolean {
+        val added = address.trim()
+        val web = added.startsWith("http://", ignoreCase = true) || added.startsWith("https://", ignoreCase = true)
+        if (!web || added in _state.value.guides) return false
+        _state.update { it.copy(guides = it.guides + added) }
+        return true
+    }
+
+    public fun removeGuide(address: String): Unit = _state.update { it.copy(guides = it.guides - address) }
 
     /** The name is saved only with the address, so a failure leaves everything as it was. */
     public fun save() {
@@ -65,6 +84,11 @@ public class SourceEditorViewModel(
             runOperation({ step -> _state.update { it.copy(operation = step) } }) {
                 current.address?.let { editSource.move(source, it) }
                 editSource.rename(source, newName(current.name.trim()))
+                if (current.guides != savedGuides) {
+                    guides.save(source, current.guides)
+                    savedGuides = current.guides
+                    onGuidesSaved()
+                }
             }
         }
     }

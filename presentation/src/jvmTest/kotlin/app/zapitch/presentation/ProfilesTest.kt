@@ -171,8 +171,10 @@ internal class ProfilesTest : ViewModelTest() {
         val source = world.sources.create("tv.example")
         world.vault.save(source, testAccount)
         val edit = EditSource(world.provider, world.sources, world.vault, world.refresh)
-        return SourceEditorViewModel(source, world.sources, edit)
+        return SourceEditorViewModel(source, world.sources, edit, world.guideAddresses) { guidesSaved++ }
     }
+
+    private var guidesSaved = 0
 
     private fun sourceName() =
         world.sources.all.value
@@ -225,6 +227,72 @@ internal class ProfilesTest : ViewModelTest() {
         }
 
     @Test
+    fun guidesAreAddedInOrderAndSavedWithTheRest() =
+        test {
+            val viewModel = sourceEditor()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.addGuide(" https://guide.example/a.xml.gz "))
+            assertEquals(false, viewModel.addGuide("https://guide.example/a.xml.gz"))
+            assertEquals(false, viewModel.addGuide("guide.example"))
+            assertEquals(true, viewModel.addGuide("http://other.example/b.xml"))
+            viewModel.save()
+            advanceUntilIdle()
+            val source =
+                world.sources.all.value
+                    .single()
+                    .id
+            assertEquals(
+                listOf("https://guide.example/a.xml.gz", "http://other.example/b.xml"),
+                world.guideAddresses.of(source),
+            )
+            assertEquals(1, guidesSaved)
+            assertEquals(false, "guide.example" in viewModel.state.value.toString())
+        }
+
+    @Test
+    fun aRemovedGuideIsGoneOnceSavedAndNothingDownloadsWhenNothingChanged() =
+        test {
+            val source = world.sources.create("tv.example")
+            world.vault.save(source, testAccount)
+            world.guideAddresses.save(source, listOf("http://a.example", "http://b.example"))
+            val viewModel =
+                SourceEditorViewModel(
+                    source,
+                    world.sources,
+                    EditSource(world.provider, world.sources, world.vault, world.refresh),
+                    world.guideAddresses,
+                ) { guidesSaved++ }
+            advanceUntilIdle()
+            assertEquals(listOf("http://a.example", "http://b.example"), viewModel.state.value.guides)
+            viewModel.rename("Mine")
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(0, guidesSaved)
+            val again =
+                SourceEditorViewModel(
+                    source,
+                    world.sources,
+                    EditSource(world.provider, world.sources, world.vault, world.refresh),
+                    world.guideAddresses,
+                ) { guidesSaved++ }
+            advanceUntilIdle()
+            again.removeGuide("http://a.example")
+            again.save()
+            advanceUntilIdle()
+            assertEquals(listOf("http://b.example"), world.guideAddresses.of(source))
+            assertEquals(1, guidesSaved)
+        }
+
+    @Test
+    fun removingASourceForgetsItsGuides() =
+        test {
+            val source = world.sources.create("tv.example")
+            world.guideAddresses.save(source, listOf("http://a.example"))
+            world.removeSource(source)
+            assertEquals(emptyList(), world.guideAddresses.of(source))
+        }
+
+    @Test
     fun renamingAsksNothingOfTheProvider() =
         test {
             val viewModel = sourceEditor()
@@ -251,7 +319,8 @@ internal class ProfilesTest : ViewModelTest() {
                         .id,
                     world.sources,
                     EditSource(world.provider, world.sources, world.vault, world.refresh),
-                )
+                    world.guideAddresses,
+                ) {}
             advanceUntilIdle()
             assertEquals(null, fresh.state.value.address)
             fresh.rename("Mine")

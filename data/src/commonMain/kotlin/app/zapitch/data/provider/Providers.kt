@@ -1,5 +1,6 @@
 package app.zapitch.data.provider
 
+import app.zapitch.data.guide.xmltv
 import app.zapitch.data.http.ProviderHttp
 import app.zapitch.data.m3u.M3uAdapter
 import app.zapitch.data.portal.PortalAdapter
@@ -22,6 +23,7 @@ import app.zapitch.domain.port.CatchUpSource
 import app.zapitch.domain.port.GuideSource
 import app.zapitch.domain.port.OnDemandSource
 import app.zapitch.domain.port.StreamLocator
+import app.zapitch.domain.port.XmltvSource
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 
@@ -33,6 +35,7 @@ public class Providers(
     StreamLocator,
     OnDemandSource,
     GuideSource,
+    XmltvSource,
     CatchUpSource {
     private val http = ProviderHttp(client, ioDispatcher)
     private val xtream = XtreamAdapter(http)
@@ -86,6 +89,11 @@ public class Providers(
             is ProviderAccount.M3u -> m3u.guide.load(account, onBatch)
             is ProviderAccount.Portal -> portal.guide.load(account, onBatch)
         }
+
+    override suspend fun guide(
+        address: String,
+        onBatch: (List<CatalogProgramme>) -> Unit,
+    ): Unit = http.xmltv(address, onBatch = onBatch)
 
     override suspend fun recordings(
         account: ProviderAccount,

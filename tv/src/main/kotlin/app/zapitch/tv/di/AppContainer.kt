@@ -21,6 +21,7 @@ import app.zapitch.data.sql.SqlWatchStore
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.port.AccountVault
 import app.zapitch.domain.port.Clock
+import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.OnDemandSource
 import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileStore
@@ -50,6 +51,7 @@ import app.zapitch.presentation.pairing.PairingHost
 import app.zapitch.tv.R
 import app.zapitch.tv.platform.AppVersion
 import app.zapitch.tv.platform.KeystoreAccountVault
+import app.zapitch.tv.platform.KeystoreGuideAddresses
 import app.zapitch.tv.platform.LocalNetwork
 import app.zapitch.tv.platform.PreferencesPlaybackSettings
 import app.zapitch.tv.ui.signin.label
@@ -75,6 +77,7 @@ class AppContainer(
 
     val clock = Clock(System::currentTimeMillis)
     val vault: AccountVault = KeystoreAccountVault(context, io)
+    val guideAddresses: GuideAddresses = KeystoreGuideAddresses(context, io)
     val sources: SourceStore = SqlSourceStore(db, io)
     val profiles: ProfileStore = SqlProfileStore(db, io)
     val playbackSettings: PlaybackSettingsStore = PreferencesPlaybackSettings(context)
@@ -95,11 +98,15 @@ class AppContainer(
     val loadTitles = LoadTitles(providers, SqlTitleWriter(db, io), vault, clock, work)
     val titleDownloads = TitleDownloads(loadTitles, scope)
     val guideDownloads =
-        GuideDownloads(RefreshGuide(providers, SqlGuideWriter(db, io), vault, clock, work), playbackSettings, scope)
+        GuideDownloads(
+            RefreshGuide(providers, SqlGuideWriter(db, io), vault, clock, guideAddresses, providers, work),
+            playbackSettings,
+            scope,
+        )
     val titleDetails = GetTitleDetails(providers, vault)
     val editSource = EditSource(providers, sources, vault, refreshSource)
     val catchUp = CatchUp(providers, vault, playbackSettings, clock)
-    val removeSource = RemoveSource(sources, vault)
+    val removeSource = RemoveSource(sources, vault, guideAddresses)
 
     fun servicesFor(profile: ProfileId): ProfileServices {
         val catalog = SqlCatalogReader(db, profile, io)

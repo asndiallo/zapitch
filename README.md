@@ -26,6 +26,7 @@ Everything shown is invented. The video is [Big Buck Bunny](https://peach.blende
 - One row per channel, with its qualities together and automatic fallback when one fails
 - Movies and shows (Xtream), with search, resume, next episode, audio and subtitle choice
 - Guide: what's on now and later, by favorites or country, and what's on now in lists and the player
+- More guides per source (XMLTV addresses) to fill in channels the provider's guide lacks
 - Catch-up (Xtream): watch recorded programmes of the past days
 - Sports finder: what's live, later today and upcoming, on which channels, with your teams first
 - A sidebar of places: Search, Home, Live TV, Guide, Sports, Movies, Shows, Library and Settings

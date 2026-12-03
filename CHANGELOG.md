@@ -9,6 +9,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Large lists load two to three times faster, with about 40% less memory.
 
+### Guide
+
+- A source can have more guides besides its provider's, added by address in Edit source. They fill in the channels the
+  provider's guide lacks, each channel from the first guide that has it. A guide that fails to download doesn't hold
+  back the others.
+
 ## [0.2.0] - 2026-12-01
 
 A new player, and pictures in Sports.
