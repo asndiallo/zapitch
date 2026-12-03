@@ -13,6 +13,9 @@ import app.zapitch.data.sql.SqlGroupSelection
 import app.zapitch.data.sql.SqlGuideReader
 import app.zapitch.data.sql.SqlGuideWriter
 import app.zapitch.data.sql.SqlProfileStore
+import app.zapitch.data.sql.SqlProgrammeReader
+import app.zapitch.data.sql.SqlRecordingAddresses
+import app.zapitch.data.sql.SqlReminderStore
 import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlTitleReader
 import app.zapitch.data.sql.SqlTitleWriter
@@ -98,7 +101,8 @@ class AppContainer(
         GuideDownloads(RefreshGuide(providers, SqlGuideWriter(db, io), vault, clock, work), playbackSettings, scope)
     val titleDetails = GetTitleDetails(providers, vault)
     val editSource = EditSource(providers, sources, vault, refreshSource)
-    val catchUp = CatchUp(providers, vault, playbackSettings, clock)
+    val catchUp =
+        CatchUp(providers, SqlProgrammeReader(db, io), SqlRecordingAddresses(db, io), vault, playbackSettings, clock)
     val removeSource = RemoveSource(sources, vault)
 
     fun servicesFor(profile: ProfileId): ProfileServices {
@@ -116,6 +120,7 @@ class AppContainer(
             guide = guide,
             guideNow = GuideNow(guide, clock),
             follows = SqlFollowStore(db, profile, io),
+            reminders = SqlReminderStore(db, profile, io),
             fixtures =
                 ObserveFixtures(SqlEventReader(db, profile, io), Dispatchers.Default)()
                     .shareIn(scope, SharingStarted.WhileSubscribed(FIXTURES_KEPT_MILLIS), replay = 1),

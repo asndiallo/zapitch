@@ -53,6 +53,18 @@ CREATE TABLE followedSport (
   PRIMARY KEY (profileId, sport)
 ) WITHOUT ROWID;
 
+-- Kept with what was shown when it was set, since the guide and the channel's name can change before it's due.
+CREATE TABLE reminder (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  channelId INTEGER NOT NULL,
+  startAt INTEGER NOT NULL,
+  endAt INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  channelName TEXT NOT NULL,
+  PRIMARY KEY (profileId, sourceId, channelId, startAt)
+) WITHOUT ROWID;
+
 CREATE VIEW visibleCategory AS
 SELECT profileSource.profileId, category.*
 FROM profileSource
@@ -239,3 +251,21 @@ INSERT OR IGNORE INTO selectedGroup VALUES (?, ?, ?);
 
 deselectGroup:
 DELETE FROM selectedGroup WHERE profileId = ? AND sourceId = ? AND name = ?;
+
+reminders:
+SELECT sourceId, channelId, startAt, endAt, title, channelName FROM reminder WHERE profileId = ? ORDER BY startAt;
+
+addReminder:
+INSERT OR REPLACE INTO reminder VALUES (?, ?, ?, ?, ?, ?, ?);
+
+removeReminder:
+DELETE FROM reminder WHERE profileId = ? AND sourceId = ? AND channelId = ? AND startAt = ?;
+
+deleteEndedReminders:
+DELETE FROM reminder WHERE profileId = ? AND endAt <= ?;
+
+deleteRemindersOfProfile:
+DELETE FROM reminder WHERE profileId = ?;
+
+deleteRemindersOfSource:
+DELETE FROM reminder WHERE sourceId = ?;

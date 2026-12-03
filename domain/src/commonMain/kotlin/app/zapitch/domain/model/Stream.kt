@@ -4,6 +4,11 @@ package app.zapitch.domain.model
 public data class StreamSpec(
     val ref: String,
     val headers: StreamHeaders = StreamHeaders(),
+    /**
+     * Where recordings are, for providers that say so per channel: an address with placeholders for the times. Lists
+     * don't carry it; [app.zapitch.domain.port.RecordingAddresses] gives it when a recording is played.
+     */
+    val catchUp: String? = null,
 ) {
     override fun toString(): String = "StreamSpec(redacted)"
 }

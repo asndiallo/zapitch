@@ -43,7 +43,7 @@ class XtreamCatchUpTest {
         start: String,
         end: String,
         format: StreamFormat = StreamFormat.MpegTs,
-    ) = providers.locate(account, stream, Programme("A", null, millis(start), millis(end)), format).url
+    ) = providers.locate(account, stream, Programme("A", null, millis(start), millis(end)), format, 0).url
 
     @Test
     fun readsWhatIsRecordedWhetherEncodedOrNot() =
@@ -55,7 +55,7 @@ class XtreamCatchUpTest {
                 {"title":"Not encoded: 100%","start_timestamp":500,"stop_timestamp":600,"has_archive":1},
                 {"title":"QQ==","start_timestamp":700,"stop_timestamp":800,"has_archive":0},
                 {"title":"QQ==","start_timestamp":"soon","stop_timestamp":800,"has_archive":1}]}"""
-            val found = providers.recordings(account, stream)
+            val found = providers.recordings(account, stream).orEmpty()
             assertEquals(listOf("Néws 📺!", "Plain", "Not encoded: 100%"), found.map { it.title })
             assertEquals(Programme("Plain", "Text", 300_000, 400_000), found[1])
         }
@@ -89,12 +89,16 @@ class XtreamCatchUpTest {
         }
 
     @Test
-    fun otherKindsOfProviderHaveNone() =
+    fun aPlaylistLeavesRecordingsToTheGuideAndAPortalHasNone() =
         runTest {
             val playlist = ProviderAccount.M3u("http://tv.example/list")
-            assertEquals(emptyList(), providers.recordings(playlist, stream))
-            assertFailsWith<ProviderException> {
-                providers.locate(playlist, stream, Programme("A", null, 0, 1), StreamFormat.MpegTs)
+            assertEquals(null, providers.recordings(playlist, stream))
+            val portal = ProviderAccount.Portal("http://tv.example/c/", "00:1A:79:00:00:01")
+            assertEquals(emptyList(), providers.recordings(portal, stream))
+            listOf(playlist, portal).forEach {
+                assertFailsWith<ProviderException> {
+                    providers.locate(it, stream, Programme("A", null, 0, 1), StreamFormat.MpegTs, 0)
+                }
             }
         }
 }

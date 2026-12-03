@@ -1,14 +1,24 @@
 package app.zapitch.tv.player
 
+import androidx.activity.compose.LocalActivity
+import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import app.zapitch.domain.model.PictureFit
 
+@OptIn(UnstableApi::class)
 @Composable
-internal fun VideoSurface(player: Player?) {
+internal fun VideoSurface(
+    player: ExoPlayer?,
+    video: VideoOptions,
+) {
     AndroidView(
         factory = { context ->
             PlayerView(context).apply {
@@ -17,8 +27,31 @@ internal fun VideoSurface(player: Player?) {
                 keepScreenOn = true
             }
         },
-        update = { it.player = player },
+        update = {
+            it.player = player
+            it.resizeMode = video.picture.resizeMode
+        },
         onRelease = { it.player = null },
         modifier = Modifier.fillMaxSize(),
     )
+    if (video.matchFrameRate && player != null) MatchFrameRate(player)
 }
+
+/** Only while a player is shown: leaving it gives the refresh rate back to the system. */
+@Composable
+private fun MatchFrameRate(player: ExoPlayer) {
+    val activity = LocalActivity.current ?: return
+    DisposableEffect(player, activity) {
+        val matcher = FrameRateMatcher(player, WindowModeSwitcher(activity.window))
+        onDispose { matcher.release() }
+    }
+}
+
+@get:OptIn(UnstableApi::class)
+internal val PictureFit.resizeMode: Int
+    get() =
+        when (this) {
+            PictureFit.Whole -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+            PictureFit.Fill -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            PictureFit.Stretch -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+        }
