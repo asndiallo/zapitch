@@ -17,6 +17,8 @@ need no agreement.
 - Put user-facing text in `strings.xml`.
 - Never commit, log or put in a test a real provider address or login.
 - Add user-visible changes to `[Unreleased]` in `CHANGELOG.md`, in words a user would understand.
+- Add a new feature to [docs/features.md](docs/features.md), and to the README's short list only if it's among the
+  main reasons to use Zapitch.
 - After changing Media3's version, run `scripts/build-ffmpeg-decoder.sh` to rebuild the FFmpeg decoder that matches it.
 
 ## Screenshots

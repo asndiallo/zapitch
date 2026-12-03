@@ -29,7 +29,7 @@ body:
     attributes:
       label: Zapitch build
       description: In Settings → About
-      placeholder: 0.2.0 (21)
+      placeholder: 0.3.0 (31)
     validations:
       required: true
   - type: input
