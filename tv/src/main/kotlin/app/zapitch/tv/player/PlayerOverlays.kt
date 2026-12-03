@@ -103,6 +103,9 @@ internal fun LiveControls(
     onLastChannel: () -> Unit,
     /** Null when the channel isn't recorded. */
     onCatchUp: (() -> Unit)?,
+    tracksFocus: FocusRequester,
+    /** Null when there's nothing to choose between. */
+    onTracks: (() -> Unit)?,
     onQuality: (Channel) -> Unit,
 ) = PlayerFrame(
     top = { StationTitle(station, playing) },
@@ -132,6 +135,14 @@ internal fun LiveControls(
                 )
             }
             onCatchUp?.let { IconAction(R.drawable.ic_history, stringResource(R.string.catch_up), it) }
+            onTracks?.let {
+                IconAction(
+                    R.drawable.ic_subtitles,
+                    stringResource(R.string.audio_and_subtitles),
+                    it,
+                    Modifier.focusRequester(tracksFocus),
+                )
+            }
             if (station.variants.size > 1) {
                 Box(Modifier.height(52.dp), contentAlignment = Alignment.CenterStart) {
                     Segments(

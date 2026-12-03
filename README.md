@@ -33,6 +33,7 @@ Everything shown is invented. The video is [Big Buck Bunny](https://peach.blende
 - Channel up/down, automatic reconnect, and a choice of fast or stable start
 - Back to the last channel with one button, or the remote's last-channel key
 - A channel list inside the player, with what's on each channel, so changing channel doesn't stop the picture
+- Choice of language and subtitles on live channels too, kept from one channel to the next
 
 ## Privacy
 

@@ -8,8 +8,6 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.TrackSelectionOverride
-import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -18,6 +16,7 @@ import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.domain.playback.ReconnectPolicy
 import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.StreamSources
+import app.zapitch.tv.player.TrackChoice
 import app.zapitch.tv.player.failure
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,9 +39,6 @@ class OnDemandPlayer(
     private val _paused = MutableStateFlow(false)
     val paused: StateFlow<Boolean> = _paused.asStateFlow()
 
-    private val _tracks = MutableStateFlow(PlayerTracks())
-    val tracks: StateFlow<PlayerTracks> = _tracks.asStateFlow()
-
     val player: ExoPlayer =
         ExoPlayer
             .Builder(context)
@@ -57,6 +53,8 @@ class OnDemandPlayer(
                 it.playWhenReady = true
                 it.addListener(this)
             }
+
+    val tracks = TrackChoice(player)
 
     val positionMillis: Long get() = player.currentPosition.coerceAtLeast(0)
 
@@ -102,24 +100,6 @@ class OnDemandPlayer(
         player.seekTo(if (end > 0) positionMillis.coerceIn(0, end) else positionMillis.coerceAtLeast(0))
     }
 
-    fun select(track: PlayerTrack) {
-        player.trackSelectionParameters =
-            player.trackSelectionParameters
-                .buildUpon()
-                .setTrackTypeDisabled(track.type, false)
-                .setOverrideForType(TrackSelectionOverride(track.group, track.index))
-                .build()
-    }
-
-    fun disableSubtitles() {
-        player.trackSelectionParameters =
-            player.trackSelectionParameters
-                .buildUpon()
-                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                .build()
-    }
-
     fun release() {
         handler.removeCallbacksAndMessages(null)
         player.release()
@@ -130,10 +110,6 @@ class OnDemandPlayer(
         reason: Int,
     ) {
         _paused.value = !playWhenReady
-    }
-
-    override fun onTracksChanged(tracks: Tracks) {
-        _tracks.value = PlayerTracks.of(tracks)
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
