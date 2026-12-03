@@ -5,6 +5,7 @@ import app.zapitch.domain.port.CatalogReader
 import app.zapitch.domain.port.FollowStore
 import app.zapitch.domain.port.GroupSelection
 import app.zapitch.domain.port.GuideReader
+import app.zapitch.domain.port.ReminderStore
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.port.WatchStore
@@ -26,6 +27,7 @@ class ProfileServices(
     val guide: GuideReader,
     val guideNow: GuideNow,
     val follows: FollowStore,
+    val reminders: ReminderStore,
     /** Shared, because working them out takes a moment. */
     val fixtures: Flow<List<Fixture>>,
     val lastPlayed: LastPlayed = LastPlayed(),

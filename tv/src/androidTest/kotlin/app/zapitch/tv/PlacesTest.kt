@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.zapitch.domain.model.Category
 import app.zapitch.domain.model.CategoryGroup
@@ -19,6 +21,7 @@ import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.Progress
+import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Source
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Sport
@@ -53,6 +56,7 @@ import app.zapitch.tv.ui.library.LibraryPlace
 import app.zapitch.tv.ui.live.ChannelBrowser
 import app.zapitch.tv.ui.ondemand.TitleBrowser
 import app.zapitch.tv.ui.profile.ProfilesPane
+import app.zapitch.tv.ui.reminder.ReminderBanner
 import app.zapitch.tv.ui.search.SearchPlace
 import app.zapitch.tv.ui.settings.AboutPane
 import app.zapitch.tv.ui.settings.PlaybackPane
@@ -102,6 +106,7 @@ class PlacesTest : RemoteTest() {
                 onFixture = { events += it.title },
                 onContinue = {},
                 onPlay = { _, station -> events += station.name },
+                onReminder = {},
                 onToggleFavorite = {},
                 onBrowse = {},
                 onFollow = {},
@@ -123,6 +128,7 @@ class PlacesTest : RemoteTest() {
                 {},
                 {},
                 { _, _ -> },
+                {},
                 {},
                 { events += "browse" },
                 { events += "follow" },
@@ -366,6 +372,7 @@ class PlacesTest : RemoteTest() {
                 onFixture = {},
                 onContinue = { events += it.name },
                 onPlay = { _, station -> events += station.name },
+                onReminder = {},
                 onToggleFavorite = {},
                 onBrowse = {},
                 onFollow = {},
@@ -479,6 +486,21 @@ class PlacesTest : RemoteTest() {
                 onTab = { events += it.group.orEmpty() },
                 onRefresh = { events += "refresh" },
                 onPlay = { events += it.name },
+                onToggleReminder = {
+                    val station = guide.row!!.station
+                    val programme = guide.selected!!
+                    val set = guide.isReminded(station, programme)
+                    events += if (set) "cancel" else "remind"
+                    val reminder =
+                        Reminder(
+                            station.preferred.key,
+                            station.name,
+                            programme.title,
+                            programme.startMillis,
+                            programme.endMillis,
+                        )
+                    guide = guide.copy(reminders = if (set) emptyList() else listOf(reminder))
+                },
             )
         }
     }
@@ -492,6 +514,9 @@ class PlacesTest : RemoteTest() {
         press(listOf(right))
         assertFocused("Channel 1, Film")
         press(listOf(down, ok))
+        // Film is later, so OK asks whether to be reminded or to watch the channel now.
+        assertFocused("Remind me")
+        press(listOf(right, ok))
         assertFocused("Channel 2, Film")
         assertEquals(listOf("US", "Channel 2"), events)
         press(listOf(up, up))
@@ -503,6 +528,64 @@ class PlacesTest : RemoteTest() {
     }
 
     @Test
+    fun aLaterProgrammeCanBeRemindedOfAndTheReminderCancelled() {
+        showGuide()
+        press(listOf(down, ok))
+        // News is on now: OK plays it.
+        assertEquals(listOf("Channel 1"), events)
+        press(listOf(right, ok))
+        assertFocused("Remind me")
+        press(listOf(ok))
+        assertFocused("Channel 1, Film")
+        compose.onNodeWithContentDescription("Reminders", useUnmergedTree = true).assertExists()
+        press(listOf(ok))
+        assertFocused("Cancel reminder")
+        press(listOf(Key.Back))
+        assertFocused("Channel 1, Film")
+        press(listOf(ok, ok))
+        assertFocused("Channel 1, Film")
+        assertEquals(listOf("Channel 1", "remind", "cancel"), events)
+        compose.onNodeWithContentDescription("Reminders", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aReminderShowsOverTheScreenAndFocusReturnsWhereItWas() {
+        var due by mutableStateOf<Reminder?>(null)
+        showIn(Place.Home) {
+            HomePlace(
+                HomeUiState(loaded = true, recent = stations(3)),
+                onFixture = {},
+                onContinue = {},
+                onPlay = { _, station -> events += station.name },
+                onReminder = {},
+                onToggleFavorite = {},
+                onBrowse = {},
+                onFollow = {},
+            )
+            due?.let { reminder ->
+                ReminderBanner(
+                    reminder,
+                    nowMillis = 0,
+                    onWatch = { events += "watch ${it.channelName}" },
+                    onDismiss = {
+                        events += "dismiss"
+                        due = null
+                    },
+                )
+            }
+        }
+        press(listOf(right))
+        assertFocused("Channel 2")
+        due = Reminder(key(3), "Channel 3", "Final", 60_000, 120_000)
+        assertFocused("Watch channel")
+        press(listOf(ok, right))
+        assertFocused("Dismiss")
+        press(listOf(ok))
+        assertFocused("Channel 2")
+        assertEquals(listOf("watch Channel 3", "dismiss"), events)
+    }
+
+    @Test
     fun anEmptyGuideCanBeRefreshed() {
         showIn(Place.Guide) {
             GuidePlace(
@@ -511,6 +594,7 @@ class PlacesTest : RemoteTest() {
                 onTab = {},
                 onRefresh = { events += "refresh" },
                 onPlay = {},
+                onToggleReminder = {},
             )
         }
         assertFocused("Refresh")
@@ -528,6 +612,7 @@ class PlacesTest : RemoteTest() {
                 onTab = {},
                 onRefresh = {},
                 onPlay = {},
+                onToggleReminder = {},
             )
         }
         compose.mainClock.advanceTimeBy(500)

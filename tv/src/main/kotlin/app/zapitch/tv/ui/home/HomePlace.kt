@@ -22,6 +22,7 @@ import androidx.tv.material3.Text
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.Fixture
+import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.model.logoUrl
 import app.zapitch.presentation.common.StationItem
@@ -32,6 +33,7 @@ import app.zapitch.tv.ui.component.CardRow
 import app.zapitch.tv.ui.component.OperationMessage
 import app.zapitch.tv.ui.component.PlaceTitle
 import app.zapitch.tv.ui.component.SoftText
+import app.zapitch.tv.ui.component.clockTime
 import app.zapitch.tv.ui.component.qualitySummary
 import app.zapitch.tv.ui.ondemand.PosterCard
 import app.zapitch.tv.ui.ondemand.episodeCode
@@ -45,6 +47,7 @@ fun HomePlace(
     onFixture: (Fixture) -> Unit,
     onContinue: (ContinueItem) -> Unit,
     onPlay: (ChannelQuery, Station) -> Unit,
+    onReminder: (Reminder) -> Unit,
     onToggleFavorite: (Station) -> Unit,
     onBrowse: () -> Unit,
     onFollow: () -> Unit,
@@ -55,6 +58,7 @@ fun HomePlace(
         if (state.loaded && state.isEmpty) Welcome(onBrowse, onFollow)
         CardRow("events", stringResource(R.string.on_now_for_you), state.events.map { fixtureCard(it, onFixture) })
         ContinueRow(state.unfinished, onContinue)
+        CardRow("reminders", stringResource(R.string.reminders), state.reminders.map { reminderCard(it, onReminder) })
         CardRow(
             "recent",
             stringResource(R.string.recent),
@@ -127,6 +131,18 @@ private fun fixtureCard(
         logoUrl = fixture.logoUrl,
     )
 }
+
+@Composable
+private fun reminderCard(
+    reminder: Reminder,
+    onPlay: (Reminder) -> Unit,
+) = CardItem(
+    // Ids of station cards are channel ids; these can't be mistaken for them.
+    "reminder/${reminder.channel.source.value}/${reminder.channel.id}/${reminder.startMillis}",
+    reminder.title,
+    "${clockTime(reminder.startMillis)}  ·  ${reminder.channelName}",
+    onClick = { onPlay(reminder) },
+)
 
 @Composable
 private fun stationCard(

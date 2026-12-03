@@ -31,11 +31,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.zapitch.domain.catalog.GroupPrefix
@@ -43,6 +46,7 @@ import app.zapitch.domain.model.Programme
 import app.zapitch.presentation.guide.GuideCursor
 import app.zapitch.presentation.guide.GuideRow
 import app.zapitch.presentation.guide.GuideUiState
+import app.zapitch.tv.R
 import app.zapitch.tv.player.onOk
 import app.zapitch.tv.ui.component.clockTime
 import app.zapitch.tv.ui.shell.rememberFocus
@@ -57,7 +61,7 @@ private val gap = 3.dp
 internal fun GuideGrid(
     state: GuideUiState,
     moves: GuideMoves,
-    onPlay: () -> Unit,
+    onOk: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
@@ -72,7 +76,7 @@ internal fun GuideGrid(
             .fillMaxSize()
             .rememberFocus("grid")
             .onFocusChanged { focused = it.isFocused }
-            .onOk(onPlay)
+            .onOk(onOk)
             .onKeyEvent { event ->
                 val key = event.nativeKeyEvent
                 val move =
@@ -142,6 +146,7 @@ private fun GuideLine(
                     to - from,
                     isOn = programme.isOn(state.nowMillis),
                     highlighted = focused && programme == selected,
+                    reminded = state.isReminded(row.station, programme),
                 )
                 time = to
             }
@@ -183,6 +188,7 @@ private fun RowScope.ProgrammeCell(
     millis: Long,
     isOn: Boolean,
     highlighted: Boolean,
+    reminded: Boolean,
 ) {
     if (millis <= 0) return
     val scheme = MaterialTheme.colorScheme
@@ -201,13 +207,24 @@ private fun RowScope.ProgrammeCell(
             ).padding(horizontal = 8.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(
-            programme.title,
-            color = if (highlighted) scheme.inverseOnSurface else scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelLarge,
-        )
+        val color = if (highlighted) scheme.inverseOnSurface else scheme.onSurface
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (reminded) {
+                Icon(
+                    painterResource(R.drawable.ic_bell),
+                    contentDescription = stringResource(R.string.reminders),
+                    Modifier.size(16.dp),
+                    tint = color,
+                )
+            }
+            Text(
+                programme.title,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
     }
 }
 

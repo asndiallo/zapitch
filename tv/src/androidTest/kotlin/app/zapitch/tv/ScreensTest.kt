@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.zapitch.domain.model.CategoryGroup
 import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.Fixture
+import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
