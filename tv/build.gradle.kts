@@ -56,6 +56,15 @@ android {
     }
 }
 
+// TV boxes are ARM, so release APKs leave out the FFmpeg decoder's Intel copies, 2.6 MB of an 8.8 MB APK. Intel
+// devices still run Zapitch, without that fallback. Debug builds keep them, for tests on Intel emulators.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes
+            .addAll("lib/x86/libffmpegJNI.so", "lib/x86_64/libffmpegJNI.so")
+    }
+}
+
 kotlin {
     compilerOptions {
         allWarningsAsErrors.set(true)
@@ -78,6 +87,9 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(libs.media3.exoplayer)
+    // Built by scripts/build-ffmpeg-decoder.sh, since Google doesn't publish it. Named after the Media3 version it
+    // must match, so changing Media3 without rebuilding it fails here.
+    implementation(files("libs/media3-decoder-ffmpeg-${libs.versions.media3.get()}.aar"))
     implementation(libs.media3.dash)
     implementation(libs.media3.hls)
     implementation(libs.media3.ui)

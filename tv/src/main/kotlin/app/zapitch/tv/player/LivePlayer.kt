@@ -38,7 +38,7 @@ class LivePlayer(
 
     val player: ExoPlayer =
         ExoPlayer
-            .Builder(context)
+            .Builder(context, renderers(context))
             .setLoadControl(loadControl(buffering))
             .build()
             .also { it.addListener(this) }
