@@ -9,6 +9,8 @@ public data class StationItem(
     val favorite: Boolean,
     /** What it shows now, if the guide knows. */
     val now: Programme? = null,
+    /** Its place among the favorites, from 1, for a list that numbers them. */
+    val number: Int? = null,
 )
 
 internal fun List<Station>.marked(favorites: Set<ChannelKey>): List<StationItem> =

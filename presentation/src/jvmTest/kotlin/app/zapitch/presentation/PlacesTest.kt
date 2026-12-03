@@ -188,6 +188,35 @@ internal class PlacesTest : ViewModelTest() {
         }
 
     @Test
+    fun favoritesAreNumberedInTheirOrderAndMoveOneStepAtATime() =
+        test {
+            catalog.setFavorite(testKey(3), true)
+            catalog.setFavorite(testKey(1), true)
+            val viewModel = LibraryViewModel(world.observeStations, catalog, titles, toggle, world.guideNow)
+            watch(viewModel.state)
+
+            fun numbered() =
+                viewModel.state.value.stations
+                    .map { it.number to it.station.preferred.key.id }
+            assertEquals(listOf(1 to 3L, 2 to 1L), numbered())
+            viewModel.move(
+                viewModel.state.value.stations[1]
+                    .station,
+                up = true,
+            )
+            runCurrent()
+            assertEquals(listOf(1 to 1L, 2 to 3L), numbered())
+            // Nothing above the first.
+            viewModel.move(
+                viewModel.state.value.stations[0]
+                    .station,
+                up = true,
+            )
+            runCurrent()
+            assertEquals(listOf(1 to 1L, 2 to 3L), numbered())
+        }
+
+    @Test
     fun libraryHasAShelfForEachKind() =
         test {
             catalog.setFavorite(testKey(2), true)

@@ -2,6 +2,7 @@ package app.zapitch.presentation.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.zapitch.domain.model.Channel
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.Station
@@ -57,7 +58,7 @@ public class LibraryViewModel(
 
     private fun content(shelf: LibraryShelf): Flow<LibraryUiState> =
         when (shelf) {
-            LibraryShelf.Favorites -> channels(shelf, ChannelQuery.Favorites)
+            LibraryShelf.Favorites -> numbered(channels(shelf, ChannelQuery.Favorites))
             LibraryShelf.History -> history()
             LibraryShelf.MyList -> watch.myList().map { LibraryUiState(loaded = true, shelf, titles = it) }
         }
@@ -67,6 +68,26 @@ public class LibraryViewModel(
         query: ChannelQuery,
     ) = combine(observeStations(query), library.favorites()) { stations, favorites ->
         LibraryUiState(loaded = true, shelf, stations.marked(favorites))
+    }
+
+    private fun numbered(content: Flow<LibraryUiState>) =
+        content.map { state ->
+            state.copy(stations = state.stations.mapIndexed { index, item -> item.copy(number = index + 1) })
+        }
+
+    /** Swaps a favorite with the one above or below, which swaps their numbers. */
+    public fun move(
+        station: Station,
+        up: Boolean,
+    ) {
+        val current = state.value
+        if (current.shelf != LibraryShelf.Favorites) return
+        val order = current.stations.map { it.station }.toMutableList()
+        val from = order.indexOfFirst { it.id == station.id }
+        val to = if (up) from - 1 else from + 1
+        if (from < 0 || to !in order.indices) return
+        order.add(to, order.removeAt(from))
+        viewModelScope.launch { library.orderFavorites(order.map { it.variants.map(Channel::key).toSet() }) }
     }
 
     private fun history() =

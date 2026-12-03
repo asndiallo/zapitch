@@ -240,7 +240,9 @@ internal class FakeCatalog(
     private val channels = MutableStateFlow(initial)
     val categories =
         MutableStateFlow(if (initial.isEmpty()) emptyList() else listOf(Category(testCategory, "US| NEWS", "US")))
-    private val favorites = MutableStateFlow(emptySet<ChannelKey>())
+
+    // A list, since order numbers them: a set with the same keys in another order would count as unchanged.
+    private val favorites = MutableStateFlow(emptyList<ChannelKey>())
     val chosen = MutableStateFlow(emptySet<ChannelKey>())
     private val recent = MutableStateFlow(emptyList<Long>())
     val watched: List<Long> get() = recent.value
@@ -258,10 +260,20 @@ internal class FakeCatalog(
             all.filter {
                 when (query) {
                     is ChannelQuery.InCategory -> query.category == testCategory
+
                     is ChannelQuery.Search -> query.text in it.name
+
                     is ChannelQuery.Exactly -> it.key in query.channels
+
                     is ChannelQuery.WithGuide -> it.guideId != null && query.group == "US"
-                    ChannelQuery.Favorites -> it.key in favorite
+
+                    ChannelQuery.Favorites -> return@combine favorite.mapNotNull { key ->
+                        all.firstOrNull {
+                            it.key ==
+                                key
+                        }
+                    }
+
                     ChannelQuery.Recent -> it.key.id in watched
                 }
             }
@@ -290,12 +302,23 @@ internal class FakeCatalog(
         }
     }
 
-    override fun favorites(): Flow<Set<ChannelKey>> = favorites
+    override fun favorites(): Flow<Set<ChannelKey>> = favorites.map { it.toSet() }
 
     override suspend fun setFavorite(
         channel: ChannelKey,
         favorite: Boolean,
-    ) = favorites.update { if (favorite) it + channel else it - channel }
+    ) = favorites.update {
+        if (!favorite) {
+            it - channel
+        } else if (channel in it) {
+            it
+        } else {
+            it + channel
+        }
+    }
+
+    override suspend fun orderFavorites(stations: List<Set<ChannelKey>>) =
+        favorites.update { now -> (stations.flatten().filter { it in now } + now).distinct() }
 
     override suspend fun markWatched(
         channel: ChannelKey,

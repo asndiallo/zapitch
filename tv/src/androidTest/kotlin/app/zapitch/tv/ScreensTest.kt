@@ -451,6 +451,72 @@ class ScreensTest : RemoteTest() {
         assertEquals(listOf("up", "down"), events.takeLast(2))
     }
 
+    private fun showNumbered(state: PlayerUiState) {
+        show {
+            PlayerScreen(
+                state,
+                onNext = {},
+                onPrevious = {},
+                onLastChannel = {},
+                onQuality = {},
+                onToggleFavorite = {},
+                channels = flowOf(emptyList()),
+                onChoose = {},
+                onToggleFavoriteOf = {},
+                onCatchUp = { _, _ -> },
+                onReload = {},
+                onFailed = {},
+                videoOptions = VideoOptions(),
+                sleep = Sleep(),
+                onTune = { number ->
+                    events += "tune $number"
+                    number <= 2
+                },
+            )
+        }
+    }
+
+    @Test
+    fun numberKeysGoToAFavoriteAtOnceWhenNoOtherNumberCouldFollow() {
+        val station = Station("Channel 1", listOf(channel(1)), channel(1))
+        // Its own number is shown too, so it's one the test doesn't type.
+        showNumbered(PlayerUiState(station, channel(1), number = 5, favoriteCount = 12))
+        press(listOf(Key.One, Key.Two))
+        assertEquals(listOf("tune 12"), events)
+        compose.onNodeWithText("No favorite 12").assertExists()
+        // 1 could still become 10, 11 or 12, so it waits for another digit first.
+        press(listOf(Key.One))
+        compose.onNodeWithText("1").assertExists()
+        compose.waitUntil(5_000) { events.size == 2 }
+        assertEquals("tune 1", events.last())
+    }
+
+    @Test
+    fun theNumberPadIsAButtonForRemotesWithoutDigits() {
+        val station = Station("Channel 1", listOf(channel(1)), channel(1))
+        showNumbered(PlayerUiState(station, channel(1), number = 1, favoriteCount = 12))
+        press(listOf(ok, right))
+        assertFocused("Favorite number")
+        press(listOf(ok))
+        assertFocused("1")
+        press(listOf(right, ok, down, down, down))
+        assertFocused("0")
+        press(listOf(right))
+        assertFocused("Go")
+        // It waits for Go, however long moving to it takes.
+        assertEquals(emptyList<String>(), events)
+        press(listOf(ok))
+        assertEquals(listOf("tune 2"), events)
+        // Back leaves the pad without going anywhere, and returns to its button.
+        press(listOf(ok, right))
+        press(listOf(ok, ok))
+        pressBack()
+        assertFocused("Favorite number")
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+        assertEquals(listOf("tune 2"), events)
+    }
+
     @Test
     fun theSleepTimerIsOneButtonThatSaysWhenPlaybackStops() {
         val programme = Programme("News", null, 0, 1_800_000)

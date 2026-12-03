@@ -15,6 +15,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - Channel up and down, automatic reconnect, and a choice of fast or stable start.
 - A channel list inside the player, with what's on each channel, so changing channel doesn't stop the picture.
 - Back to the last channel with one button, or the remote's last-channel key.
+- Favorites are numbered in an order you choose in Library. Type a number with the remote's digits, or with the
+  player's number pad on remotes without them.
 - A choice of language and subtitles, kept from one channel to the next.
 
 ## Guide

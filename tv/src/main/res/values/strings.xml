@@ -101,6 +101,13 @@
     <string name="history">History</string>
     <string name="history_empty">What you watch shows up here.</string>
     <string name="clear_all">Clear all</string>
+    <string name="favorite_number">Favorite number</string>
+    <string name="delete_digit">Delete</string>
+    <string name="go_to_favorite">Go</string>
+    <string name="no_favorite_number">No favorite %1$d</string>
+    <string name="move_favorites">Put in order</string>
+    <string name="move_pick">Choose a favorite to move.</string>
+    <string name="move_up_down">Move it up or down, then press OK.</string>
     <string name="press_again">Press again</string>
     <string name="remove_from_history">Remove from history</string>
     <string name="no_channels">No channels to show. Add a source, or check Countries and themes in Settings.</string>

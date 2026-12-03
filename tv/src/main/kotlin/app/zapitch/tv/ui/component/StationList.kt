@@ -1,9 +1,12 @@
 package app.zapitch.tv.ui.component
 
+import android.view.KeyEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -11,10 +14,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Text
 import app.zapitch.domain.catalog.GroupPrefix
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.Station
@@ -40,6 +47,7 @@ fun StationList(
     onToggleFavorite: (Station) -> Unit,
     modifier: Modifier = Modifier,
     group: String? = null,
+    move: StationMove? = null,
 ) {
     val state = rememberLazyListState()
     val memory = LocalFocusMemory.current
@@ -59,7 +67,7 @@ fun StationList(
         contentPadding = PaddingValues(bottom = 27.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        stationRows(stations, onPlay, onToggleFavorite, group)
+        stationRows(stations, onPlay, onToggleFavorite, group, move)
     }
 }
 
@@ -69,13 +77,22 @@ fun LazyListScope.stationRows(
     onPlay: (Station) -> Unit,
     onToggleFavorite: (Station) -> Unit,
     group: String? = null,
+    move: StationMove? = null,
 ) {
     items(stations, key = { stationRowId(it.station) }) { item ->
         val favorite = if (item.favorite) stringResource(R.string.favorite_mark) else null
+        val picked = move != null && move.picked == item.station.id
         TvRow(
             title = GroupPrefix.remove(item.station.name, group),
-            onClick = { onPlay(item.station) },
-            modifier = Modifier.rememberFocus(stationRowId(item.station)),
+            onClick = {
+                if (move == null) onPlay(item.station) else move.onPick(item.station.takeUnless { picked })
+            },
+            modifier =
+                Modifier
+                    .rememberFocus(stationRowId(item.station))
+                    .then(if (picked) Modifier.movedBy(item.station, move) else Modifier)
+                    .then(if (move != null) Modifier.animateItem() else Modifier),
+            selected = picked,
             detail =
                 listOfNotNull(
                     qualitySummary(item.station),
@@ -83,8 +100,34 @@ fun LazyListScope.stationRows(
                 ).joinToString("   ").ifEmpty { null },
             supporting = item.now?.title,
             mark = item.station.recorded()?.let { R.drawable.ic_history },
-            onLongClick = { onToggleFavorite(item.station) },
-            leading = { AsyncImage(item.station.preferred.logoUrl, contentDescription = null, Modifier.size(32.dp)) },
+            onLongClick = { onToggleFavorite(item.station) }.takeIf { move == null },
+            leading = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Wide enough for three digits, so names line up.
+                    item.number?.let { Text("$it", Modifier.width(36.dp), textAlign = TextAlign.End) }
+                    AsyncImage(item.station.preferred.logoUrl, contentDescription = null, Modifier.size(32.dp))
+                }
+            },
         )
     }
 }
+
+/** Up and down move the picked row instead of focus, which stays on it. */
+private fun Modifier.movedBy(
+    station: Station,
+    move: StationMove?,
+): Modifier =
+    onPreviewKeyEvent { event ->
+        val key = event.nativeKeyEvent
+        val up =
+            when (key.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> true
+                KeyEvent.KEYCODE_DPAD_DOWN -> false
+                else -> return@onPreviewKeyEvent false
+            }
+        if (key.action == KeyEvent.ACTION_DOWN) move?.onMove(station, up)
+        true
+    }

@@ -1,0 +1,3 @@
+-- Favorites get a place, so they can be numbered and put in order. They all start in the same one, which keeps them
+-- by name, as before.
+ALTER TABLE favorite ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
