@@ -52,4 +52,8 @@ adding platform code, not rewriting these modules.
 - **A guide download never starts while something plays**, and only on its own when that's the setting.
 - **Recordings are addressed by the server's clock**, which is asked for each time, since a source can move. They go on
   after the listed end, because live events run over.
+- **Updates come only from the project's GitHub releases, and only to copies signed with the release key.** Home
+  checks once a day while nothing plays. A download must have the published size and SHA-256, be newer, and be signed
+  with that key, and Android's installer asks the person to confirm. Trial builds and builds signed with someone else's
+  key never check, so they're never offered a release they couldn't install.
 - **A source that moves keeps its kind and its id.** The new address must work before the old one is replaced.

@@ -1,5 +1,6 @@
 package app.zapitch.tv
 
+import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -7,7 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.zapitch.domain.model.AppRelease
 import app.zapitch.domain.model.Category
 import app.zapitch.domain.model.CategoryGroup
 import app.zapitch.domain.model.CategoryKey
@@ -21,6 +25,7 @@ import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.Progress
+import app.zapitch.domain.model.ReleaseFile
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Source
 import app.zapitch.domain.model.SourceId
@@ -30,6 +35,7 @@ import app.zapitch.domain.model.TitleCategory
 import app.zapitch.domain.model.TitleCategoryKey
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
+import app.zapitch.domain.model.VersionName
 import app.zapitch.presentation.browse.ChannelBrowserUiState
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.groups.GroupSection
@@ -46,6 +52,8 @@ import app.zapitch.presentation.source.SourcesUiState
 import app.zapitch.presentation.sports.FixtureFilter
 import app.zapitch.presentation.sports.FixtureRow
 import app.zapitch.presentation.sports.SportsUiState
+import app.zapitch.presentation.update.UpdateState
+import app.zapitch.presentation.update.UpdateStep
 import app.zapitch.tv.platform.AppVersion
 import app.zapitch.tv.ui.groups.GroupsPane
 import app.zapitch.tv.ui.guide.GuideMoves
@@ -69,6 +77,7 @@ import app.zapitch.tv.ui.sports.FollowsPane
 import app.zapitch.tv.ui.sports.SportsPlace
 import app.zapitch.tv.ui.sports.SportsTab
 import app.zapitch.tv.ui.theme.ZapitchTheme
+import app.zapitch.tv.ui.update.UpdateCard
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -262,13 +271,19 @@ class PlacesTest : RemoteTest() {
                     }
 
                     SettingsTopic.About -> {
-                        AboutPane(AppVersion("1", 1))
+                        AboutPane(
+                            AppVersion("1", 1),
+                            UpdateState(),
+                            onToggleAutomatic = { events += "automatic" },
+                            onCheck = { events += "check" },
+                            onUpdate = { events += "update" },
+                        )
                     }
                 }
             }
         }
         assertFocused("Profiles")
-        listOf("edit", "add-source", "US", "Soccer", "start").forEachIndexed { index, expected ->
+        listOf("edit", "add-source", "US", "Soccer", "start", "check").forEachIndexed { index, expected ->
             press(List(index) { down } + ok)
             press(listOf(right))
             press(listOf(ok))
@@ -546,6 +561,57 @@ class PlacesTest : RemoteTest() {
         assertFocused("Channel 1, Film")
         assertEquals(listOf("Channel 1", "remind", "cancel"), events)
         compose.onNodeWithContentDescription("Reminders", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun anUpdateIsOfferedOverHomeAndFocusReturnsWhereItWas() {
+        val release =
+            AppRelease(VersionName.parse("0.4.0")!!, "Updates, and a fix.", ReleaseFile("https://example.com", 1, ""))
+        var update by mutableStateOf(UpdateState())
+        showIn(Place.Home) {
+            HomePlace(
+                HomeUiState(loaded = true, recent = stations(3)),
+                onFixture = {},
+                onContinue = {},
+                onPlay = { _, station -> events += station.name },
+                onReminder = {},
+                onToggleFavorite = {},
+                onBrowse = {},
+                onFollow = {},
+            )
+            if (update.offered) {
+                UpdateCard(
+                    update,
+                    onUpdate = {
+                        events += "update"
+                        update = update.copy(step = UpdateStep.Downloading(0.42f))
+                    },
+                    onLater = {
+                        events += "later"
+                        update = update.copy(offered = false)
+                    },
+                )
+            }
+        }
+        press(listOf(right))
+        assertFocused("Channel 2")
+        update = UpdateState(release = release, offered = true)
+        assertFocused("Update")
+        compose.onNodeWithText("Updates, and a fix.").assertExists()
+        press(listOf(ok))
+        compose.onNodeWithText("Downloading… 42%").assertExists()
+        // The buttons stay put while it downloads, so focus does too.
+        assertFocused("Update")
+        press(listOf(right))
+        assertFocused("Later")
+        press(listOf(ok))
+        assertFocused("Channel 2")
+        update = update.copy(offered = true)
+        assertFocused("Update")
+        // A real key, through the card's own window, which is what handles Back on a TV.
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        assertFocused("Channel 2")
+        assertEquals(listOf("update", "later", "later"), events)
     }
 
     @Test

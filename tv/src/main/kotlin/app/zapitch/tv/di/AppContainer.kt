@@ -21,7 +21,10 @@ import app.zapitch.data.sql.SqlTitleReader
 import app.zapitch.data.sql.SqlTitleWriter
 import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.data.sql.SqlWatchStore
+import app.zapitch.data.update.GitHubReleases
+import app.zapitch.data.update.ReleaseDownload
 import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.model.VersionName
 import app.zapitch.domain.port.AccountVault
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.GuideAddresses
@@ -33,6 +36,7 @@ import app.zapitch.domain.port.StreamLocator
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.usecase.AddSource
 import app.zapitch.domain.usecase.CatchUp
+import app.zapitch.domain.usecase.CheckForUpdate
 import app.zapitch.domain.usecase.EditSource
 import app.zapitch.domain.usecase.GetTitleDetails
 import app.zapitch.domain.usecase.LargeWork
@@ -51,12 +55,16 @@ import app.zapitch.presentation.guide.GuideDownloads
 import app.zapitch.presentation.guide.GuideNow
 import app.zapitch.presentation.ondemand.TitleDownloads
 import app.zapitch.presentation.pairing.PairingHost
+import app.zapitch.presentation.update.AppUpdates
 import app.zapitch.tv.R
 import app.zapitch.tv.platform.AppVersion
 import app.zapitch.tv.platform.KeystoreAccountVault
 import app.zapitch.tv.platform.KeystoreGuideAddresses
 import app.zapitch.tv.platform.LocalNetwork
+import app.zapitch.tv.platform.PackageUpdateInstaller
 import app.zapitch.tv.platform.PreferencesPlaybackSettings
+import app.zapitch.tv.platform.PreferencesUpdates
+import app.zapitch.tv.platform.signers
 import app.zapitch.tv.ui.signin.label
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -76,7 +84,8 @@ class AppContainer(
     /** Outlives any screen. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val db = ZapitchDatabase(AndroidSqliteDriver(ZapitchDatabase.Schema, context, "zapitch.db"))
-    private val providers = Providers(httpClient(), io)
+    private val http = httpClient()
+    private val providers = Providers(http, io)
 
     val clock = Clock(System::currentTimeMillis)
     val vault: AccountVault = KeystoreAccountVault(context, io)
@@ -112,6 +121,9 @@ class AppContainer(
         CatchUp(providers, SqlProgrammeReader(db, io), SqlRecordingAddresses(db, io), vault, playbackSettings, clock)
     val removeSource = RemoveSource(sources, vault, guideAddresses)
 
+    /** Null in a build that doesn't take releases: a trial build, or one signed with someone's own key. */
+    val updates: AppUpdates? = updates(context)
+
     fun servicesFor(profile: ProfileId): ProfileServices {
         val catalog = SqlCatalogReader(db, profile, io)
         val library = SqlUserLibrary(db, profile, io)
@@ -144,6 +156,19 @@ class AppContainer(
             methodLabel = { context.getString(it.label) },
             fieldLabel = { context.getString(it.label) },
         )
+
+    private fun updates(context: Context): AppUpdates? {
+        val releases = context.getString(R.string.update_releases)
+        val certificate = context.getString(R.string.update_certificate)
+        if (releases.isBlank() || certificate !in context.signers()) return null
+        val preferences = PreferencesUpdates(context)
+        return AppUpdates(
+            CheckForUpdate(GitHubReleases(http, releases, io), preferences, VersionName.parse(version.name), clock),
+            PackageUpdateInstaller(context, ReleaseDownload(http, io), certificate, io),
+            preferences,
+            scope,
+        )
+    }
 
     private fun httpClient() =
         HttpClient(OkHttp) {

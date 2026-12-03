@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.TitleKind
 import app.zapitch.tv.di.AppContainer
@@ -13,6 +14,7 @@ import app.zapitch.tv.di.ProfileServices
 import app.zapitch.tv.ui.settings.SettingsTopic
 import app.zapitch.tv.ui.shell.Place
 import app.zapitch.tv.ui.shell.ShellScreen
+import app.zapitch.tv.ui.update.UpdateCard
 
 @Composable
 fun ShellRoute(
@@ -32,7 +34,14 @@ fun ShellRoute(
     }
     // Nothing plays while this is in front.
     LaunchedEffect(inFront, profile.sources) {
-        if (inFront) container.guideDownloads.startIfDue(profile.sources)
+        if (inFront) {
+            container.guideDownloads.startIfDue(profile.sources)
+            container.updates?.checkIfDue()
+        }
+    }
+    container.updates?.let { updates ->
+        val update by updates.state.collectAsStateWithLifecycle()
+        if (inFront && update.offered) UpdateCard(update, updates::install, updates::later)
     }
     ShellScreen(
         place = place,

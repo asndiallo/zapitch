@@ -7,6 +7,15 @@ plugins {
 val releaseKey = providers.environmentVariable("ZAPITCH_KEYSTORE").orNull
 val releaseKeyPassword = providers.environmentVariable("ZAPITCH_KEYSTORE_PASSWORD").orNull
 
+// Where updates come from, and the certificate releases are signed with. Only a copy signed with it looks for updates,
+// so builds of one's own aren't offered releases they can't install. Someone publishing their own builds sets both.
+val updateReleases =
+    providers.gradleProperty("zapitch.updates").getOrElse("https://api.github.com/repos/asndiallo/zapitch")
+val updateCertificate =
+    providers
+        .gradleProperty("zapitch.updates.certificate")
+        .getOrElse("cdc8335030d0fdf96fe62fd264d6322dc2e4eb482ca8a9676950c5c76337477c")
+
 android {
     namespace = "app.zapitch.tv"
     compileSdk {
@@ -28,6 +37,7 @@ android {
     }
     buildFeatures {
         compose = true
+        resValues = true
     }
     signingConfigs {
         if (releaseKey != null && releaseKeyPassword != null) {
@@ -47,6 +57,13 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Anyone can build for their own TV. Only the maintainer has the key that signs releases.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            resValue("string", "update_releases", updateReleases)
+            resValue("string", "update_certificate", updateCertificate)
+        }
+        // Tests and trial builds never ask GitHub, and never offer to replace themselves.
+        debug {
+            resValue("string", "update_releases", "")
+            resValue("string", "update_certificate", "")
         }
     }
     lint {

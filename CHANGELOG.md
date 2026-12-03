@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Updates:** Zapitch looks for a new release once a day and offers it on Home. Choose Update and confirm on the TV;
+  the download is checked first, and you stay signed in. Settings, About can check now or turn this off.
+
 ## [0.3.0] - 2026-12-03
 
 Reminders, more guides, and a live player with a channel list, a way back to the last channel and a choice of
