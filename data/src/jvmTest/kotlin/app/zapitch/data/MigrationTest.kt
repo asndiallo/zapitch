@@ -6,13 +6,18 @@ import app.zapitch.data.sql.SqlCatalogReader
 import app.zapitch.data.sql.SqlFollowStore
 import app.zapitch.data.sql.SqlGuideWriter
 import app.zapitch.data.sql.SqlProfileStore
+import app.zapitch.data.sql.SqlReminderStore
 import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlTitleReader
 import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.data.sql.SqlWatchStore
+import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.StreamHeaders
+import app.zapitch.domain.model.StreamSpec
 import app.zapitch.domain.model.TitleKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -157,6 +162,44 @@ class MigrationTest {
             assertEquals(setOf("espn.us"), SqlGuideWriter(db, io).wantedIds(SourceId(4)))
             assertEquals(0, SqlGuideWriter(db, io).loadedAt(SourceId(4)))
             assertEquals(1, SqlWatchStore(db, ProfileId(6), io).history().first().size)
+        }
+
+    @Test
+    fun version6KeepsChannelsWithoutRecordingAddresses() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO category VALUES (4, '10', 'US| NEWS', 'US', 0)",
+                    "INSERT INTO channel VALUES (4, 7, 'News', NULL, 'news', 3, 'http://s/7', 'UA', NULL, 0, NULL, '', 0)",
+                    "INSERT INTO channelCategory VALUES (4, '10', 7)",
+                    "INSERT INTO favorite VALUES (6, 4, 7)",
+                    from = 6,
+                )
+            val channel = SqlCatalogReader(db, ProfileId(6), io).channels(ChannelQuery.Favorites).first().single()
+            assertEquals(3, channel.archiveDays)
+            assertEquals(StreamSpec("http://s/7", StreamHeaders("UA")), channel.stream)
+        }
+
+    @Test
+    fun version7KeepsEverythingAndStartsWithoutReminders() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO favorite VALUES (6, 4, 7)",
+                    "INSERT INTO followedTeam VALUES (6, 'Northgate')",
+                    from = 7,
+                )
+            assertEquals(setOf("Northgate"), SqlFollowStore(db, ProfileId(6), io).follows().first().teams)
+            val reminders = SqlReminderStore(db, ProfileId(6), io)
+            assertEquals(emptyList(), reminders.reminders().first())
+            reminders.add(Reminder(ChannelKey(SourceId(4), 7), "News", "Late", 10, 20))
+            assertEquals(1, reminders.reminders().first().size)
         }
 
     @Test

@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.Channel
+import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.presentation.catchup.recorded
@@ -49,6 +50,7 @@ fun PlayerScreen(
     onCatchUp: (Station, Channel) -> Unit,
     onReload: () -> Unit,
     onFailed: (PlaybackFailure) -> Unit,
+    videoOptions: VideoOptions,
 ) {
     val player = rememberLivePlayer(state.buffering, onReload)
     var keyPresses by remember { mutableIntStateOf(0) }
@@ -109,7 +111,7 @@ fun PlayerScreen(
                 step != null
             },
     ) {
-        VideoSurface(player?.player)
+        VideoSurface(player?.player, videoOptions)
         Box(
             Modifier
                 .fillMaxSize()

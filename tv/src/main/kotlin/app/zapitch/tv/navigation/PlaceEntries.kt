@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.Profile
+import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Section
 import app.zapitch.domain.model.Station
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
@@ -41,6 +42,10 @@ private fun player(
     station: Station,
 ) = Route.Player(query, station.preferred.key)
 
+/** Its channel alone, as it may no longer be in any list. */
+internal fun reminded(reminder: Reminder) =
+    Route.Player(ChannelQuery.Exactly(listOf(reminder.channel)), reminder.channel)
+
 @Composable
 internal fun HomeEntry(
     container: AppContainer,
@@ -65,6 +70,7 @@ internal fun HomeEntry(
                 container.refreshStaleSources,
                 profile,
                 services.guideNow,
+                services.reminders,
             )
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -73,6 +79,7 @@ internal fun HomeEntry(
         onFixture = { onGo(Route.Fixture(it.id)) },
         onContinue = { onGo(Route.Watch(it.playable)) },
         onPlay = { query, station -> onGo(player(query, station)) },
+        onReminder = { onGo(reminded(it)) },
         onToggleFavorite = viewModel::toggle,
         onBrowse = onBrowse,
         onFollow = onFollow,
@@ -134,6 +141,7 @@ internal fun GuideEntry(
                 services.guide,
                 container.guideDownloads,
                 container.clock,
+                services.reminders,
             )
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -143,6 +151,7 @@ internal fun GuideEntry(
         onTab = viewModel::open,
         onRefresh = viewModel::refresh,
         onPlay = { onGo(player(state.query, it)) },
+        onToggleReminder = viewModel::toggleReminder,
     )
 }
 

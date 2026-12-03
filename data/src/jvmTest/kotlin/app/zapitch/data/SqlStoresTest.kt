@@ -8,6 +8,8 @@ import app.zapitch.data.sql.SqlEventReader
 import app.zapitch.data.sql.SqlFollowStore
 import app.zapitch.data.sql.SqlGroupSelection
 import app.zapitch.data.sql.SqlProfileStore
+import app.zapitch.data.sql.SqlRecordingAddresses
+import app.zapitch.data.sql.SqlReminderStore
 import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.domain.model.CatalogCategory
@@ -19,6 +21,7 @@ import app.zapitch.domain.model.EventTime
 import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.SportsEvent
@@ -249,6 +252,24 @@ class SqlStoresTest {
         }
 
     @Test
+    fun recordingAddressesStayOutOfListsAndGoWithTheirSource() =
+        runTest {
+            val source = sources.create("S")
+            val recorded = channel(1, "News", "10").let { it.copy(stream = it.stream.copy(catchUp = "http://s/{utc}")) }
+            writer.replace(source, categories, listOf(recorded, channel(2, "Other", "10")), atEpochMillis = 1)
+            val addresses = SqlRecordingAddresses(db, io)
+            assertEquals("http://s/{utc}", addresses.of(ChannelKey(source, 1)))
+            assertEquals(null, addresses.of(ChannelKey(source, 2)))
+            val listed = reader(newProfile(setOf(source))).channels(ChannelQuery.Search("news")).first().single()
+            assertEquals(null, listed.stream.catchUp)
+            writer.replace(source, categories, listOf(channel(1, "News", "10")), atEpochMillis = 2)
+            assertEquals(null, addresses.of(ChannelKey(source, 1)))
+            writer.replace(source, categories, listOf(recorded), atEpochMillis = 3)
+            sources.remove(source)
+            assertEquals(null, addresses.of(ChannelKey(source, 1)))
+        }
+
+    @Test
     fun removedIdsAreNeverReused() =
         runTest {
             val source = newSource()
@@ -342,5 +363,35 @@ class SqlStoresTest {
             assertEquals(Follows(), SqlFollowStore(db, newProfile(emptySet()), io).follows().first())
             profiles.remove(one)
             assertEquals(Follows(), follows.follows().first())
+        }
+
+    @Test
+    fun remindersAreSoonestFirstPerProfileAndGoWithTheirProfileOrSource() =
+        runTest {
+            val source = newSource()
+            val other = newSource()
+            val me = newProfile(setOf(source, other))
+            val you = newProfile(setOf(source))
+            val mine = SqlReminderStore(db, me, io)
+
+            fun reminder(
+                from: SourceId,
+                start: Long,
+            ) = Reminder(ChannelKey(from, 7), "News", "At $start", start, start + 100)
+            mine.add(reminder(source, 500))
+            mine.add(reminder(other, 200))
+            mine.add(reminder(source, 500).copy(title = "Renamed"))
+            SqlReminderStore(db, you, io).add(reminder(source, 300))
+            assertEquals(listOf("At 200", "Renamed"), mine.reminders().first().map { it.title })
+            mine.removeEnded(atMillis = 300)
+            assertEquals(listOf("Renamed"), mine.reminders().first().map { it.title })
+            mine.remove(reminder(source, 500))
+            assertEquals(emptyList(), mine.reminders().first())
+            mine.add(reminder(source, 900))
+            sources.remove(source)
+            assertEquals(emptyList(), mine.reminders().first())
+            mine.add(reminder(other, 900))
+            profiles.remove(me)
+            assertEquals(emptyList(), mine.reminders().first())
         }
 }

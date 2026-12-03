@@ -12,6 +12,7 @@ import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Section
 import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.TimePrecision
@@ -90,6 +91,7 @@ internal class PlacesTest : ViewModelTest() {
             world.refreshStale,
             profile,
             world.guideNow,
+            world.reminders,
         )
 
     private suspend fun addSource(refreshedAt: Long) {
@@ -112,6 +114,23 @@ internal class PlacesTest : ViewModelTest() {
             assertEquals(listOf("2", "1"), state.events.map { it.id })
             assertEquals(listOf(testKey(3)), state.recent.map { it.station.preferred.key })
             assertEquals(listOf(testKey(2)), state.favorites.map { it.station.preferred.key })
+        }
+
+    @Test
+    fun homeListsRemindersUntilTheirProgrammeEnds() =
+        test {
+            val ended = Reminder(testKey(1), "Channel 1", "Over", world.now - 200, world.now - 100)
+            val on = Reminder(testKey(2), "Channel 2", "On", world.now - 100, world.now + 100)
+            val later = Reminder(testKey(3), "Channel 3", "Later", world.now + 100, world.now + 200)
+            listOf(later, ended, on).forEach { world.reminders.add(it) }
+            val viewModel = home()
+            watch(viewModel.state)
+            assertEquals(
+                listOf("On", "Later"),
+                viewModel.state.value.reminders
+                    .map { it.title },
+            )
+            assertEquals(false, viewModel.state.value.isEmpty)
         }
 
     @Test

@@ -8,6 +8,7 @@ import app.zapitch.domain.model.StreamFormat
 import app.zapitch.domain.model.StreamLocation
 import app.zapitch.domain.model.StreamSpec
 import app.zapitch.domain.port.CatchUpSource
+import app.zapitch.domain.port.RecordingAddresses
 import app.zapitch.domain.usecase.CatchUp
 import app.zapitch.presentation.catchup.CatchUpViewModel
 import app.zapitch.presentation.catchup.RecordingViewModel
@@ -31,14 +32,15 @@ internal class CatchUpTest : ViewModelTest() {
 
     private val provider =
         object : CatchUpSource {
-            var all = emptyList<Programme>()
+            var all: List<Programme>? = emptyList()
             var failure: ProviderException? = null
             val located = mutableListOf<Programme>()
+            val templates = mutableListOf<String?>()
 
             override suspend fun recordings(
                 account: ProviderAccount,
                 stream: StreamSpec,
-            ): List<Programme> {
+            ): List<Programme>? {
                 failure?.let { throw it }
                 return all
             }
@@ -48,16 +50,20 @@ internal class CatchUpTest : ViewModelTest() {
                 stream: StreamSpec,
                 programme: Programme,
                 format: StreamFormat,
+                nowMillis: Long,
             ): StreamLocation {
                 failure?.let { throw it }
                 located += programme
+                templates += stream.catchUp
                 return StreamLocation("s3cret/${stream.ref}")
             }
         }
 
+    private val addresses = RecordingAddresses { if (it == channel.key) "http://s/{utc}" else null }
+
     private suspend fun catchUp(): CatchUp {
         world.vault.save(testSource, testAccount)
-        return CatchUp(provider, world.vault, world.settings, world.clock)
+        return CatchUp(provider, world.guide, addresses, world.vault, world.settings, world.clock)
     }
 
     @Test
@@ -84,6 +90,24 @@ internal class CatchUpTest : ViewModelTest() {
         }
 
     @Test
+    fun aProviderThatListsNothingLeavesItToTheGuide() =
+        test {
+            provider.all = null
+            world.guide.programmes.value =
+                mapOf("g" to listOf(programme("Old", 960), programme("Gone", 940), programme("Now", 999, 2)))
+            val viewModel = CatchUpViewModel(channel.copy(guideId = "g"), catchUp())
+            advanceUntilIdle()
+            assertEquals(
+                listOf("Old"),
+                viewModel.state.value.programmes
+                    .map { it.title },
+            )
+            val withoutGuide = CatchUpViewModel(channel, catchUp())
+            advanceUntilIdle()
+            assertEquals(emptyList(), withoutGuide.state.value.programmes)
+        }
+
+    @Test
     fun aFailureCanBeTriedAgain() =
         test {
             provider.failure = ProviderException.Unreachable()
@@ -104,6 +128,16 @@ internal class CatchUpTest : ViewModelTest() {
             RecordingViewModel(channel, programme("Just over", 999), catchUp())
             advanceUntilIdle()
             assertEquals(listOf(991 * hour + 600_000, 1_000 * hour), provider.located.map { it.endMillis })
+        }
+
+    @Test
+    fun aRecordingIsLocatedWithItsChannelsAddressThoughListsDontCarryIt() =
+        test {
+            assertEquals(null, channel.stream.catchUp)
+            RecordingViewModel(channel, programme("Match", 990), catchUp())
+            RecordingViewModel(testChannel(2).copy(archiveDays = 2), programme("Match", 990), catchUp())
+            advanceUntilIdle()
+            assertEquals(listOf("http://s/{utc}", null), provider.templates)
         }
 
     @Test
