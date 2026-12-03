@@ -51,8 +51,8 @@ public class SqlCatalogWriter(
             stem = channel.variant?.stem,
             quality = channel.variant?.label.orEmpty(),
             qualityRank = channel.variant?.rank?.toLong() ?: 0,
-            catchUp = channel.stream.catchUp,
         )
+        channel.stream.catchUp?.let { queries.insertRecordingAddress(source.value, channel.id, it) }
         channel.event?.let { event ->
             queries.insertEvent(
                 sourceId = source.value,

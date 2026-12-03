@@ -11,11 +11,13 @@ import app.zapitch.domain.port.CatchUpSource
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProgrammeReader
+import app.zapitch.domain.port.RecordingAddresses
 
 /** Programmes that are over but can still be watched. */
 public class CatchUp(
     private val provider: CatchUpSource,
     private val guide: ProgrammeReader,
+    private val addresses: RecordingAddresses,
     private val vault: AccountVault,
     private val settings: PlaybackSettingsStore,
     private val clock: Clock,
@@ -39,7 +41,8 @@ public class CatchUp(
         val now = clock.epochMillis()
         val end = minOf(programme.endMillis + OVERRUN_MILLIS, now)
         val extended = programme.copy(endMillis = maxOf(end, programme.endMillis))
-        return provider.locate(account(channel), channel.stream, extended, settings.settings.value.format, now)
+        val stream = channel.stream.copy(catchUp = addresses.of(channel.key))
+        return provider.locate(account(channel), stream, extended, settings.settings.value.format, now)
     }
 
     private suspend fun fromGuide(

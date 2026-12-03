@@ -1,1 +1,6 @@
-ALTER TABLE channel ADD COLUMN catchUp TEXT;
+CREATE TABLE recordingAddress (
+  sourceId INTEGER NOT NULL,
+  channelId INTEGER NOT NULL,
+  template TEXT NOT NULL,
+  PRIMARY KEY (sourceId, channelId)
+) WITHOUT ROWID;
