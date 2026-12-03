@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # A release that turns out to be compromised is usually pulled within days.
+    cooldown:
+      default-days: 7
     assignees: ["asndiallo"]
     groups:
       all:
@@ -12,4 +15,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # A release that turns out to be compromised is usually pulled within days.
+    cooldown:
+      default-days: 7
     assignees: ["asndiallo"]
