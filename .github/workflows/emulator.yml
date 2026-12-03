@@ -76,7 +76,7 @@ jobs:
       - name: Test count
         if: always()
         run: |
-          python3 - >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import glob, xml.etree.ElementTree as ET
           suites = [ET.parse(p).getroot() for p in glob.glob("tv/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)]
           tests = sum(int(s.get("tests", 0)) for s in suites)
