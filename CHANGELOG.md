@@ -14,6 +14,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Channels, films and episodes with AC-3, E-AC-3, DTS or MP2 sound play with sound on TVs and boxes that can't decode it
   themselves, where they used to be silent.
 
+### Catch-up
+
+- Recorded programmes from M3U playlists that say where they are, with the catch-up tags Kodi and TiviMate read
+  (`catchup`, `catchup-source`, `catchup-days`, `timeshift`), on each channel or once for the whole playlist. They're
+  listed from the playlist's guide.
+
 ## [0.2.0] - 2026-12-01
 
 A new player, and pictures in Sports.

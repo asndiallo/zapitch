@@ -8,6 +8,7 @@ import app.zapitch.data.sql.SqlEventReader
 import app.zapitch.data.sql.SqlFollowStore
 import app.zapitch.data.sql.SqlGroupSelection
 import app.zapitch.data.sql.SqlProfileStore
+import app.zapitch.data.sql.SqlRecordingAddresses
 import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.domain.model.CatalogCategory
@@ -246,6 +247,24 @@ class SqlStoresTest {
             )
             assertEquals(setOf(ChannelKey(second, 1)), library(profile).favorites().first())
             assertEquals(listOf(second), sources.sources().first().map { it.id })
+        }
+
+    @Test
+    fun recordingAddressesStayOutOfListsAndGoWithTheirSource() =
+        runTest {
+            val source = sources.create("S")
+            val recorded = channel(1, "News", "10").let { it.copy(stream = it.stream.copy(catchUp = "http://s/{utc}")) }
+            writer.replace(source, categories, listOf(recorded, channel(2, "Other", "10")), atEpochMillis = 1)
+            val addresses = SqlRecordingAddresses(db, io)
+            assertEquals("http://s/{utc}", addresses.of(ChannelKey(source, 1)))
+            assertEquals(null, addresses.of(ChannelKey(source, 2)))
+            val listed = reader(newProfile(setOf(source))).channels(ChannelQuery.Search("news")).first().single()
+            assertEquals(null, listed.stream.catchUp)
+            writer.replace(source, categories, listOf(channel(1, "News", "10")), atEpochMillis = 2)
+            assertEquals(null, addresses.of(ChannelKey(source, 1)))
+            writer.replace(source, categories, listOf(recorded), atEpochMillis = 3)
+            sources.remove(source)
+            assertEquals(null, addresses.of(ChannelKey(source, 1)))
         }
 
     @Test
