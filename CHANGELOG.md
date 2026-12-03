@@ -9,6 +9,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Updates:** Zapitch looks for a new release once a day and offers it on Home. Choose Update and confirm on the TV;
   the download is checked first, and you stay signed in. Settings, About can check now or turn this off.
+- **Programme search:** Search also finds programmes in the guide, by title, with when and where they're on. OK plays
+  what's on now, or sets a reminder for what's later.
 
 ## [0.3.0] - 2026-12-03
 

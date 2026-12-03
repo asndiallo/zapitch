@@ -1,5 +1,6 @@
 package app.zapitch.tv
 
+import android.text.format.DateFormat
 import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +48,7 @@ import app.zapitch.presentation.home.HomeUiState
 import app.zapitch.presentation.library.LibraryShelf
 import app.zapitch.presentation.library.LibraryUiState
 import app.zapitch.presentation.ondemand.TitleBrowserUiState
+import app.zapitch.presentation.search.FoundProgramme
 import app.zapitch.presentation.search.SearchUiState
 import app.zapitch.presentation.source.SourcesUiState
 import app.zapitch.presentation.sports.FixtureFilter
@@ -81,6 +83,7 @@ import app.zapitch.tv.ui.update.UpdateCard
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Date
 
 /** Every place is fully usable with a remote. */
 @RunWith(AndroidJUnit4::class)
@@ -211,9 +214,39 @@ class PlacesTest : RemoteTest() {
                 onToggleFavorite = {},
             )
         }
-        assertFocused("Team, event, movie, show or channel")
+        assertFocused("Team, event, programme, movie, show or channel")
         press(List(5) { listOf(down, ok) }.flatten())
         assertEquals(listOf("Home 1 – Away 1", "Title 1", "Channel 1", "Channel 2", "everything"), events)
+    }
+
+    @Test
+    fun programmesFoundSayWhenAndWhereAndAreReachable() {
+        val now = System.currentTimeMillis()
+        val station = stations(1).single().station
+        val later = Programme("Evening Report", null, now + 3_600_000, now + 7_200_000)
+        val programmes =
+            listOf(
+                FoundProgramme(station, Programme("Morning Brief", null, now - 60_000, now + 60_000), onNow = true),
+                FoundProgramme(station, later, onNow = false, reminded = true),
+            )
+        showIn(Place.Search) {
+            SearchPlace(
+                SearchUiState("report", programmes = programmes),
+                {},
+                onFixture = {},
+                onTitle = {},
+                onLoadEverything = {},
+                onPlay = {},
+                onToggleFavorite = {},
+                onProgramme = { events += it.programme.title },
+            )
+        }
+        compose.onNodeWithText("On TV").assertExists()
+        compose.onNodeWithText("On now  ·  Channel 1").assertExists()
+        val time = DateFormat.getTimeFormat(compose.activity).format(Date(later.startMillis))
+        compose.onNodeWithText(time, substring = true).assertExists()
+        press(listOf(down, ok, down, ok))
+        assertEquals(listOf("Morning Brief", "Evening Report"), events)
     }
 
     @Test

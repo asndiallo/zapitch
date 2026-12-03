@@ -4,11 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.Fixture
+import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.Clock
+import app.zapitch.domain.port.ReminderStore
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.sports.FixtureBoard
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -39,13 +42,17 @@ public data class SearchUiState(
     val events: List<Fixture> = emptyList(),
     val titles: List<Title> = emptyList(),
     val stations: List<StationItem> = emptyList(),
+    /** Programmes in the guide, soonest first. */
+    val programmes: List<FoundProgramme> = emptyList(),
     /** Kinds of which only opened categories can be searched. */
     val missing: Set<TitleKind> = emptySet(),
     val loading: Operation = Operation.Idle,
 ) {
     val searchesEverything: Boolean get() = missing.isEmpty()
 
-    val foundNothing: Boolean get() = text.isNotBlank() && events.isEmpty() && titles.isEmpty() && stations.isEmpty()
+    val foundNothing: Boolean get() =
+        text.isNotBlank() && events.isEmpty() && titles.isEmpty() && stations.isEmpty() &&
+            programmes.isEmpty()
 }
 
 /** One search for events, movies, shows and channels. */
@@ -60,11 +67,14 @@ public class SearchViewModel(
     private val downloads: TitleDownloads,
     private val sources: Set<SourceId>,
     guide: GuideNow,
+    private val programmes: ProgrammeFinder,
+    private val reminders: ReminderStore,
 ) : ViewModel() {
     private class Found(
         val text: String,
         val titles: List<Title> = emptyList(),
         val stations: List<Station> = emptyList(),
+        val programmes: List<FoundProgramme> = emptyList(),
     )
 
     private val text = MutableStateFlow("")
@@ -80,8 +90,9 @@ public class SearchViewModel(
                     combine(
                         titles.search(current, TitleKind.entries.toSet()),
                         observeStations(ChannelQuery.Search(current)),
-                    ) { titles, stations ->
-                        Found(current, titles, stations)
+                        flow { emit(programmes.find(current)) },
+                    ) { titles, stations, programmes ->
+                        Found(current, titles, stations, programmes)
                     },
                 )
             }
@@ -92,8 +103,15 @@ public class SearchViewModel(
             found,
             fixtures.onStart { emit(emptyList()) },
             library.favorites(),
-        ) { found, all, favorites ->
-            SearchUiState(found.text, eventsFor(found.text, all), found.titles, found.stations.marked(favorites))
+            reminders.reminders(),
+        ) { found, all, favorites, set ->
+            SearchUiState(
+                found.text,
+                eventsFor(found.text, all),
+                found.titles,
+                found.stations.marked(favorites),
+                found.programmes.map { it.copy(reminded = set.reminderOf(it) != null) },
+            )
         }
 
     public val state: StateFlow<SearchUiState> =
@@ -117,6 +135,31 @@ public class SearchViewModel(
                 .forEach { downloads.start(sources, it) }
         }
     }
+
+    /** Like the guide: a programme still to come is remembered, or forgotten if it already was. */
+    public fun toggleReminder(found: FoundProgramme) {
+        if (found.onNow) return
+        viewModelScope.launch {
+            val set = reminders.reminders().first().reminderOf(found)
+            if (set != null) {
+                reminders.remove(set)
+            } else {
+                val programme = found.programme
+                reminders.add(
+                    Reminder(
+                        found.station.preferred.key,
+                        found.station.name,
+                        programme.title,
+                        programme.startMillis,
+                        programme.endMillis,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun List<Reminder>.reminderOf(found: FoundProgramme): Reminder? =
+        firstOrNull { it.startMillis == found.programme.startMillis && it.channel in found.station }
 
     public fun toggle(station: Station) {
         viewModelScope.launch { toggleFavorite(station) }
