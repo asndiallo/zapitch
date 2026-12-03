@@ -19,6 +19,9 @@ need no agreement.
 - Add user-visible changes to `[Unreleased]` in `CHANGELOG.md`, in words a user would understand.
 - Add a new feature to [docs/features.md](docs/features.md), and to the README's short list only if it's among the
   main reasons to use Zapitch.
+- A pull request must pass `verify`, which waits for the checks, lint and build, a scan of the whole history for
+  secrets, and an audit of the workflows. Emulator tests run too when code changes; a failed run keeps its report for a
+  week. Pin new actions to a full commit SHA, with the version in a comment.
 - After changing Media3's version, run `scripts/build-ffmpeg-decoder.sh` to rebuild the FFmpeg decoder that matches it.
 
 ## Screenshots
