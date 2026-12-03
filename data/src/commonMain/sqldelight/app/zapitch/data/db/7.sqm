@@ -1,0 +1,10 @@
+CREATE TABLE reminder (
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  channelId INTEGER NOT NULL,
+  startAt INTEGER NOT NULL,
+  endAt INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  channelName TEXT NOT NULL,
+  PRIMARY KEY (profileId, sourceId, channelId, startAt)
+) WITHOUT ROWID;

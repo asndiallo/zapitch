@@ -25,6 +25,7 @@ import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.guide.GuideTab
 import app.zapitch.presentation.guide.GuideUiState
 import app.zapitch.tv.R
+import app.zapitch.tv.ui.component.ActionCard
 import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.component.OperationMessage
 import app.zapitch.tv.ui.component.PlaceTitle
@@ -47,7 +48,9 @@ fun GuidePlace(
     onTab: (GuideTab) -> Unit,
     onRefresh: () -> Unit,
     onPlay: (Station) -> Unit,
+    onToggleReminder: () -> Unit,
 ) {
+    var choosing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Header(state, onRefresh)
         Segments(
@@ -61,8 +64,47 @@ fun GuidePlace(
             Empty(state)
         } else {
             Details(state)
-            GuideGrid(state, moves, onPlay = { state.row?.station?.let(onPlay) })
+            GuideGrid(state, moves, onOk = { if (state.selectedIsLater) choosing = true else play(state, onPlay) })
         }
+    }
+    if (choosing) {
+        LaterChoice(
+            state,
+            onDismiss = { choosing = false },
+            onToggleReminder = {
+                choosing = false
+                onToggleReminder()
+            },
+            onPlay = {
+                choosing = false
+                play(state, onPlay)
+            },
+        )
+    }
+}
+
+private fun play(
+    state: GuideUiState,
+    onPlay: (Station) -> Unit,
+) = state.row?.station?.let(onPlay)
+
+/** Something later is to be reminded of, though its channel can be watched now. */
+@Composable
+private fun LaterChoice(
+    state: GuideUiState,
+    onDismiss: () -> Unit,
+    onToggleReminder: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    val programme = state.selected ?: return
+    val station = state.row?.station ?: return
+    ActionCard(programme.title, "${timeRange(programme)}  ·  ${station.name}", onDismiss) { first ->
+        if (state.selectedReminded) {
+            IconAction(R.drawable.ic_bell_off, stringResource(R.string.cancel_reminder), onToggleReminder, first)
+        } else {
+            IconAction(R.drawable.ic_bell, stringResource(R.string.remind_me), onToggleReminder, first)
+        }
+        IconAction(R.drawable.ic_play, stringResource(R.string.watch_channel), onPlay)
     }
 }
 

@@ -10,12 +10,14 @@ internal data class M3uEntry(
     val logoUrl: String?,
     val url: String,
     val headers: StreamHeaders,
+    val catchUp: M3uCatchUpTags? = null,
 )
 
 /** Reads a playlist line by line, so its size doesn't matter. */
 internal object M3uParser {
     private val onDemandFolders = listOf("/movie/", "/series/")
     private val onDemandFiles = listOf(".mp4", ".mkv", ".avi", ".mov")
+    private const val HEADER = "#EXTM3U"
     private const val INFO = "#EXTINF:"
     private const val GROUP = "#EXTGRP:"
     private const val OPTION = "#EXTVLCOPT:"
@@ -24,6 +26,7 @@ internal object M3uParser {
     /** Live entries only. An HLS stream is also M3U, but it isn't a list of channels, so it yields none. */
     fun parse(lines: Sequence<String>): Sequence<M3uEntry> =
         sequence {
+            var playlistTags = emptyMap<String, String>()
             var info: String? = null
             var group: String? = null
             var options = emptyMap<String, String>()
@@ -32,6 +35,10 @@ internal object M3uParser {
                 when {
                     line.startsWith("#EXT-X-TARGETDURATION") || line.startsWith("#EXT-X-STREAM-INF") -> {
                         return@sequence
+                    }
+
+                    line.startsWith(HEADER) -> {
+                        playlistTags = M3uAttributes.of(line.removePrefix(HEADER)).values
                     }
 
                     line.startsWith(INFO) -> {
@@ -49,7 +56,7 @@ internal object M3uParser {
                     }
 
                     line.isNotEmpty() && !line.startsWith("#") -> {
-                        info?.let { entry(it, group, options, line) }?.let { yield(it) }
+                        info?.let { entry(it, group, options, playlistTags, line) }?.let { yield(it) }
                         info = null
                         group = null
                         options = emptyMap()
@@ -62,6 +69,7 @@ internal object M3uParser {
         info: String,
         extGroup: String?,
         options: Map<String, String>,
+        playlistTags: Map<String, String>,
         url: String,
     ): M3uEntry? {
         if (isOnDemand(url)) return null
@@ -82,6 +90,7 @@ internal object M3uParser {
                     userAgent = header("http-user-agent", options, attributes),
                     referrer = header("http-referrer", options, attributes),
                 ),
+            catchUp = M3uCatchUpTags.of(attributes, playlistTags),
         )
     }
 

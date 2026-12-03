@@ -18,6 +18,7 @@ import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.StreamSources
 import app.zapitch.tv.player.TrackChoice
 import app.zapitch.tv.player.failure
+import app.zapitch.tv.player.renderers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,7 +42,7 @@ class OnDemandPlayer(
 
     val player: ExoPlayer =
         ExoPlayer
-            .Builder(context)
+            .Builder(context, renderers(context))
             .setLoadControl(
                 DefaultLoadControl
                     .Builder()

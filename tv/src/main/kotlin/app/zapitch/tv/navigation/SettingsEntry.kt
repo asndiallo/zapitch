@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.zapitch.presentation.common.Operation
@@ -14,6 +15,7 @@ import app.zapitch.presentation.source.SourcesViewModel
 import app.zapitch.presentation.sports.FollowsViewModel
 import app.zapitch.tv.di.AppContainer
 import app.zapitch.tv.di.ProfileServices
+import app.zapitch.tv.player.offersOtherRefreshRates
 import app.zapitch.tv.ui.groups.GroupsPane
 import app.zapitch.tv.ui.profile.ProfilesPane
 import app.zapitch.tv.ui.settings.AboutPane
@@ -116,6 +118,7 @@ private fun Follows(services: ProfileServices) {
 private fun Playback(container: AppContainer) {
     val viewModel = viewModel(key = "playback") { SettingsViewModel(container.playbackSettings) }
     val playback by viewModel.playback.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     PlaybackPane(
         playback = playback,
         onBuffering = viewModel::nextBuffering,
@@ -123,5 +126,8 @@ private fun Playback(container: AppContainer) {
         onGroupQualities = viewModel::toggleGroupQualities,
         onGuideDownload = viewModel::nextGuideDownload,
         onAutoplayNext = viewModel::toggleAutoplayNext,
+        onPicture = viewModel::nextPicture,
+        onMatchFrameRate = viewModel::toggleMatchFrameRate,
+        canMatchFrameRate = remember(context) { context.offersOtherRefreshRates() },
     )
 }

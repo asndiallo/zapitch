@@ -22,6 +22,7 @@ import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Season
 import app.zapitch.domain.model.Source
 import app.zapitch.domain.model.SourceId
@@ -46,6 +47,7 @@ import app.zapitch.domain.port.GuideReader
 import app.zapitch.domain.port.OnDemandSource
 import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileStore
+import app.zapitch.domain.port.ReminderStore
 import app.zapitch.domain.port.SourceStore
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.port.TitleWriter
@@ -94,6 +96,7 @@ internal class FakeWorld(
     val clock = Clock { now }
     val guide = FakeGuide()
     val guideNow = GuideNow(guide, clock)
+    val reminders = FakeReminders()
     val settings = FakeSettings()
     val observeStations = ObserveStations(catalog, catalog, settings)
     val refresh = RefreshSource(provider, catalog, vault, clock)
@@ -172,6 +175,24 @@ internal class FakeProfiles : ProfileStore {
         all.update { list -> list.map { if (it.id == profile.id) profile else it } }
 
     override suspend fun remove(profile: ProfileId) = all.update { list -> list.filter { it.id != profile } }
+}
+
+internal class FakeReminders : ReminderStore {
+    val all = MutableStateFlow(emptyList<Reminder>())
+
+    override fun reminders(): Flow<List<Reminder>> = all
+
+    override suspend fun add(reminder: Reminder) {
+        all.value = (all.value.filterNot { it.sameAs(reminder) } + reminder).sortedBy { it.startMillis }
+    }
+
+    override suspend fun remove(reminder: Reminder) {
+        all.value = all.value.filterNot { it.sameAs(reminder) }
+    }
+
+    override suspend fun removeEnded(atMillis: Long) {
+        all.value = all.value.filter { it.endMillis > atMillis }
+    }
 }
 
 internal class FakeVault : AccountVault {
