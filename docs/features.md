@@ -15,6 +15,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - Channel up and down, automatic reconnect, and a choice of fast or stable start.
 - A channel list inside the player, with what's on each channel, so changing channel doesn't stop the picture.
 - Back to the last channel with one button, or the remote's last-channel key.
+- Favorites are numbered in an order you choose in Library. Type a number with the remote's digits, or with the
+  player's number pad on remotes without them.
 - A choice of language and subtitles, kept from one channel to the next.
 
 ## Guide
@@ -33,6 +35,7 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - A picture that's whole, fills the screen or is stretched, for channels whose shape isn't your TV's.
 - Sound in AC-3, E-AC-3, DTS and MP2, even on TVs that can't decode it themselves.
 - Matches the TV's refresh rate to the video, such as 50 Hz for European sport, on boxes that can switch it.
+- A sleep timer: 30 to 120 minutes, or the end of the programme or title, with a minute's warning.
 
 ## Movies and shows
 

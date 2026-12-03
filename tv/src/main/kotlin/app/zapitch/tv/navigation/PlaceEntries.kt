@@ -255,5 +255,6 @@ internal fun LibraryEntry(
         onToggleFavorite = viewModel::toggle,
         onTitle = { onGo(Route.TitlePage(it)) },
         history = HistoryActions(viewModel::forget, viewModel::forget, viewModel::clearHistory),
+        onMoveFavorite = viewModel::move,
     )
 }

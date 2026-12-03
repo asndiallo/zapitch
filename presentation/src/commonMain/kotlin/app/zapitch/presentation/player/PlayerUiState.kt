@@ -18,6 +18,10 @@ public data class PlayerUiState(
     val buffering: Buffering = Buffering.Fast,
     /** The channel watched before this one, which one press goes back to. */
     val last: Station? = null,
+    /** Its number among the favorites, if it's one. */
+    val number: Int? = null,
+    /** How many favorites there are, which is the highest number. */
+    val favoriteCount: Int = 0,
 )
 
 /** One start of a stream. [number] makes a restart of the same location a new request. */

@@ -107,8 +107,14 @@ internal fun LiveControls(
     /** Null when there's nothing to choose between. */
     onTracks: (() -> Unit)?,
     onQuality: (Channel) -> Unit,
+    sleep: Sleep,
+    /** Its number among the favorites, if it's one. */
+    number: Int? = null,
+    numbersFocus: FocusRequester = remember { FocusRequester() },
+    /** Null when there are no favorites to go to. */
+    onNumbers: (() -> Unit)? = null,
 ) = PlayerFrame(
-    top = { StationTitle(station, playing) },
+    top = { StationTitle(station, playing, number) },
     bottom = {
         Showing(guide)
         Row(
@@ -135,6 +141,14 @@ internal fun LiveControls(
                 )
             }
             onCatchUp?.let { IconAction(R.drawable.ic_history, stringResource(R.string.catch_up), it) }
+            onNumbers?.let {
+                IconAction(
+                    R.drawable.ic_dialpad,
+                    stringResource(R.string.favorite_number),
+                    it,
+                    Modifier.focusRequester(numbersFocus),
+                )
+            }
             onTracks?.let {
                 IconAction(
                     R.drawable.ic_subtitles,
@@ -155,6 +169,8 @@ internal fun LiveControls(
                     )
                 }
             }
+            // Last: the least used, so it never stands between the others.
+            SleepAction(sleep) { guide.now?.endMillis }
         }
     },
 )
@@ -163,11 +179,13 @@ internal fun LiveControls(
 private fun StationTitle(
     station: Station,
     playing: Channel,
+    number: Int?,
 ) = Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
     Column {
         ZapIcon(R.drawable.ic_up)
         ZapIcon(R.drawable.ic_down)
     }
+    number?.let { Text("$it", color = Color.White, style = MaterialTheme.typography.headlineMedium) }
     Logo(playing.logoUrl ?: station.preferred.logoUrl, 56.dp)
     Text(
         station.name,

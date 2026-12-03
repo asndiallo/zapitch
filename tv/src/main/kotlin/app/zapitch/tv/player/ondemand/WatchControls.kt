@@ -40,6 +40,8 @@ import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.player.PlayerFrame
 import app.zapitch.tv.player.PlayerTracks
+import app.zapitch.tv.player.Sleep
+import app.zapitch.tv.player.SleepAction
 import app.zapitch.tv.player.onOk
 import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.ondemand.clock
@@ -77,6 +79,7 @@ internal fun WatchControls(
     focus: Map<WatchControl, FocusRequester>,
     /** Where focus is being sent. */
     landing: WatchControl,
+    sleep: Sleep,
 ) = PlayerFrame(
     top = {
         TitleLine(state.name, MaterialTheme.typography.headlineMedium)
@@ -87,7 +90,7 @@ internal fun WatchControls(
     },
     bottom = {
         Position(progress, actions, Modifier.focusRequester(focus.getValue(WatchControl.Position)))
-        Buttons(state, progress, actions, focus, landing)
+        Buttons(state, progress, actions, focus, landing, sleep)
     },
 )
 
@@ -172,6 +175,7 @@ private fun Buttons(
     actions: WatchActions,
     focus: Map<WatchControl, FocusRequester>,
     landing: WatchControl,
+    sleep: Sleep,
 ) {
     val play = focus.getValue(WatchControl.Play)
     // The row forgets its last button while a panel hides it, so on its return focus goes where it was sent.
@@ -211,6 +215,12 @@ private fun Buttons(
                 actions.onTracks,
                 Modifier.focusRequester(focus.getValue(WatchControl.Tracks)),
             )
+        }
+        SleepAction(sleep) {
+            // The end of the title, when its length is known.
+            (progress.durationMillis - progress.positionMillis)
+                .takeIf { progress.durationMillis > 0 && it > 0 }
+                ?.let { System.currentTimeMillis() + it }
         }
     }
 }

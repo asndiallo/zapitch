@@ -102,6 +102,13 @@
     <string name="history">History</string>
     <string name="history_empty">What you watch shows up here.</string>
     <string name="clear_all">Clear all</string>
+    <string name="favorite_number">Favorite number</string>
+    <string name="delete_digit">Delete</string>
+    <string name="go_to_favorite">Go</string>
+    <string name="no_favorite_number">No favorite %1$d</string>
+    <string name="move_favorites">Put in order</string>
+    <string name="move_pick">Choose a favorite to move.</string>
+    <string name="move_up_down">Move it up or down, then press OK.</string>
     <string name="press_again">Press again</string>
     <string name="remove_from_history">Remove from history</string>
     <string name="no_channels">No channels to show. Add a source, or check Countries and themes in Settings.</string>
@@ -239,4 +246,8 @@
     <string name="update_not_newer">This TV already has a newer build of Zapitch.</string>
     <string name="update_not_allowed">Allow Zapitch to install apps in the settings that opened, then choose Update again.</string>
     <string name="update_failed">The TV couldn\'t install the update. Try again later.</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_stops_at">Sleep timer: stops at %1$s</string>
+    <string name="sleep_ending">Stopping in a minute</string>
+    <string name="sleep_ending_detail">The sleep timer is ending.</string>
 </resources>

@@ -1,11 +1,17 @@
 package app.zapitch.tv
 
+import android.text.format.DateFormat
+import android.view.KeyEvent
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -13,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import app.zapitch.domain.model.CategoryGroup
 import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.Fixture
@@ -34,6 +41,7 @@ import app.zapitch.presentation.catchup.CatchUpUiState
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.UiError
 import app.zapitch.presentation.groups.GroupSection
+import app.zapitch.presentation.guide.NowNext
 import app.zapitch.presentation.ondemand.EpisodeItem
 import app.zapitch.presentation.ondemand.PlayTarget
 import app.zapitch.presentation.ondemand.TitleSearchUiState
@@ -43,12 +51,16 @@ import app.zapitch.presentation.pairing.PairingState
 import app.zapitch.presentation.player.PlayerUiState
 import app.zapitch.presentation.profile.ProfileEditorUiState
 import app.zapitch.presentation.profile.SourceChoice
+import app.zapitch.presentation.sleep.SleepChoice
+import app.zapitch.presentation.sleep.SleepState
 import app.zapitch.presentation.source.SourceEditorUiState
 import app.zapitch.presentation.sports.FixtureUiState
 import app.zapitch.presentation.sports.TeamChoice
 import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.PlayerScreen
+import app.zapitch.tv.player.Sleep
+import app.zapitch.tv.player.SleepWarning
 import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.ondemand.SeekSteps
 import app.zapitch.tv.player.ondemand.UpNextCard
@@ -70,6 +82,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Date
 
 /** Screens that open on top of the sidebar. */
 @RunWith(AndroidJUnit4::class)
@@ -326,6 +339,7 @@ class ScreensTest : RemoteTest() {
             onReload = {},
             onExit = { events += "exit" },
             videoOptions = VideoOptions(),
+            sleep = Sleep(),
             onEpisode = { events += it.name },
         )
     }
@@ -390,7 +404,7 @@ class ScreensTest : RemoteTest() {
         press(listOf(left, left))
         assertFocused("Start over")
         press(List(5) { right })
-        assertFocused("Forward 10 s")
+        assertFocused("Sleep timer")
         pressBack()
         assertEquals(listOf("exit"), events)
     }
@@ -423,6 +437,7 @@ class ScreensTest : RemoteTest() {
                 onReload = {},
                 onFailed = {},
                 videoOptions = VideoOptions(),
+                sleep = Sleep(),
             )
         }
         press(listOf(ok))
@@ -434,6 +449,124 @@ class ScreensTest : RemoteTest() {
         assertEquals(listOf("star", "catch up Channel 2", "Channel 2"), events)
         press(listOf(up, down))
         assertEquals(listOf("up", "down"), events.takeLast(2))
+    }
+
+    private fun showNumbered(state: PlayerUiState) {
+        show {
+            PlayerScreen(
+                state,
+                onNext = {},
+                onPrevious = {},
+                onLastChannel = {},
+                onQuality = {},
+                onToggleFavorite = {},
+                channels = flowOf(emptyList()),
+                onChoose = {},
+                onToggleFavoriteOf = {},
+                onCatchUp = { _, _ -> },
+                onReload = {},
+                onFailed = {},
+                videoOptions = VideoOptions(),
+                sleep = Sleep(),
+                onTune = { number ->
+                    events += "tune $number"
+                    number <= 2
+                },
+            )
+        }
+    }
+
+    @Test
+    fun numberKeysGoToAFavoriteAtOnceWhenNoOtherNumberCouldFollow() {
+        val station = Station("Channel 1", listOf(channel(1)), channel(1))
+        // Its own number is shown too, so it's one the test doesn't type.
+        showNumbered(PlayerUiState(station, channel(1), number = 5, favoriteCount = 12))
+        press(listOf(Key.One, Key.Two))
+        assertEquals(listOf("tune 12"), events)
+        compose.onNodeWithText("No favorite 12").assertExists()
+        // 1 could still become 10, 11 or 12, so it waits for another digit first.
+        press(listOf(Key.One))
+        compose.onNodeWithText("1").assertExists()
+        compose.waitUntil(5_000) { events.size == 2 }
+        assertEquals("tune 1", events.last())
+    }
+
+    @Test
+    fun theNumberPadIsAButtonForRemotesWithoutDigits() {
+        val station = Station("Channel 1", listOf(channel(1)), channel(1))
+        showNumbered(PlayerUiState(station, channel(1), number = 1, favoriteCount = 12))
+        press(listOf(ok, right))
+        assertFocused("Favorite number")
+        press(listOf(ok))
+        assertFocused("1")
+        press(listOf(right, ok, down, down, down))
+        assertFocused("0")
+        press(listOf(right))
+        assertFocused("Go")
+        // It waits for Go, however long moving to it takes.
+        assertEquals(emptyList<String>(), events)
+        press(listOf(ok))
+        assertEquals(listOf("tune 2"), events)
+        // Back leaves the pad without going anywhere, and returns to its button.
+        press(listOf(ok, right))
+        press(listOf(ok, ok))
+        pressBack()
+        assertFocused("Favorite number")
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+        assertEquals(listOf("tune 2"), events)
+    }
+
+    @Test
+    fun theSleepTimerIsOneButtonThatSaysWhenPlaybackStops() {
+        val programme = Programme("News", null, 0, 1_800_000)
+        val station = Station("Channel 1", listOf(channel(1)), channel(1))
+        var sleep by mutableStateOf(SleepState())
+        show {
+            PlayerScreen(
+                PlayerUiState(station, channel(1), guide = NowNext(now = programme)),
+                onNext = {},
+                onPrevious = {},
+                onLastChannel = {},
+                onQuality = {},
+                onToggleFavorite = {},
+                channels = flowOf(emptyList()),
+                onChoose = {},
+                onToggleFavoriteOf = {},
+                onCatchUp = { _, _ -> },
+                onReload = {},
+                onFailed = {},
+                videoOptions = VideoOptions(),
+                sleep =
+                    Sleep(sleep) { endsAt ->
+                        events += "sleep until $endsAt"
+                        sleep = SleepState(SleepChoice.Minutes30, endsAtMillis = 3_600_000)
+                    },
+            )
+        }
+        press(listOf(ok, right))
+        assertFocused("Sleep timer")
+        press(listOf(ok))
+        // It knows when the programme ends, to offer stopping then.
+        assertEquals(listOf("sleep until 1800000"), events)
+        val time = DateFormat.getTimeFormat(compose.activity).format(Date(3_600_000))
+        assertFocused(compose.activity.getString(R.string.sleep_stops_at, time))
+    }
+
+    @Test
+    fun theSleepTimerWarnsAMinuteBeforeAndCanBeTurnedOff() {
+        var warning by mutableStateOf(false)
+        show {
+            Box(Modifier.fillMaxSize().focusable()) {
+                if (warning) SleepWarning(onKeepWatching = { events += "keep watching" })
+            }
+        }
+        warning = true
+        assertFocused("Keep watching")
+        press(listOf(ok))
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitForIdle()
+        assertEquals(listOf("keep watching", "keep watching"), events)
     }
 
     @Test
@@ -455,11 +588,15 @@ class ScreensTest : RemoteTest() {
                 onReload = {},
                 onFailed = {},
                 videoOptions = VideoOptions(),
+                sleep = Sleep(),
             )
         }
-        press(listOf(ok, right))
-        // Nothing to go back to yet, so there's no button for it.
+        press(listOf(ok))
         assertFocused("Add to favorites")
+        // Nothing to go back to yet, so there's no button for it.
+        press(listOf(right))
+        assertFocused("Sleep timer")
+        press(listOf(left))
         state = state.copy(last = Station("Channel 9", listOf(channel(9)), channel(9)))
         press(listOf(right))
         assertFocused("Back to Channel 9")
@@ -486,6 +623,7 @@ class ScreensTest : RemoteTest() {
                 onReload = {},
                 onFailed = {},
                 videoOptions = VideoOptions(),
+                sleep = Sleep(),
             )
         }
         press(listOf(ok, left))
@@ -646,6 +784,7 @@ class ScreensTest : RemoteTest() {
                 onReload = {},
                 onFailed = {},
                 videoOptions = VideoOptions(),
+                sleep = Sleep(),
             )
         }
         press(listOf(ok))

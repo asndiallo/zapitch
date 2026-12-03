@@ -430,6 +430,53 @@ class PlacesTest : RemoteTest() {
         assertEquals(listOf("Title 1", "Channel 1"), events)
     }
 
+    @Test
+    fun favoritesArePutInOrderWithOkAndUpAndDown() {
+        var favorites by mutableStateOf(
+            LibraryUiState(
+                true,
+                LibraryShelf.Favorites,
+                stations(3).mapIndexed { index, item -> item.copy(favorite = true, number = index + 1) },
+            ),
+        )
+        showIn(Place.Library) {
+            LibraryPlace(
+                favorites,
+                lastPlayed = null,
+                onShelf = {},
+                onPlay = { events += "play ${it.name}" },
+                onToggleFavorite = {},
+                onTitle = {},
+                history = HistoryActions({}, {}, {}),
+                onMoveFavorite = { station, up ->
+                    events += "move ${station.name} ${if (up) "up" else "down"}"
+                    val order = favorites.stations.toMutableList()
+                    val from = order.indexOfFirst { it.station == station }
+                    order.add(if (up) from - 1 else from + 1, order.removeAt(from))
+                    favorites =
+                        favorites.copy(stations = order.mapIndexed { index, item -> item.copy(number = index + 1) })
+                },
+            )
+        }
+        assertFocused("Favorites")
+        press(listOf(right, right, right))
+        assertFocused("Put in order")
+        press(listOf(ok))
+        assertFocused("Done")
+        press(listOf(down, down, ok, up))
+        assertEquals(listOf("move Channel 2 up"), events)
+        // Focus moves with it, and it can go on moving.
+        assertFocused("Channel 2")
+        press(listOf(down))
+        assertEquals("move Channel 2 down", events.last())
+        // OK puts it down, so down moves focus again; Back leaves, and OK plays again.
+        press(listOf(ok, down))
+        assertFocused("Channel 3")
+        pressBack()
+        press(listOf(ok))
+        assertEquals("play Channel 3", events.last())
+    }
+
     private var history by mutableStateOf(LibraryUiState())
 
     private fun showHistory() {

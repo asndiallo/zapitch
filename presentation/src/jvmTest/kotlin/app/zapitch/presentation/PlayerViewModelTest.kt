@@ -81,6 +81,28 @@ internal class PlayerViewModelTest : ViewModelTest() {
             assertEquals(2, lastPlayed.channel.value?.id)
         }
 
+    @Test
+    fun aFavoritesNumberTunesToItAndZappingGoesOnThroughFavorites() =
+        test {
+            world.catalog.setFavorite(testKey(3), true)
+            world.catalog.setFavorite(testKey(1), true)
+            val viewModel = viewModel(firstId = 2)
+            advanceUntilIdle()
+            assertNull(viewModel.state.value.number)
+            assertEquals(2, viewModel.state.value.favoriteCount)
+            assertEquals(false, viewModel.tune(3))
+            assertEquals(2, viewModel.playing())
+            assertEquals(true, viewModel.tune(2))
+            assertEquals(1, viewModel.playing())
+            assertEquals(2, viewModel.state.value.number)
+            viewModel.next()
+            assertEquals(3, viewModel.playing())
+            assertEquals(1, viewModel.state.value.number)
+            // The channel before is one press away, as after any zap.
+            viewModel.backToLast()
+            assertEquals(1, viewModel.playing())
+        }
+
     private fun PlayerViewModel.playing() =
         state.value.channel
             ?.key

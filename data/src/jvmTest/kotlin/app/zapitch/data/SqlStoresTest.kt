@@ -84,6 +84,27 @@ class SqlStoresTest {
     fun close() = driver.close()
 
     @Test
+    fun favoritesKeepTheirOrderAndANewOneComesLast() =
+        runTest {
+            val source = newSource()
+            val profile = newProfile(setOf(source))
+            val library = library(profile)
+            library.setFavorite(ChannelKey(source, 3), true)
+            library.setFavorite(ChannelKey(source, 1), true)
+            assertEquals(listOf(3L, 1L), ids(profile, ChannelQuery.Favorites))
+            library.orderFavorites(listOf(setOf(ChannelKey(source, 1)), setOf(ChannelKey(source, 3))))
+            assertEquals(listOf(1L, 3L), ids(profile, ChannelQuery.Favorites))
+            library.setFavorite(ChannelKey(source, 2), true)
+            assertEquals(listOf(1L, 3L, 2L), ids(profile, ChannelQuery.Favorites))
+            // Another profile's order is its own.
+            val other = newProfile(setOf(source))
+            library(other).setFavorite(ChannelKey(source, 2), true)
+            library(other).setFavorite(ChannelKey(source, 1), true)
+            assertEquals(listOf(2L, 1L), ids(other, ChannelQuery.Favorites))
+            assertEquals(listOf(1L, 3L, 2L), ids(profile, ChannelQuery.Favorites))
+        }
+
+    @Test
     fun keepsProviderOrderHeadersAndSharedChannels() =
         runTest {
             val source = newSource()

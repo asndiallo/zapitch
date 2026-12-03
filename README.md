@@ -10,7 +10,7 @@ having the right to watch what it offers.
 | | |
 |---|---|
 | ![Home, with a followed team's match, what to continue and recent channels](docs/screenshots/home.jpg) | ![Live TV, with countries, categories and what each channel shows now](docs/screenshots/live.jpg) |
-| ![The guide, a grid of channels and times](docs/screenshots/guide.jpg) | ![A live channel with what's on, its channel list, a star, a way back to the last channel and its qualities](docs/screenshots/live-player.jpg) |
+| ![The guide, a grid of channels and times](docs/screenshots/guide.jpg) | ![A live channel with its favorite number, what's on, its channel list, a star, a way back to the last channel, a number pad, its qualities and a sleep timer](docs/screenshots/live-player.jpg) |
 | ![Movies, with categories and posters](docs/screenshots/movies.jpg) | ![A show, with seasons and episodes](docs/screenshots/show.jpg) |
 | ![The player, with next episode selected](docs/screenshots/player.jpg) | ![Sports, with a match of a followed team](docs/screenshots/sports.jpg) |
 

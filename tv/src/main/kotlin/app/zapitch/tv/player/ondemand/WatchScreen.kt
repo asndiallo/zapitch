@@ -32,6 +32,7 @@ import app.zapitch.presentation.ondemand.UpNext
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
+import app.zapitch.tv.player.Sleep
 import app.zapitch.tv.player.TracksPanel
 import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.VideoSurface
@@ -53,6 +54,7 @@ fun WatchScreen(
     onReload: () -> Unit,
     onExit: () -> Unit,
     videoOptions: VideoOptions,
+    sleep: Sleep,
     onEpisode: (Episode) -> Unit = {},
 ) {
     val player = rememberOnDemandPlayer(onReload, onEnded, onProgress)
@@ -71,7 +73,7 @@ fun WatchScreen(
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         VideoSurface(player?.player, videoOptions)
-        if (player != null) WatchOverlay(state, player, onNext, onEpisode, onExit)
+        if (player != null) WatchOverlay(state, player, onNext, onEpisode, onExit, sleep)
     }
 }
 
@@ -82,6 +84,7 @@ private fun WatchOverlay(
     onNext: () -> Unit,
     onEpisode: (Episode) -> Unit,
     onExit: () -> Unit,
+    sleep: Sleep,
 ) {
     val status by player.status.collectAsStateWithLifecycle()
     val paused by player.paused.collectAsStateWithLifecycle()
@@ -241,7 +244,7 @@ private fun WatchOverlay(
         PlaybackStatusMessage(status, state.error, Modifier.align(Alignment.Center))
         if (visible && !offering && !choosingEpisodes) {
             val progress = WatchProgress(seekTarget ?: position, player.durationMillis, paused, failed, tracks)
-            WatchControls(state, progress, actions, controls, landing)
+            WatchControls(state, progress, actions, controls, landing, sleep)
         }
         if (offering) {
             UpNextCard(
