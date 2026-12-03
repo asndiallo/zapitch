@@ -59,7 +59,9 @@ About shows both.
    `versionName` in `tv/build.gradle.kts` and increase `versionCode`.
 2. Once it's merged, run `scripts/build-release.sh` on `main`. It needs the release key, which only the maintainer has,
    and it never leaves their computer.
-3. Install that APK over the previous release on a TV and try it.
+3. Install that APK over the previous release on a TV and try it. Once published, every TV running a release offers
+   it within a day, so this is the last chance to stop it. Its `versionCode` must be higher than any build installed
+   on a TV, or the TVs that have that build will refuse it.
 4. Run `scripts/publish-release.sh --dry-run` to read the release notes, then `scripts/publish-release.sh`. It checks
    that the APK was built from `main` as it is on GitHub, tags that commit `v` and the version with an annotated tag,
    and publishes a GitHub release with the APK, its checksum and the changelog's section as notes. Git signs the tag

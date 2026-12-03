@@ -33,8 +33,9 @@ Everything shown is invented. The video is [Big Buck Bunny](https://peach.blende
 
 Your login is encrypted with a key in the device's keystore and excluded from backups. Stream links from an M3U
 playlist can contain a login too; they're kept unencrypted in the app's private database, which other apps can't read. Zapitch has no analytics.
-It talks only to your provider, the servers it redirects to, and the hosts of channel logos. Many providers offer
-only HTTP, which lets the network you're on see your login.
+It talks only to your provider, the servers it redirects to, the hosts of channel logos, and GitHub, once a day, to
+look for a new release. That check sends nothing about you, and Settings, About turns it off. Many providers offer only
+HTTP, which lets the network you're on see your login.
 
 ## Install on your TV
 
@@ -91,7 +92,9 @@ lets other devices on your network ask for control of the TV.
 
 ### Update or remove
 
-To update, install the newer release the same way. If you build it yourself, get the new code and repeat step 3 **on the
+Zapitch looks for a new release once a day and offers it on Home: choose **Update**, allow Zapitch to install apps the
+first time the TV asks, and confirm. It checks that the download is the published file, signed with the release key,
+before the TV installs it. You can also install the newer release the same way as the first time. If you build it yourself, get the new code and repeat step 3 **on the
 same computer**. You stay signed in, and keep favorites and history.
 
 Releases and the builds of each computer are signed with different keys, and a TV refuses to switch from one to another

@@ -44,4 +44,5 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 ## Everywhere
 
 - A sidebar of places: Search, Home, Live TV, Guide, Sports, Movies, Shows, Library and Settings.
+- Updates: a new release is offered on Home, checked, and installed once you confirm. It can be turned off in About.
 - Search, favorites and recently watched.

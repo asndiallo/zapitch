@@ -221,4 +221,21 @@
     <string name="error_unreachable">Couldn\'t reach the provider. Check the address and your connection.</string>
     <string name="error_response">The provider sent a response Zapitch doesn\'t understand.</string>
     <string name="error_unknown">Something went wrong. Please try again.</string>
+    <string name="update_out">Zapitch %1$s is out</string>
+    <string name="update">Update</string>
+    <string name="later">Later</string>
+    <string name="update_to">Update to %1$s</string>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="check_for_updates_detail">Once a day, from Zapitch\'s releases on GitHub. You confirm every update.</string>
+    <string name="check_now">Check now</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">Zapitch is up to date.</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_confirming">Confirm on the TV. Zapitch closes while it updates; open it again after.</string>
+    <string name="update_unreachable">Couldn\'t reach GitHub. Check the TV\'s connection and try again.</string>
+    <string name="update_corrupt">The download was damaged, so it was thrown away. Try again.</string>
+    <string name="update_signed_by_other">This copy of Zapitch can\'t take releases. Install the new one by hand.</string>
+    <string name="update_not_newer">This TV already has a newer build of Zapitch.</string>
+    <string name="update_not_allowed">Allow Zapitch to install apps in the settings that opened, then choose Update again.</string>
+    <string name="update_failed">The TV couldn\'t install the update. Try again later.</string>
 </resources>

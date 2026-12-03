@@ -41,7 +41,7 @@ internal fun SettingsEntry(
             SettingsTopic.Countries -> Countries(container, services)
             SettingsTopic.Follows -> Follows(services)
             SettingsTopic.Playback -> Playback(container)
-            SettingsTopic.About -> AboutPane(container.version)
+            SettingsTopic.About -> About(container)
         }
     }
 }
@@ -119,6 +119,19 @@ private fun Follows(services: ProfileServices) {
     val viewModel = viewModel(key = "follows") { FollowsViewModel(services.follows) }
     val follows by viewModel.follows.collectAsStateWithLifecycle()
     FollowsPane(follows, viewModel::addTeam, viewModel::removeTeam, viewModel::toggle)
+}
+
+@Composable
+private fun About(container: AppContainer) {
+    val updates = container.updates
+    val update = updates?.state?.collectAsStateWithLifecycle()
+    AboutPane(
+        version = container.version,
+        update = update?.value,
+        onToggleAutomatic = { updates?.toggleAutomatic() },
+        onCheck = { updates?.checkNow() },
+        onUpdate = { updates?.install() },
+    )
 }
 
 @Composable
