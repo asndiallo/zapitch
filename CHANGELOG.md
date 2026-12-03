@@ -9,6 +9,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Large lists load two to three times faster, with about 40% less memory.
 
+### Players
+
+- A button in the live player goes back to the channel watched before, and the remote's last-channel key does too.
+  Pressed again, it comes back. On opening a channel, it goes to the one watched last, from whichever list.
+
 ## [0.2.0] - 2026-12-01
 
 A new player, and pictures in Sports.

@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 public class PlayerViewModel(
     query: ChannelQuery,
     private val firstChannel: ChannelKey,
-    observeStations: ObserveStations,
+    private val observeStations: ObserveStations,
     private val library: UserLibrary,
     private val vault: AccountVault,
     private val locator: StreamLocator,
@@ -44,6 +44,9 @@ public class PlayerViewModel(
 ) : ViewModel() {
     private var queue: List<Station> = emptyList()
     private var index = 0
+
+    /** Where the last channel was, in the list it was in, so going back and zapping on from there stay in that list. */
+    private var last: Position? = null
     private var channel: Channel? = null
     private var favorites: Set<ChannelKey> = emptySet()
     private val failed = mutableSetOf<ChannelKey>()
@@ -61,6 +64,7 @@ public class PlayerViewModel(
             // A snapshot: watching reorders "Recent", which must not shuffle the queue mid-zap.
             queue = observeStations(query).first()
             index = queue.indexOfFirst { firstChannel in it }.coerceAtLeast(0)
+            last = lastWatched()
             showStation()
         }
         showGuide(guide)
@@ -83,6 +87,15 @@ public class PlayerViewModel(
     }
 
     public fun next(): Unit = zap(1)
+
+    /** Goes back to the channel watched before, and the list it was in. Pressed again, it comes back. */
+    public fun backToLast() {
+        val target = last ?: return
+        last = Position(queue, index)
+        queue = target.queue
+        index = target.index
+        showStation()
+    }
 
     public fun previous(): Unit = zap(-1)
 
@@ -130,8 +143,24 @@ public class PlayerViewModel(
 
     private fun zap(step: Int) {
         if (queue.size < 2) return
+        last = Position(queue, index)
         index = (index + step).mod(queue.size)
         showStation()
+    }
+
+    /** On opening, the newest other channel in Recent, so going back works across lists and visits. */
+    private suspend fun lastWatched(): Position? {
+        val current = queue.getOrNull(index) ?: return null
+        val recent = observeStations(ChannelQuery.Recent).first()
+        val found = recent.indexOfFirst { it.id != current.id }
+        return if (found < 0) null else Position(recent, found)
+    }
+
+    private class Position(
+        val queue: List<Station>,
+        val index: Int,
+    ) {
+        val station: Station get() = queue[index]
     }
 
     private fun isFavorite(station: Station?) = station != null && station.variants.any { it.key in favorites }
@@ -150,6 +179,7 @@ public class PlayerViewModel(
                 station = queue[index],
                 channel = target,
                 favorite = isFavorite(queue[index]),
+                last = last?.station,
                 stream = null,
                 error = null,
             )

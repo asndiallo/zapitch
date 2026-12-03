@@ -16,6 +16,8 @@ public data class PlayerUiState(
     val stream: StreamRequest? = null,
     val error: UiError? = null,
     val buffering: Buffering = Buffering.Fast,
+    /** The channel watched before this one, which one press goes back to. */
+    val last: Station? = null,
 )
 
 /** One start of a stream. [number] makes a restart of the same location a new request. */
