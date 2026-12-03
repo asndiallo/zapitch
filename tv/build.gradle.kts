@@ -78,6 +78,9 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(libs.media3.exoplayer)
+    // Built by scripts/build-ffmpeg-decoder.sh, since Google doesn't publish it. Named after the Media3 version it
+    // must match, so changing Media3 without rebuilding it fails here.
+    implementation(files("libs/media3-decoder-ffmpeg-${libs.versions.media3.get()}.aar"))
     implementation(libs.media3.dash)
     implementation(libs.media3.hls)
     implementation(libs.media3.ui)
