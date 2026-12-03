@@ -37,6 +37,7 @@ Everything shown is invented. The video is [Big Buck Bunny](https://peach.blende
 - Matches the TV's refresh rate to the video, such as 50 Hz for European sport, on boxes that can switch it
 - Back to the last channel with one button, or the remote's last-channel key
 - A channel list inside the player, with what's on each channel, so changing channel doesn't stop the picture
+- Choice of language and subtitles on live channels too, kept from one channel to the next
 
 ## Privacy
 

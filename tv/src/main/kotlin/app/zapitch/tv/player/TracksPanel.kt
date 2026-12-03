@@ -1,4 +1,4 @@
-package app.zapitch.tv.player.ondemand
+package app.zapitch.tv.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

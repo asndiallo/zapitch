@@ -29,6 +29,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Pressed again, it comes back. On opening a channel, it goes to the one watched last, from whichever list.
 - The live player has a channel list: the list being zapped through, beside the picture, with what's on each channel.
   It opens on the channel playing; OK plays another, and Back returns to the button.
+- Live channels with more than one language or with subtitles have a button to choose them, as films do. The language
+  chosen carries on to the next channel, and in films to the next episode.
 
 ### Catch-up
 
