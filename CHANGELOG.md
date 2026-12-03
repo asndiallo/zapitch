@@ -9,6 +9,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Large lists load two to three times faster, with about 40% less memory.
 
+### Guide
+
+- Reminders. OK on a later programme in the guide offers to remind you, or to watch its channel now; a bell marks it.
+  When it's about to start, a card shows over whatever is on screen, the player included, with a button to watch it.
+  Upcoming reminders are on Home. Each profile has its own, and they work while Zapitch is open: one that came due
+  while it was closed shows on opening if the programme is still on.
+
 ### Players
 
 - Channels, films and episodes with AC-3, E-AC-3, DTS or MP2 sound play with sound on TVs and boxes that can't decode it

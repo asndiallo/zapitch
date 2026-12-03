@@ -10,8 +10,9 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import app.zapitch.domain.model.Channel
@@ -42,7 +43,8 @@ abstract class RemoteTest {
 
     protected fun press(keys: List<Key>) =
         keys.forEach { key ->
-            compose.onRoot().performKeyInput { pressKey(key) }
+            // The last root is a card over the screen, when there is one: it has the keys.
+            compose.onAllNodes(isRoot()).onLast().performKeyInput { pressKey(key) }
             compose.waitForIdle()
         }
 

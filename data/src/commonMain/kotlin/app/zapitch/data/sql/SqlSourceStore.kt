@@ -46,6 +46,7 @@ public class SqlSourceStore(
                     deleteFavoritesOfSource(source.value)
                     deleteRecentsOfSource(source.value)
                     deleteChosenVariantsOfSource(source.value)
+                    deleteRemindersOfSource(source.value)
                 }
                 with(db.titleQueries) {
                     deleteTitleCategories(source.value)
