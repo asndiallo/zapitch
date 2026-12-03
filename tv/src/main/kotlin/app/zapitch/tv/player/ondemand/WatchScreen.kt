@@ -32,6 +32,7 @@ import app.zapitch.presentation.ondemand.UpNext
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
+import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.VideoSurface
 import app.zapitch.tv.player.onOk
 import app.zapitch.tv.ui.theme.screenMargin
@@ -50,7 +51,7 @@ fun WatchScreen(
     onNext: () -> Unit,
     onReload: () -> Unit,
     onExit: () -> Unit,
-    picture: PictureFit,
+    videoOptions: VideoOptions,
     onEpisode: (Episode) -> Unit = {},
 ) {
     val player = rememberOnDemandPlayer(onReload, onEnded, onProgress)
@@ -68,7 +69,7 @@ fun WatchScreen(
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        VideoSurface(player?.player, picture)
+        VideoSurface(player?.player, videoOptions)
         if (player != null) WatchOverlay(state, player, onNext, onEpisode, onExit)
     }
 }

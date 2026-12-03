@@ -24,6 +24,8 @@ fun PlaybackPane(
     onGuideDownload: () -> Unit,
     onAutoplayNext: () -> Unit,
     onPicture: () -> Unit,
+    onMatchFrameRate: () -> Unit,
+    canMatchFrameRate: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         TvRow(
@@ -38,6 +40,14 @@ fun PlaybackPane(
             Modifier.rememberFocus("picture"),
             detail = stringResource(playback.picture.label),
         )
+        if (canMatchFrameRate) {
+            TvRow(
+                stringResource(R.string.match_frame_rate),
+                onMatchFrameRate,
+                Modifier.rememberFocus("match-frame-rate"),
+                detail = stringResource(if (playback.matchFrameRate) R.string.on else R.string.off),
+            )
+        }
         TvRow(
             stringResource(R.string.group_qualities),
             onGroupQualities,

@@ -22,6 +22,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   themselves, where they used to be silent.
 - Settings, Playback, Picture: show the whole picture with bars, fill the screen by cropping its edges, or stretch it.
   For channels and films whose shape isn't the TV's, such as 4:3 channels with bars on all sides.
+- Settings, Playback, Match frame rate: the screen switches to a refresh rate that suits what's playing, such as 50 Hz
+  for European channels and sport, so motion doesn't judder. Off unless turned on, because the screen goes dark for a
+  moment as it switches. Shown only on boxes whose TV can change rate; TVs with Google TV built in pace video themselves.
 
 ### Catch-up
 

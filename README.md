@@ -33,8 +33,8 @@ Everything shown is invented. The video is [Big Buck Bunny](https://peach.blende
 - Search, favorites and recently watched
 - Channel up/down, automatic reconnect, and a choice of fast or stable start
 - A picture that's whole, fills the screen or is stretched, for channels whose shape isn't your TV's
-
 - Sound in AC-3, E-AC-3, DTS and MP2 even on TVs that can't decode it themselves
+- Matches the TV's refresh rate to the video, such as 50 Hz for European sport, on boxes that can switch it
 
 ## Privacy
 

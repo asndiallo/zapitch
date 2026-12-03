@@ -8,6 +8,8 @@ public data class PlaybackSettings(
     /** Goes on to a show's next episode after a short countdown, as most streaming apps do. */
     val autoplayNext: Boolean = true,
     val picture: PictureFit = PictureFit.Whole,
+    /** Switches the TV to a refresh rate that suits the video. Off by default: the screen goes dark while it switches. */
+    val matchFrameRate: Boolean = false,
 )
 
 /** How a picture whose shape isn't the screen's fills it: whole with bars, cropped to fill, or stretched. */

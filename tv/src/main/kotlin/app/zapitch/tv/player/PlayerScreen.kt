@@ -49,7 +49,7 @@ fun PlayerScreen(
     onCatchUp: (Station, Channel) -> Unit,
     onReload: () -> Unit,
     onFailed: (PlaybackFailure) -> Unit,
-    picture: PictureFit,
+    videoOptions: VideoOptions,
 ) {
     val player = rememberLivePlayer(state.buffering, onReload)
     var keyPresses by remember { mutableIntStateOf(0) }
@@ -105,7 +105,7 @@ fun PlayerScreen(
                 step != null
             },
     ) {
-        VideoSurface(player?.player, picture)
+        VideoSurface(player?.player, videoOptions)
         Box(
             Modifier
                 .fillMaxSize()
