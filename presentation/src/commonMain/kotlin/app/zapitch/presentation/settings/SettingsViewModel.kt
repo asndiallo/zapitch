@@ -35,6 +35,11 @@ public class SettingsViewModel(
         store.update(current.copy(picture = PictureFit.entries.after(current.picture)))
     }
 
+    public fun toggleMatchFrameRate() {
+        val current = playback.value
+        store.update(current.copy(matchFrameRate = !current.matchFrameRate))
+    }
+
     public fun toggleGroupQualities() {
         val current = playback.value
         store.update(current.copy(groupQualities = !current.groupQualities))

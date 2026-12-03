@@ -250,6 +250,8 @@ class PlacesTest : RemoteTest() {
                             {},
                             {},
                             {},
+                            {},
+                            true,
                         )
                     }
 

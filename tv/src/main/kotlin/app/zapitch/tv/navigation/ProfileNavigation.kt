@@ -144,7 +144,7 @@ fun ProfileNavigation(
                         onCatchUp = { station, channel -> backStack.add(Route.CatchUp(station.name, channel)) },
                         onReload = viewModel::reload,
                         onFailed = viewModel::onFailed,
-                        picture = container.picture(),
+                        videoOptions = container.video(),
                     )
                 }
             },

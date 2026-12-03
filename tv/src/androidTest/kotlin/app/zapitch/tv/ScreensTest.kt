@@ -15,7 +15,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.zapitch.domain.model.CategoryGroup
 import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.Fixture
-import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
@@ -48,6 +47,7 @@ import app.zapitch.presentation.sports.TeamChoice
 import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.PlayerScreen
+import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.ondemand.SeekSteps
 import app.zapitch.tv.player.ondemand.UpNextCard
 import app.zapitch.tv.player.ondemand.WatchScreen
@@ -322,7 +322,7 @@ class ScreensTest : RemoteTest() {
             onNext = { events += "next" },
             onReload = {},
             onExit = { events += "exit" },
-            picture = PictureFit.Whole,
+            videoOptions = VideoOptions(),
             onEpisode = { events += it.name },
         )
     }
@@ -415,7 +415,7 @@ class ScreensTest : RemoteTest() {
                 onCatchUp = { _, recorded -> events += "catch up ${recorded.name}" },
                 onReload = {},
                 onFailed = {},
-                picture = PictureFit.Whole,
+                videoOptions = VideoOptions(),
             )
         }
         press(listOf(ok))
@@ -536,7 +536,7 @@ class ScreensTest : RemoteTest() {
                 onCatchUp = { _, _ -> },
                 onReload = {},
                 onFailed = {},
-                picture = PictureFit.Whole,
+                videoOptions = VideoOptions(),
             )
         }
         press(listOf(ok))

@@ -3,12 +3,12 @@ package app.zapitch.tv.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.zapitch.domain.model.PictureFit
 import app.zapitch.tv.di.AppContainer
+import app.zapitch.tv.player.VideoOptions
 
-/** The TV's picture setting, which every player follows. */
+/** The TV's video settings, which every player follows. */
 @Composable
-internal fun AppContainer.picture(): PictureFit {
+internal fun AppContainer.video(): VideoOptions {
     val settings by playbackSettings.settings.collectAsStateWithLifecycle()
-    return settings.picture
+    return VideoOptions(settings.picture, settings.matchFrameRate)
 }

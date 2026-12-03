@@ -173,6 +173,7 @@
     <string name="picture_whole">Whole</string>
     <string name="picture_fill">Fill the screen</string>
     <string name="picture_stretch">Stretch</string>
+    <string name="match_frame_rate">Match frame rate</string>
     <string name="stream_type">Stream type</string>
     <string name="stream_mpeg_ts" translatable="false">MPEG-TS</string>
     <string name="stream_hls" translatable="false">HLS</string>

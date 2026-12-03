@@ -37,6 +37,15 @@ internal class SettingsTest : ViewModelTest() {
         }
 
     @Test
+    fun theFrameRateIsOnlyMatchedWhenAskedTo() =
+        test {
+            val viewModel = SettingsViewModel(FakeSettings())
+            assertEquals(false, viewModel.playback.value.matchFrameRate)
+            viewModel.toggleMatchFrameRate()
+            assertEquals(true, viewModel.playback.value.matchFrameRate)
+        }
+
+    @Test
     fun autoplayIsOnUntilTurnedOff() =
         test {
             val viewModel = SettingsViewModel(FakeSettings())

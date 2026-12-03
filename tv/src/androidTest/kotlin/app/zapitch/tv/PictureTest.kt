@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.tv.platform.PreferencesPlaybackSettings
+import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.VideoSurface
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -30,7 +31,7 @@ class PictureTest {
     @Test
     fun theVideoFollowsTheSettingAsItChanges() {
         var picture by mutableStateOf(PictureFit.Whole)
-        compose.setContent { VideoSurface(null, picture) }
+        compose.setContent { VideoSurface(null, VideoOptions(picture)) }
         compose.waitForIdle()
         assertEquals(AspectRatioFrameLayout.RESIZE_MODE_FIT, playerView().resizeMode)
         picture = PictureFit.Fill
