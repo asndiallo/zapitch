@@ -20,6 +20,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Channels, films and episodes with AC-3, E-AC-3, DTS or MP2 sound play with sound on TVs and boxes that can't decode it
   themselves, where they used to be silent.
+- Settings, Playback, Picture: show the whole picture with bars, fill the screen by cropping its edges, or stretch it.
+  For channels and films whose shape isn't the TV's, such as 4:3 channels with bars on all sides.
 
 ### Catch-up
 

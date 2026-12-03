@@ -231,12 +231,37 @@ class PlacesTest : RemoteTest() {
         showIn(Place.Settings) {
             SettingsPlace(topic, { topic = it }) { shown ->
                 when (shown) {
-                    SettingsTopic.Profiles -> ProfilesPane(listOf(profile), { events += "edit" }, { events += "add" })
-                    SettingsTopic.Sources -> Sources()
-                    SettingsTopic.Countries -> Countries()
-                    SettingsTopic.Follows -> FollowsPane(Follows(), {}, {}, { events += it.name })
-                    SettingsTopic.Playback -> PlaybackPane(PlaybackSettings(), { events += "start" }, {}, {}, {}, {})
-                    SettingsTopic.About -> AboutPane(AppVersion("1", 1))
+                    SettingsTopic.Profiles -> {
+                        ProfilesPane(listOf(profile), { events += "edit" }, { events += "add" })
+                    }
+
+                    SettingsTopic.Sources -> {
+                        Sources()
+                    }
+
+                    SettingsTopic.Countries -> {
+                        Countries()
+                    }
+
+                    SettingsTopic.Follows -> {
+                        FollowsPane(Follows(), {}, {}, { events += it.name })
+                    }
+
+                    SettingsTopic.Playback -> {
+                        PlaybackPane(
+                            PlaybackSettings(),
+                            { events += "start" },
+                            {},
+                            {},
+                            {},
+                            {},
+                            {},
+                        )
+                    }
+
+                    SettingsTopic.About -> {
+                        AboutPane(AppVersion("1", 1))
+                    }
                 }
             }
         }

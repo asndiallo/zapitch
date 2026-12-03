@@ -175,6 +175,10 @@
     <string name="buffering_fast">Fast</string>
     <string name="buffering_balanced">Balanced</string>
     <string name="buffering_stable">Most stable</string>
+    <string name="picture">Picture</string>
+    <string name="picture_whole">Whole</string>
+    <string name="picture_fill">Fill the screen</string>
+    <string name="picture_stretch">Stretch</string>
     <string name="stream_type">Stream type</string>
     <string name="stream_mpeg_ts" translatable="false">MPEG-TS</string>
     <string name="stream_hls" translatable="false">HLS</string>

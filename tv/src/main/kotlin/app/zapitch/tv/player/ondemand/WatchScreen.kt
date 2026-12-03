@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.zapitch.domain.model.Episode
+import app.zapitch.domain.model.PictureFit
 import app.zapitch.presentation.ondemand.UpNext
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.player.PlaybackStatus
@@ -49,6 +50,7 @@ fun WatchScreen(
     onNext: () -> Unit,
     onReload: () -> Unit,
     onExit: () -> Unit,
+    picture: PictureFit,
     onEpisode: (Episode) -> Unit = {},
 ) {
     val player = rememberOnDemandPlayer(onReload, onEnded, onProgress)
@@ -66,7 +68,7 @@ fun WatchScreen(
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        VideoSurface(player?.player)
+        VideoSurface(player?.player, picture)
         if (player != null) WatchOverlay(state, player, onNext, onEpisode, onExit)
     }
 }

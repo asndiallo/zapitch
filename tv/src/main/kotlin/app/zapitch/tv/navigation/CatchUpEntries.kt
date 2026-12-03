@@ -41,5 +41,6 @@ internal fun RecordingEntry(
         onNext = {},
         onReload = viewModel::reload,
         onExit = onExit,
+        picture = container.picture(),
     )
 }

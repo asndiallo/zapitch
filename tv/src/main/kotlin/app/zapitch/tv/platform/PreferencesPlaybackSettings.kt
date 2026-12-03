@@ -23,6 +23,7 @@ class PreferencesPlaybackSettings(
             putBoolean(GROUP_QUALITIES, settings.groupQualities)
             putString(GUIDE_DOWNLOAD, settings.guideDownload.name)
             putBoolean(AUTOPLAY_NEXT, settings.autoplayNext)
+            putString(PICTURE, settings.picture.name)
         }
         _settings.value = settings
     }
@@ -35,6 +36,7 @@ class PreferencesPlaybackSettings(
             groupQualities = preferences.getBoolean(GROUP_QUALITIES, defaults.groupQualities),
             guideDownload = preferences.enumOr(GUIDE_DOWNLOAD, defaults.guideDownload),
             autoplayNext = preferences.getBoolean(AUTOPLAY_NEXT, defaults.autoplayNext),
+            picture = preferences.enumOr(PICTURE, defaults.picture),
         )
     }
 
@@ -52,5 +54,6 @@ class PreferencesPlaybackSettings(
         const val GUIDE_DOWNLOAD = "guide-download"
         const val GROUP_QUALITIES = "group-qualities"
         const val AUTOPLAY_NEXT = "autoplay-next"
+        const val PICTURE = "picture"
     }
 }
