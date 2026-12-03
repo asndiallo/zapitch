@@ -13,6 +13,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A button in the live player goes back to the channel watched before, and the remote's last-channel key does too.
   Pressed again, it comes back. On opening a channel, it goes to the one watched last, from whichever list.
+- The live player has a channel list: the list being zapped through, beside the picture, with what's on each channel.
+  It opens on the channel playing; OK plays another, and Back returns to the button.
 
 ## [0.2.0] - 2026-12-01
 

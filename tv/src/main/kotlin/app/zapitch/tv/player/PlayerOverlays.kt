@@ -95,6 +95,8 @@ internal fun LiveControls(
     favorite: Boolean,
     guide: NowNext,
     starFocus: FocusRequester,
+    listFocus: FocusRequester,
+    onChannels: () -> Unit,
     onToggleFavorite: () -> Unit,
     /** The channel watched before, if any. */
     last: Station?,
@@ -110,6 +112,12 @@ internal fun LiveControls(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
         ) {
+            IconAction(
+                R.drawable.ic_list,
+                stringResource(R.string.channels),
+                onChannels,
+                Modifier.focusRequester(listFocus),
+            )
             IconAction(
                 if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
                 stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite),

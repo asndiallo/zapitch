@@ -27,6 +27,9 @@ import coil3.compose.AsyncImage
 
 private const val ID = "station"
 
+/** What a station's row is remembered by, to bring focus back to it. */
+fun stationRowId(station: Station): String = "$ID/${station.id}"
+
 /** [group] is a country the screen already shows. [listKey] says which list this is, so another one starts at its top. */
 @Composable
 fun StationList(
@@ -46,7 +49,7 @@ fun StationList(
         remember(stations.isNotEmpty()) {
             stations
                 .indexOfFirst { item -> memory.restoring && lastPlayed != null && lastPlayed in item.station }
-                .also { if (it >= 0) memory.redirect("$ID/${stations[it].station.id}") }
+                .also { if (it >= 0) memory.redirect(stationRowId(stations[it].station)) }
         }
     LaunchedEffect(returnIndex) { if (returnIndex >= 0) state.scrollToItem(returnIndex) }
     LaunchedEffect(listKey) { if (!memory.restoring) state.scrollToItem(0) }
@@ -67,12 +70,12 @@ fun LazyListScope.stationRows(
     onToggleFavorite: (Station) -> Unit,
     group: String? = null,
 ) {
-    items(stations, key = { "$ID/${it.station.id}" }) { item ->
+    items(stations, key = { stationRowId(it.station) }) { item ->
         val favorite = if (item.favorite) stringResource(R.string.favorite_mark) else null
         TvRow(
             title = GroupPrefix.remove(item.station.name, group),
             onClick = { onPlay(item.station) },
-            modifier = Modifier.rememberFocus("$ID/${item.station.id}"),
+            modifier = Modifier.rememberFocus(stationRowId(item.station)),
             detail =
                 listOfNotNull(
                     qualitySummary(item.station),
