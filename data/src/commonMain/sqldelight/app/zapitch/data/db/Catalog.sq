@@ -41,6 +41,15 @@ CREATE TABLE channelCategory (
 
 CREATE INDEX categoryOfChannel ON channelCategory(sourceId, channelId);
 
+-- Where recordings are, for providers that say so per channel: an address with placeholders for the times. Apart from
+-- channel, which every list reads, because only a recording being played needs it.
+CREATE TABLE recordingAddress (
+  sourceId INTEGER NOT NULL,
+  channelId INTEGER NOT NULL,
+  template TEXT NOT NULL,
+  PRIMARY KEY (sourceId, channelId)
+) WITHOUT ROWID;
+
 CREATE TABLE event (
   sourceId INTEGER NOT NULL,
   channelId INTEGER NOT NULL,
@@ -94,6 +103,15 @@ INSERT OR REPLACE INTO event VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteEvents:
 DELETE FROM event WHERE sourceId = ?;
+
+insertRecordingAddress:
+INSERT OR REPLACE INTO recordingAddress VALUES (?, ?, ?);
+
+recordingAddress:
+SELECT template FROM recordingAddress WHERE sourceId = ? AND channelId = ?;
+
+deleteRecordingAddresses:
+DELETE FROM recordingAddress WHERE sourceId = ?;
 
 channelsByIds:
 SELECT * FROM channel WHERE sourceId = :sourceId AND id IN :ids;

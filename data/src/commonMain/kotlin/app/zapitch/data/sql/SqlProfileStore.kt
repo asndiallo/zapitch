@@ -60,6 +60,7 @@ public class SqlProfileStore(
                 db.titleQueries.deleteMyListOfProfile(profile.value)
                 queries.deleteFollowedTeams(profile.value)
                 queries.deleteFollowedSports(profile.value)
+                queries.deleteRemindersOfProfile(profile.value)
                 queries.deleteProfile(profile.value)
             }
         }

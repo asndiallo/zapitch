@@ -9,9 +9,11 @@ import app.zapitch.domain.model.Fixture
 import app.zapitch.domain.model.FixtureWindow
 import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.Profile
+import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.FollowStore
+import app.zapitch.domain.port.ReminderStore
 import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.port.WatchStore
 import app.zapitch.domain.sports.FixtureBoard
@@ -41,8 +43,13 @@ public data class HomeUiState(
     val recent: List<StationItem> = emptyList(),
     val favorites: List<StationItem> = emptyList(),
     val refresh: Operation = Operation.Idle,
+    /** Soonest first, until their programme ends. */
+    val reminders: List<Reminder> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = events.isEmpty() && unfinished.isEmpty() && recent.isEmpty() && favorites.isEmpty()
+    val isEmpty: Boolean
+        get() =
+            events.isEmpty() && unfinished.isEmpty() && recent.isEmpty() && favorites.isEmpty() &&
+                reminders.isEmpty()
 }
 
 /** What someone most likely came for. */
@@ -58,6 +65,7 @@ public class HomeViewModel(
     refreshStale: RefreshStaleSources,
     profile: Profile,
     guide: GuideNow,
+    reminders: ReminderStore,
 ) : ViewModel() {
     private val refresh = MutableStateFlow<Operation>(Operation.Idle)
 
@@ -82,8 +90,9 @@ public class HomeViewModel(
             ) { (recent, _), favorites -> recent to favorites },
             watch.continueWatching(),
             refresh,
-        ) { events, (recent, favorites), unfinished, refresh ->
-            HomeUiState(loaded = true, events, unfinished, recent, favorites, refresh)
+            combine(reminders.reminders(), minuteTicks(clock)) { all, now -> all.filter { it.endMillis > now } },
+        ) { events, (recent, favorites), unfinished, refresh, reminded ->
+            HomeUiState(loaded = true, events, unfinished, recent, favorites, refresh, reminded)
         }.stateIn(
             viewModelScope,
             // An old Home would flash by, and take focus to things about to vanish.
