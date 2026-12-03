@@ -447,6 +447,7 @@ class ScreensTest : RemoteTest() {
                 onCatchUp = { _, _ -> },
                 onReload = {},
                 onFailed = {},
+                videoOptions = VideoOptions(),
             )
         }
         press(listOf(ok, right))
