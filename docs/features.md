@@ -1,0 +1,47 @@
+# Features
+
+Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what changed in each release.
+
+## Sign-in and profiles
+
+- Sign in with Xtream, an M3U link, or a Stalker/MAG portal. HTTPS is tried first when you don't give a scheme.
+- Type on the TV, or scan a QR code and type on your phone.
+- Profiles, each with its own favorites, history, countries, teams and reminders, and several sources per profile.
+- Pick the countries and themes you watch; everything else is hidden.
+
+## Live TV
+
+- One row per channel, with its qualities together and automatic fallback when one fails.
+- Channel up and down, automatic reconnect, and a choice of fast or stable start.
+- A channel list inside the player, with what's on each channel, so changing channel doesn't stop the picture.
+- Back to the last channel with one button, or the remote's last-channel key.
+- A choice of language and subtitles, kept from one channel to the next.
+
+## Guide
+
+- What's on now and later, by favorites or country, and what's on now in lists and the player.
+- Reminders: pick a later programme, and a card offers its channel when it starts, over whatever is on screen.
+- More guides per source, by XMLTV address, to fill in channels the provider's guide lacks.
+
+## Catch-up
+
+- Watch recorded programmes of the past days, with Xtream or an M3U playlist that says where they are.
+
+## Players
+
+- A picture that's whole, fills the screen or is stretched, for channels whose shape isn't your TV's.
+- Sound in AC-3, E-AC-3, DTS and MP2, even on TVs that can't decode it themselves.
+- Matches the TV's refresh rate to the video, such as 50 Hz for European sport, on boxes that can switch it.
+
+## Movies and shows
+
+- For Xtream: browse, search, resume, go on to the next episode, and choose audio and subtitles.
+
+## Sports
+
+- What's live, later today and upcoming, on which channels, with your teams first.
+
+## Everywhere
+
+- A sidebar of places: Search, Home, Live TV, Guide, Sports, Movies, Shows, Library and Settings.
+- Search, favorites and recently watched.
