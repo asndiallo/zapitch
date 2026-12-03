@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.zapitch.domain.model.CategoryGroup
 import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.Fixture
+import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
@@ -47,6 +49,7 @@ import app.zapitch.presentation.sports.TeamChoice
 import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.PlayerScreen
+import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.ondemand.SeekSteps
 import app.zapitch.tv.player.ondemand.UpNextCard
 import app.zapitch.tv.player.ondemand.WatchScreen
@@ -62,6 +65,7 @@ import app.zapitch.tv.ui.source.SourceEditorScreen
 import app.zapitch.tv.ui.sports.FixtureScreen
 import app.zapitch.tv.ui.sports.fixtureRows
 import app.zapitch.tv.ui.sports.icon
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -321,6 +325,7 @@ class ScreensTest : RemoteTest() {
             onNext = { events += "next" },
             onReload = {},
             onExit = { events += "exit" },
+            videoOptions = VideoOptions(),
             onEpisode = { events += it.name },
         )
     }
@@ -408,11 +413,16 @@ class ScreensTest : RemoteTest() {
                 PlayerUiState(Station("Channel 1", variants, variants[0]), variants[0]),
                 onNext = { events += "up" },
                 onPrevious = { events += "down" },
+                onLastChannel = { events += "last" },
                 onQuality = { events += it.name },
                 onToggleFavorite = { events += "star" },
+                channels = flowOf(emptyList()),
+                onChoose = {},
+                onToggleFavoriteOf = {},
                 onCatchUp = { _, recorded -> events += "catch up ${recorded.name}" },
                 onReload = {},
                 onFailed = {},
+                videoOptions = VideoOptions(),
             )
         }
         press(listOf(ok))
@@ -424,6 +434,72 @@ class ScreensTest : RemoteTest() {
         assertEquals(listOf("star", "catch up Channel 2", "Channel 2"), events)
         press(listOf(up, down))
         assertEquals(listOf("up", "down"), events.takeLast(2))
+    }
+
+    @Test
+    fun theLastChannelIsOneButtonOrOneKeyAway() {
+        val station = Station("Channel 1", listOf(channel(1)), channel(1))
+        var state by mutableStateOf(PlayerUiState(station, channel(1)))
+        show {
+            PlayerScreen(
+                state,
+                onNext = {},
+                onPrevious = {},
+                onLastChannel = { events += "last" },
+                onQuality = {},
+                onToggleFavorite = {},
+                channels = flowOf(emptyList()),
+                onChoose = {},
+                onToggleFavoriteOf = {},
+                onCatchUp = { _, _ -> },
+                onReload = {},
+                onFailed = {},
+                videoOptions = VideoOptions(),
+            )
+        }
+        press(listOf(ok, right))
+        // Nothing to go back to yet, so there's no button for it.
+        assertFocused("Add to favorites")
+        state = state.copy(last = Station("Channel 9", listOf(channel(9)), channel(9)))
+        press(listOf(right))
+        assertFocused("Back to Channel 9")
+        press(listOf(ok))
+        press(listOf(Key.LastChannel))
+        assertEquals(listOf("last", "last"), events)
+    }
+
+    @Test
+    fun theChannelListOpensOnThePlayingChannelAndUpAndDownMoveInIt() {
+        val items = stations(4)
+        show {
+            PlayerScreen(
+                PlayerUiState(items[1].station, channel(2)),
+                onNext = { events += "up" },
+                onPrevious = { events += "down" },
+                onLastChannel = {},
+                onQuality = {},
+                onToggleFavorite = {},
+                channels = flowOf(items),
+                onChoose = { events += "chose ${it.name}" },
+                onToggleFavoriteOf = {},
+                onCatchUp = { _, _ -> },
+                onReload = {},
+                onFailed = {},
+                videoOptions = VideoOptions(),
+            )
+        }
+        press(listOf(ok, left))
+        assertFocused("Channels")
+        press(listOf(ok))
+        assertFocused("Channel 2")
+        press(listOf(down))
+        assertFocused("Channel 3")
+        assertEquals(emptyList<String>(), events)
+        pressBack()
+        // Back to the button that opened it.
+        assertFocused("Channels")
+        press(listOf(ok, up, ok))
+        assertEquals(listOf("chose Channel 1"), events)
     }
 
     @Test
@@ -560,11 +636,16 @@ class ScreensTest : RemoteTest() {
                 PlayerUiState(Station("Channel 1", listOf(channel(1)), channel(1)), channel(1)),
                 onNext = {},
                 onPrevious = {},
+                onLastChannel = { events += "last" },
                 onQuality = {},
                 onToggleFavorite = { events += "star" },
+                channels = flowOf(emptyList()),
+                onChoose = {},
+                onToggleFavoriteOf = {},
                 onCatchUp = { _, _ -> },
                 onReload = {},
                 onFailed = {},
+                videoOptions = VideoOptions(),
             )
         }
         press(listOf(ok))

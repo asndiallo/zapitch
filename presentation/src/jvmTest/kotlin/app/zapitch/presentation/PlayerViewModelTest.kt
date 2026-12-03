@@ -1,7 +1,9 @@
 package app.zapitch.presentation
 
+import androidx.lifecycle.viewModelScope
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.PlaybackSettings
+import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.ProviderException
 import app.zapitch.domain.model.StreamLocation
 import app.zapitch.domain.playback.PlaybackFailure
@@ -9,7 +11,10 @@ import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.presentation.common.UiError
 import app.zapitch.presentation.player.LastPlayed
 import app.zapitch.presentation.player.PlayerViewModel
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -74,6 +79,102 @@ internal class PlayerViewModelTest : ViewModelTest() {
             advanceUntilIdle()
             assertEquals(listOf(3L, 1L, 3L, 2L), world.catalog.watched)
             assertEquals(2, lastPlayed.channel.value?.id)
+        }
+
+    private fun PlayerViewModel.playing() =
+        state.value.channel
+            ?.key
+            ?.id
+
+    @Test
+    fun goesBackToTheChannelBeforeAndForthAgain() =
+        test {
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            assertNull(viewModel.state.value.last)
+            viewModel.backToLast()
+            assertEquals(1, viewModel.playing())
+            viewModel.next()
+            assertEquals(
+                "Channel 1",
+                viewModel.state.value.last
+                    ?.name,
+            )
+            viewModel.backToLast()
+            assertEquals(1, viewModel.playing())
+            viewModel.backToLast()
+            assertEquals(2, viewModel.playing())
+        }
+
+    @Test
+    fun startsFromTheNewestOtherRecentChannelAndZapsOnInItsList() =
+        test {
+            world.catalog.markWatched(testKey(3), 1)
+            world.catalog.markWatched(testKey(1), 2)
+            world.catalog.markWatched(testKey(2), 3)
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            assertEquals(
+                "Channel 2",
+                viewModel.state.value.last
+                    ?.name,
+            )
+            viewModel.backToLast()
+            assertEquals(2, viewModel.playing())
+            // Recent was 2, 1, 3 when the player opened; in the category, 1 is before 2.
+            viewModel.previous()
+            assertEquals(3, viewModel.playing())
+            viewModel.backToLast()
+            assertEquals(2, viewModel.playing())
+        }
+
+    @Test
+    fun theChannelListIsTheListBeingZappedWithStarsAndWhatsOn() =
+        test {
+            val guided = FakeWorld((1L..3L).map { testChannel(it).copy(guideId = "c$it") })
+            guided.guide.programmes.value =
+                mapOf("c2" to listOf(Programme("News", null, guided.now - 1, guided.now + 60_000)))
+            guided.catalog.setFavorite(testKey(3), true)
+            val viewModel = viewModel(firstId = 1, from = guided)
+            runCurrent()
+            val items = viewModel.channels.first { list -> list.any { it.now != null } }
+            assertEquals(listOf("Channel 1", "Channel 2", "Channel 3"), items.map { it.station.name })
+            assertEquals(listOf(null, "News", null), items.map { it.now?.title })
+            assertEquals(listOf(false, false, true), items.map { it.favorite })
+            // Its guide checks what's on every minute for as long as it lives, so the test would never end.
+            viewModel.viewModelScope.cancel()
+        }
+
+    @Test
+    fun aChannelChosenFromTheListPlaysAndTheOneBeforeIsTheLast() =
+        test {
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            val third = viewModel.channels.first { it.isNotEmpty() }[2].station
+            viewModel.choose(third)
+            assertEquals(3, viewModel.playing())
+            assertEquals(
+                "Channel 1",
+                viewModel.state.value.last
+                    ?.name,
+            )
+            // The one already playing isn't restarted.
+            viewModel.choose(third)
+            advanceUntilIdle()
+            assertEquals(listOf(1L, 3L), world.catalog.watched)
+            viewModel.next()
+            assertEquals(1, viewModel.playing())
+        }
+
+    @Test
+    fun anyChannelInTheListCanBeStarred() =
+        test {
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            viewModel.toggleFavorite(viewModel.channels.first { it.isNotEmpty() }[1].station)
+            advanceUntilIdle()
+            assertEquals(listOf(false, true, false), viewModel.channels.first().map { it.favorite })
+            assertEquals(false, viewModel.state.value.favorite)
         }
 
     @Test

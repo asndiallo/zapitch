@@ -131,6 +131,12 @@
     <string name="all_sports">All</string>
     <string name="for_you">For you</string>
     <string name="on_now">On now</string>
+    <string name="starts_at">Starts at %1$s</string>
+    <string name="remind_me">Remind me</string>
+    <string name="cancel_reminder">Cancel reminder</string>
+    <string name="watch_channel">Watch channel</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="reminders">Reminders</string>
     <string name="about_time">~%s</string>
     <string name="time_unclear">The provider didn\'t say which time zone, so this may be off by an hour or more</string>
     <string name="no_fixtures">Nothing here right now. Try All, or check which countries you show.</string>
@@ -160,6 +166,7 @@
     <string name="quality_unstated">Standard</string>
     <string name="group_qualities">Group qualities of a channel</string>
     <string name="autoplay_next">Next episode on its own</string>
+    <string name="back_to_channel">Back to %1$s</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="loading_channels">Loading channels…</string>
@@ -169,6 +176,11 @@
     <string name="buffering_fast">Fast</string>
     <string name="buffering_balanced">Balanced</string>
     <string name="buffering_stable">Most stable</string>
+    <string name="picture">Picture</string>
+    <string name="picture_whole">Whole</string>
+    <string name="picture_fill">Fill the screen</string>
+    <string name="picture_stretch">Stretch</string>
+    <string name="match_frame_rate">Match frame rate</string>
     <string name="stream_type">Stream type</string>
     <string name="stream_mpeg_ts" translatable="false">MPEG-TS</string>
     <string name="stream_hls" translatable="false">HLS</string>

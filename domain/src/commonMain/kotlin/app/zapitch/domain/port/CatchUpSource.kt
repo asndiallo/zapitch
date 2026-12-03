@@ -10,12 +10,12 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /** What providers record of their channels. */
 public interface CatchUpSource {
-    /** What can be watched again, in no particular order. */
+    /** What can be watched again, in no particular order, or null if the provider doesn't list it: then the guide does. */
     @Throws(ProviderException::class, CancellationException::class)
     public suspend fun recordings(
         account: ProviderAccount,
         stream: StreamSpec,
-    ): List<Programme>
+    ): List<Programme>?
 
     /** Ask again for each start, because a location can expire. */
     @Throws(ProviderException::class, CancellationException::class)
@@ -24,5 +24,6 @@ public interface CatchUpSource {
         stream: StreamSpec,
         programme: Programme,
         format: StreamFormat,
+        nowMillis: Long,
     ): StreamLocation
 }

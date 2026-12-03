@@ -38,10 +38,12 @@ class LivePlayer(
 
     val player: ExoPlayer =
         ExoPlayer
-            .Builder(context)
+            .Builder(context, renderers(context))
             .setLoadControl(loadControl(buffering))
             .build()
             .also { it.addListener(this) }
+
+    val tracks = TrackChoice(player)
 
     /** Plays [location]. Unless it answers a reconnect, it starts with a full set of attempts. */
     fun open(location: StreamLocation) {

@@ -95,9 +95,17 @@ internal fun LiveControls(
     favorite: Boolean,
     guide: NowNext,
     starFocus: FocusRequester,
+    listFocus: FocusRequester,
+    onChannels: () -> Unit,
     onToggleFavorite: () -> Unit,
+    /** The channel watched before, if any. */
+    last: Station?,
+    onLastChannel: () -> Unit,
     /** Null when the channel isn't recorded. */
     onCatchUp: (() -> Unit)?,
+    tracksFocus: FocusRequester,
+    /** Null when there's nothing to choose between. */
+    onTracks: (() -> Unit)?,
     onQuality: (Channel) -> Unit,
 ) = PlayerFrame(
     top = { StationTitle(station, playing) },
@@ -108,12 +116,33 @@ internal fun LiveControls(
             horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
         ) {
             IconAction(
+                R.drawable.ic_list,
+                stringResource(R.string.channels),
+                onChannels,
+                Modifier.focusRequester(listFocus),
+            )
+            IconAction(
                 if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
                 stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite),
                 onToggleFavorite,
                 Modifier.focusRequester(starFocus),
             )
+            last?.let {
+                IconAction(
+                    R.drawable.ic_swap,
+                    stringResource(R.string.back_to_channel, it.name),
+                    onLastChannel,
+                )
+            }
             onCatchUp?.let { IconAction(R.drawable.ic_history, stringResource(R.string.catch_up), it) }
+            onTracks?.let {
+                IconAction(
+                    R.drawable.ic_subtitles,
+                    stringResource(R.string.audio_and_subtitles),
+                    it,
+                    Modifier.focusRequester(tracksFocus),
+                )
+            }
             if (station.variants.size > 1) {
                 Box(Modifier.height(52.dp), contentAlignment = Alignment.CenterStart) {
                     Segments(

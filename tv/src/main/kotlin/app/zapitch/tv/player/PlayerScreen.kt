@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,37 +28,61 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.Channel
+import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.presentation.catchup.recorded
+import app.zapitch.presentation.common.StationItem
 import app.zapitch.presentation.player.PlayerUiState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 
 private const val INFO_MILLIS = 4_000L
 
 /** Someone choosing a button needs longer than someone reading a name. */
 private const val CHOOSING_MILLIS = 8_000L
 
+/** Of the screen's width: names and what's on stay readable, and the picture stays in view beside it. */
+private const val LIST_WIDTH = 0.45f
+
+/** What can open beside the picture. Up and down move in it rather than change channel. */
+private enum class Aside { Channels, Tracks }
+
 @Composable
 fun PlayerScreen(
     state: PlayerUiState,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    onLastChannel: () -> Unit,
     onQuality: (Channel) -> Unit,
     onToggleFavorite: () -> Unit,
+    channels: Flow<List<StationItem>>,
+    onChoose: (Station) -> Unit,
+    onToggleFavoriteOf: (Station) -> Unit,
     onCatchUp: (Station, Channel) -> Unit,
     onReload: () -> Unit,
     onFailed: (PlaybackFailure) -> Unit,
+    videoOptions: VideoOptions,
 ) {
     val player = rememberLivePlayer(state.buffering, onReload)
     var keyPresses by remember { mutableIntStateOf(0) }
     var visible by remember { mutableStateOf(true) }
     var inControls by remember { mutableStateOf(false) }
+    var aside by remember { mutableStateOf<Aside?>(null) }
+
+    // Leaving a panel goes back to the button that opened it.
+    var backFrom by remember { mutableStateOf<Aside?>(null) }
     val video = remember { FocusRequester() }
     val star = remember { FocusRequester() }
+    val buttons = remember { Aside.entries.associateWith { FocusRequester() } }
     val openControls = {
         visible = true
         inControls = true
+    }
+    val open = { panel: Aside ->
+        visible = false
+        inControls = false
+        aside = panel
     }
 
     LaunchedEffect(player, state.stream) {
@@ -70,14 +95,26 @@ fun PlayerScreen(
         visible = false
         inControls = false
     }
-    LaunchedEffect(inControls) {
+    LaunchedEffect(inControls, aside) {
+        if (aside != null) return@LaunchedEffect
         // The controls are there from the next frame on.
         if (inControls) withFrameNanos {}
-        if (inControls) star.requestFocus() else video.requestFocus()
+        val from = backFrom
+        when {
+            !inControls -> video.requestFocus()
+            from != null -> buttons.getValue(from).requestFocus()
+            else -> star.requestFocus()
+        }
+        backFrom = null
     }
     BackHandler(enabled = inControls) {
         visible = false
         inControls = false
+    }
+    BackHandler(enabled = aside != null) {
+        backFrom = aside
+        aside = null
+        openControls()
     }
 
     Box(
@@ -86,11 +123,17 @@ fun PlayerScreen(
             .background(Color.Black)
             // Before the controls, so changing channel works from them too.
             .onPreviewKeyEvent { event ->
+                if (aside != null) return@onPreviewKeyEvent false
                 val key = event.nativeKeyEvent
                 val step =
                     when (key.keyCode) {
                         KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_DPAD_UP -> onNext
+
                         KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_DPAD_DOWN -> onPrevious
+
+                        // Remotes with number keys often have one for this.
+                        KeyEvent.KEYCODE_LAST_CHANNEL -> onLastChannel
+
                         else -> null
                     }
                 if (key.action == KeyEvent.ACTION_DOWN) {
@@ -103,7 +146,7 @@ fun PlayerScreen(
                 step != null
             },
     ) {
-        VideoSurface(player?.player)
+        VideoSurface(player?.player, videoOptions)
         Box(
             Modifier
                 .fillMaxSize()
@@ -119,6 +162,12 @@ fun PlayerScreen(
                     sideways
                 }.focusable(),
         )
+        val tracks =
+            player
+                ?.tracks
+                ?.tracks
+                ?.collectAsStateWithLifecycle()
+                ?.value ?: PlayerTracks()
         player?.let {
             val status by it.status.collectAsStateWithLifecycle()
             LaunchedEffect(status) { (status as? PlaybackStatus.Failed)?.let { failed -> onFailed(failed.failure) } }
@@ -126,14 +175,38 @@ fun PlayerScreen(
         }
         val station = state.station
         val channel = state.channel
-        if (visible && station != null && channel != null) {
+        if (aside == Aside.Channels && station != null) {
+            ChannelList(
+                channels = channels,
+                playing = station,
+                onChoose = {
+                    aside = null
+                    onChoose(it)
+                },
+                onToggleFavorite = onToggleFavoriteOf,
+                modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth(LIST_WIDTH),
+            )
+        } else if (aside == Aside.Tracks && player != null) {
+            TracksPanel(
+                tracks = tracks,
+                onAudio = player.tracks::select,
+                onSubtitles = { it?.let(player.tracks::select) ?: player.tracks.disableSubtitles() },
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        } else if (visible && station != null && channel != null) {
             LiveControls(
                 station = station,
                 playing = channel,
                 favorite = state.favorite,
                 guide = state.guide,
                 starFocus = star,
+                listFocus = buttons.getValue(Aside.Channels),
+                onChannels = { open(Aside.Channels) },
+                tracksFocus = buttons.getValue(Aside.Tracks),
+                onTracks = if (tracks.offersChoice) ({ open(Aside.Tracks) }) else null,
                 onToggleFavorite = onToggleFavorite,
+                last = state.last,
+                onLastChannel = onLastChannel,
                 onCatchUp = station.recorded(channel)?.let { recorded -> { onCatchUp(station, recorded) } },
                 onQuality = onQuality,
             )

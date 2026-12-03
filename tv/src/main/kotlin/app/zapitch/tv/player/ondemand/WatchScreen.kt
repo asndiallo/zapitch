@@ -27,10 +27,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.zapitch.domain.model.Episode
+import app.zapitch.domain.model.PictureFit
 import app.zapitch.presentation.ondemand.UpNext
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
+import app.zapitch.tv.player.TracksPanel
+import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.VideoSurface
 import app.zapitch.tv.player.onOk
 import app.zapitch.tv.ui.theme.screenMargin
@@ -49,6 +52,7 @@ fun WatchScreen(
     onNext: () -> Unit,
     onReload: () -> Unit,
     onExit: () -> Unit,
+    videoOptions: VideoOptions,
     onEpisode: (Episode) -> Unit = {},
 ) {
     val player = rememberOnDemandPlayer(onReload, onEnded, onProgress)
@@ -66,7 +70,7 @@ fun WatchScreen(
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        VideoSurface(player?.player)
+        VideoSurface(player?.player, videoOptions)
         if (player != null) WatchOverlay(state, player, onNext, onEpisode, onExit)
     }
 }
@@ -81,7 +85,7 @@ private fun WatchOverlay(
 ) {
     val status by player.status.collectAsStateWithLifecycle()
     val paused by player.paused.collectAsStateWithLifecycle()
-    val tracks by player.tracks.collectAsStateWithLifecycle()
+    val tracks by player.tracks.tracks.collectAsStateWithLifecycle()
     var position by remember { mutableLongStateOf(0) }
     var seekTarget by remember { mutableStateOf<Long?>(null) }
     var visible by remember { mutableStateOf(true) }
@@ -266,8 +270,8 @@ private fun WatchOverlay(
         if (choosingTracks) {
             TracksPanel(
                 tracks = tracks,
-                onAudio = player::select,
-                onSubtitles = { it?.let(player::select) ?: player.disableSubtitles() },
+                onAudio = player.tracks::select,
+                onSubtitles = { it?.let(player.tracks::select) ?: player.tracks.disableSubtitles() },
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
         }

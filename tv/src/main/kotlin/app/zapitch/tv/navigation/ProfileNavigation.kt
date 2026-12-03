@@ -3,11 +3,15 @@ package app.zapitch.tv.navigation
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -16,14 +20,18 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.Profile
+import app.zapitch.domain.model.Reminder
 import app.zapitch.presentation.groups.GroupsViewModel
 import app.zapitch.presentation.player.PlayerViewModel
 import app.zapitch.presentation.profile.ProfileEditorViewModel
+import app.zapitch.presentation.reminder.ReminderViewModel
 import app.zapitch.presentation.sports.FixtureViewModel
 import app.zapitch.tv.di.AppContainer
+import app.zapitch.tv.di.ProfileServices
 import app.zapitch.tv.player.PlayerScreen
 import app.zapitch.tv.ui.groups.GroupsScreen
 import app.zapitch.tv.ui.profile.ProfileEditorScreen
+import app.zapitch.tv.ui.reminder.ReminderBanner
 import app.zapitch.tv.ui.sports.FixtureScreen
 
 @Composable
@@ -41,6 +49,51 @@ fun ProfileNavigation(
         }
     val goBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
 
+    Box(Modifier.fillMaxSize()) {
+        ProfileScreens(container, services, profile, canSwitch, onSwitchProfile, backStack, goBack)
+        Reminders(container, services, profile, onWatch = { backStack.watch(reminded(it)) })
+    }
+}
+
+/** In place of a channel being watched, rather than on top of it, so Back leads where the user came from. */
+internal fun MutableList<Route>.watch(player: Route.Player) {
+    if (lastOrNull() is Route.Player) removeAt(lastIndex)
+    add(player)
+}
+
+@Composable
+private fun Reminders(
+    container: AppContainer,
+    services: ProfileServices,
+    profile: Profile,
+    onWatch: (Reminder) -> Unit,
+) {
+    val viewModel =
+        viewModel(key = "reminders-${profile.id.value}") { ReminderViewModel(services.reminders, container.clock) }
+    val due by viewModel.due.collectAsStateWithLifecycle()
+    due?.let {
+        ReminderBanner(
+            it,
+            nowMillis = container.clock.epochMillis(),
+            onWatch = { reminder ->
+                viewModel.answer(reminder)
+                onWatch(reminder)
+            },
+            onDismiss = viewModel::answer,
+        )
+    }
+}
+
+@Composable
+private fun ProfileScreens(
+    container: AppContainer,
+    services: ProfileServices,
+    profile: Profile,
+    canSwitch: Boolean,
+    onSwitchProfile: () -> Unit,
+    backStack: SnapshotStateList<Route>,
+    goBack: () -> Unit,
+) {
     NavDisplay(
         backStack = backStack,
         onBack = { goBack() },
@@ -139,11 +192,16 @@ fun ProfileNavigation(
                         state = state,
                         onNext = viewModel::next,
                         onPrevious = viewModel::previous,
+                        onLastChannel = viewModel::backToLast,
                         onQuality = viewModel::chooseQuality,
                         onToggleFavorite = viewModel::toggleFavorite,
+                        channels = viewModel.channels,
+                        onChoose = viewModel::choose,
+                        onToggleFavoriteOf = viewModel::toggleFavorite,
                         onCatchUp = { station, channel -> backStack.add(Route.CatchUp(station.name, channel)) },
                         onReload = viewModel::reload,
                         onFailed = viewModel::onFailed,
+                        videoOptions = container.video(),
                     )
                 }
             },

@@ -22,6 +22,7 @@ import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Season
 import app.zapitch.domain.model.Source
 import app.zapitch.domain.model.SourceId
@@ -47,6 +48,7 @@ import app.zapitch.domain.port.GuideReader
 import app.zapitch.domain.port.OnDemandSource
 import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileStore
+import app.zapitch.domain.port.ReminderStore
 import app.zapitch.domain.port.SourceStore
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.port.TitleWriter
@@ -95,6 +97,7 @@ internal class FakeWorld(
     val clock = Clock { now }
     val guide = FakeGuide()
     val guideNow = GuideNow(guide, clock)
+    val reminders = FakeReminders()
     val settings = FakeSettings()
     val observeStations = ObserveStations(catalog, catalog, settings)
     val refresh = RefreshSource(provider, catalog, vault, clock)
@@ -193,6 +196,24 @@ internal class FakeGuideAddresses : GuideAddresses {
     }
 }
 
+internal class FakeReminders : ReminderStore {
+    val all = MutableStateFlow(emptyList<Reminder>())
+
+    override fun reminders(): Flow<List<Reminder>> = all
+
+    override suspend fun add(reminder: Reminder) {
+        all.value = (all.value.filterNot { it.sameAs(reminder) } + reminder).sortedBy { it.startMillis }
+    }
+
+    override suspend fun remove(reminder: Reminder) {
+        all.value = all.value.filterNot { it.sameAs(reminder) }
+    }
+
+    override suspend fun removeEnded(atMillis: Long) {
+        all.value = all.value.filter { it.endMillis > atMillis }
+    }
+}
+
 internal class FakeVault : AccountVault {
     val accounts = mutableMapOf<SourceId, ProviderAccount>()
 
@@ -230,6 +251,10 @@ internal class FakeCatalog(
     override fun channels(query: ChannelQuery): Flow<List<Channel>> {
         if (query is ChannelQuery.Search) searches += query.text
         return combine(channels, favorites, recent) { all, favorite, _ ->
+            // Newest first, as the database lists them.
+            if (query == ChannelQuery.Recent) {
+                return@combine watched.asReversed().distinct().mapNotNull { id -> all.firstOrNull { it.key.id == id } }
+            }
             all.filter {
                 when (query) {
                     is ChannelQuery.InCategory -> query.category == testCategory

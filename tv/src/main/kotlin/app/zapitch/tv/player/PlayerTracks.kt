@@ -1,4 +1,4 @@
-package app.zapitch.tv.player.ondemand
+package app.zapitch.tv.player
 
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -14,6 +14,8 @@ data class PlayerTrack(
     val index: Int,
     val label: String,
     val selected: Boolean,
+    /** An IETF tag, if the stream says. */
+    val language: String? = null,
 )
 
 /** The audio and subtitles of a file that this device can play. */
@@ -41,12 +43,14 @@ data class PlayerTracks(
         ): List<PlayerTrack> =
             tracks.groups.filter { it.type == type }.flatMap { group ->
                 (0 until group.length).filter(group::isTrackSupported).map { index ->
+                    val format = group.getTrackFormat(index)
                     PlayerTrack(
                         type = type,
                         group = group.mediaTrackGroup,
                         index = index,
-                        label = label(group.getTrackFormat(index)),
+                        label = label(format),
                         selected = group.isTrackSelected(index),
+                        language = format.language?.takeIf { it != C.LANGUAGE_UNDETERMINED },
                     )
                 }
             }

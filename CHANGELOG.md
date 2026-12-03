@@ -11,9 +11,35 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Guide
 
+- Reminders. OK on a later programme in the guide offers to remind you, or to watch its channel now; a bell marks it.
+  When it's about to start, a card shows over whatever is on screen, the player included, with a button to watch it.
+  Upcoming reminders are on Home. Each profile has its own, and they work while Zapitch is open: one that came due
+  while it was closed shows on opening if the programme is still on.
 - A source can have more guides besides its provider's, added by address in Edit source. They fill in the channels the
   provider's guide lacks, each channel from the first guide that has it. A guide that fails to download doesn't hold
   back the others.
+
+### Players
+
+- Channels, films and episodes with AC-3, E-AC-3, DTS or MP2 sound play with sound on TVs and boxes that can't decode it
+  themselves, where they used to be silent.
+- Settings, Playback, Picture: show the whole picture with bars, fill the screen by cropping its edges, or stretch it.
+  For channels and films whose shape isn't the TV's, such as 4:3 channels with bars on all sides.
+- Settings, Playback, Match frame rate: the screen switches to a refresh rate that suits what's playing, such as 50 Hz
+  for European channels and sport, so motion doesn't judder. Off unless turned on, because the screen goes dark for a
+  moment as it switches. Shown only on boxes whose TV can change rate; TVs with Google TV built in pace video themselves.
+- A button in the live player goes back to the channel watched before, and the remote's last-channel key does too.
+  Pressed again, it comes back. On opening a channel, it goes to the one watched last, from whichever list.
+- The live player has a channel list: the list being zapped through, beside the picture, with what's on each channel.
+  It opens on the channel playing; OK plays another, and Back returns to the button.
+- Live channels with more than one language or with subtitles have a button to choose them, as films do. The language
+  chosen carries on to the next channel, and in films to the next episode.
+
+### Catch-up
+
+- Recorded programmes from M3U playlists that say where they are, with the catch-up tags Kodi and TiviMate read
+  (`catchup`, `catchup-source`, `catchup-days`, `timeshift`), on each channel or once for the whole playlist. They're
+  listed from the playlist's guide.
 
 ## [0.2.0] - 2026-12-01
 

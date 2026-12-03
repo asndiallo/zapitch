@@ -10,7 +10,7 @@ having the right to watch what it offers.
 | | |
 |---|---|
 | ![Home, with a followed team's match, what to continue and recent channels](docs/screenshots/home.jpg) | ![Live TV, with countries, categories and what each channel shows now](docs/screenshots/live.jpg) |
-| ![The guide, a grid of channels and times](docs/screenshots/guide.jpg) | ![A live channel with what's on, a star and its qualities](docs/screenshots/live-player.jpg) |
+| ![The guide, a grid of channels and times](docs/screenshots/guide.jpg) | ![A live channel with what's on, its channel list, a star, a way back to the last channel and its qualities](docs/screenshots/live-player.jpg) |
 | ![Movies, with categories and posters](docs/screenshots/movies.jpg) | ![A show, with seasons and episodes](docs/screenshots/show.jpg) |
 | ![The player, with next episode selected](docs/screenshots/player.jpg) | ![Sports, with a match of a followed team](docs/screenshots/sports.jpg) |
 
@@ -26,12 +26,19 @@ Everything shown is invented. The video is [Big Buck Bunny](https://peach.blende
 - One row per channel, with its qualities together and automatic fallback when one fails
 - Movies and shows (Xtream), with search, resume, next episode, audio and subtitle choice
 - Guide: what's on now and later, by favorites or country, and what's on now in lists and the player
+- Reminders: pick a later programme in the guide, and a card offers its channel when it starts, over whatever is on screen
 - More guides per source (XMLTV addresses) to fill in channels the provider's guide lacks
-- Catch-up (Xtream): watch recorded programmes of the past days
+- Catch-up: watch recorded programmes of the past days, with Xtream or an M3U playlist that says where they are
 - Sports finder: what's live, later today and upcoming, on which channels, with your teams first
 - A sidebar of places: Search, Home, Live TV, Guide, Sports, Movies, Shows, Library and Settings
 - Search, favorites and recently watched
 - Channel up/down, automatic reconnect, and a choice of fast or stable start
+- A picture that's whole, fills the screen or is stretched, for channels whose shape isn't your TV's
+- Sound in AC-3, E-AC-3, DTS and MP2 even on TVs that can't decode it themselves
+- Matches the TV's refresh rate to the video, such as 50 Hz for European sport, on boxes that can switch it
+- Back to the last channel with one button, or the remote's last-channel key
+- A channel list inside the player, with what's on each channel, so changing channel doesn't stop the picture
+- Choice of language and subtitles on live channels too, kept from one channel to the next
 
 ## Privacy
 

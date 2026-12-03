@@ -1,0 +1,78 @@
+package app.zapitch.tv
+
+import android.graphics.SurfaceTexture
+import android.view.Surface
+import androidx.core.net.toUri
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.zapitch.tv.player.PlayerTracks
+import app.zapitch.tv.player.TrackChoice
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.concurrent.atomic.AtomicReference
+
+/** Real clips through ExoPlayer, each with English and French sound. */
+@RunWith(AndroidJUnit4::class)
+class TrackChoiceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+
+    private fun clip(name: String): MediaItem {
+        val file = File(context.cacheDir, name)
+        instrumentation.context.assets.open("video/$name").use { input ->
+            file.outputStream().use { input.copyTo(it) }
+        }
+        return MediaItem.fromUri(file.toUri())
+    }
+
+    private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
+
+    private fun TrackChoice.awaitSound(): PlayerTracks {
+        val found = AtomicReference<PlayerTracks>()
+        repeat(150) {
+            onMain { tracks.value.takeIf { it.audio.size == 2 }?.let(found::set) }
+            found.get()?.let { return it }
+            Thread.sleep(100)
+        }
+        error("No sound tracks")
+    }
+
+    private fun PlayerTracks.selectedSound() = audio.single { it.selected }.label.substringBefore(" ")
+
+    @Test
+    fun aChosenLanguageCarriesOnToTheNextChannel() {
+        lateinit var player: ExoPlayer
+        lateinit var choice: TrackChoice
+        val texture = SurfaceTexture(false)
+        val surface = Surface(texture)
+        onMain {
+            player = ExoPlayer.Builder(context).build()
+            player.setVideoSurface(surface)
+            choice = TrackChoice(player)
+            player.setMediaItem(clip("languages-a.ts"))
+            player.prepare()
+        }
+        val first = choice.awaitSound()
+        assertEquals("English", first.selectedSound())
+        onMain { choice.select(first.audio.single { it.label.startsWith("French") }) }
+        repeat(50) {
+            if (choice.awaitSound().selectedSound() == "French") return@repeat
+            Thread.sleep(100)
+        }
+        assertEquals("French", choice.awaitSound().selectedSound())
+        // Another stream, so the choice of a track in the first one can't apply: only the language can.
+        onMain {
+            player.setMediaItem(clip("languages-b.ts"))
+            player.prepare()
+        }
+        Thread.sleep(500)
+        assertEquals("French", choice.awaitSound().selectedSound())
+        onMain { player.release() }
+        surface.release()
+        texture.release()
+    }
+}
