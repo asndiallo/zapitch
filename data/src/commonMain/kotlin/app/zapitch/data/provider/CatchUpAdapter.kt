@@ -8,15 +8,17 @@ import app.zapitch.domain.model.StreamSpec
 
 /** Recordings of one kind of provider. */
 internal interface CatchUpAdapter<A : ProviderAccount> {
+    /** Null if the provider doesn't list them, so the guide says what there is. */
     suspend fun recordings(
         account: A,
         stream: StreamSpec,
-    ): List<Programme>
+    ): List<Programme>?
 
     suspend fun locate(
         account: A,
         stream: StreamSpec,
         programme: Programme,
         format: StreamFormat,
+        nowMillis: Long,
     ): StreamLocation
 }

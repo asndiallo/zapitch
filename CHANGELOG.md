@@ -9,6 +9,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Large lists load two to three times faster, with about 40% less memory.
 
+### Catch-up
+
+- Recorded programmes from M3U playlists that say where they are, with the catch-up tags Kodi and TiviMate read
+  (`catchup`, `catchup-source`, `catchup-days`, `timeshift`), on each channel or once for the whole playlist. They're
+  listed from the playlist's guide.
+
 ## [0.2.0] - 2026-12-01
 
 A new player, and pictures in Sports.

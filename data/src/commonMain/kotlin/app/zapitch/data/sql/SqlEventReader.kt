@@ -46,6 +46,7 @@ public class SqlEventReader(
                     row.stem,
                     row.quality,
                     row.qualityRank,
+                    row.catchUp,
                 ),
             event =
                 SportsEvent(

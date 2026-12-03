@@ -39,6 +39,7 @@ internal class XtreamCatchUp(
         stream: StreamSpec,
         programme: Programme,
         format: StreamFormat,
+        nowMillis: Long,
     ): StreamLocation {
         val start = Instant.fromEpochMilliseconds(programme.startMillis).toLocalDateTime(serverZone(account))
         val minutes = (programme.endMillis - programme.startMillis + MINUTE_MILLIS - 1) / MINUTE_MILLIS

@@ -51,6 +51,7 @@ public class SqlCatalogWriter(
             stem = channel.variant?.stem,
             quality = channel.variant?.label.orEmpty(),
             qualityRank = channel.variant?.rank?.toLong() ?: 0,
+            catchUp = channel.stream.catchUp,
         )
         channel.event?.let { event ->
             queries.insertEvent(

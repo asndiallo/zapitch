@@ -90,10 +90,11 @@ public class Providers(
     override suspend fun recordings(
         account: ProviderAccount,
         stream: StreamSpec,
-    ): List<Programme> =
+    ): List<Programme>? =
         when (account) {
             is ProviderAccount.Xtream -> xtream.catchUp.recordings(account, stream)
-            is ProviderAccount.M3u, is ProviderAccount.Portal -> emptyList()
+            is ProviderAccount.M3u -> m3u.catchUp.recordings(account, stream)
+            is ProviderAccount.Portal -> emptyList()
         }
 
     override suspend fun locate(
@@ -101,10 +102,12 @@ public class Providers(
         stream: StreamSpec,
         programme: Programme,
         format: StreamFormat,
+        nowMillis: Long,
     ): StreamLocation =
         when (account) {
-            is ProviderAccount.Xtream -> xtream.catchUp.locate(account, stream, programme, format)
-            is ProviderAccount.M3u, is ProviderAccount.Portal -> throw ProviderException.UnexpectedResponse()
+            is ProviderAccount.Xtream -> xtream.catchUp.locate(account, stream, programme, format, nowMillis)
+            is ProviderAccount.M3u -> m3u.catchUp.locate(account, stream, programme, format, nowMillis)
+            is ProviderAccount.Portal -> throw ProviderException.UnexpectedResponse()
         }
 
     override suspend fun titleCategories(

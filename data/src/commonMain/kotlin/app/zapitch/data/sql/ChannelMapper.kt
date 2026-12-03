@@ -12,7 +12,22 @@ import app.zapitch.domain.model.Variant
  * queries, can go unnamed.
  */
 internal val channelOf:
-    (Long, Long, String, String?, String?, Long, String, String?, String?, Long, String?, String, Long) -> Channel =
+    (
+        Long,
+        Long,
+        String,
+        String?,
+        String?,
+        Long,
+        String,
+        String?,
+        String?,
+        Long,
+        String?,
+        String,
+        Long,
+        String?,
+    ) -> Channel =
     {
         sourceId,
         id,
@@ -27,6 +42,7 @@ internal val channelOf:
         stem,
         quality,
         qualityRank,
+        catchUp,
         ->
         Channel(
             key = ChannelKey(SourceId(sourceId), id),
@@ -34,7 +50,7 @@ internal val channelOf:
             logoUrl = logoUrl,
             guideId = guideId,
             archiveDays = archiveDays.toInt(),
-            stream = StreamSpec(streamRef, StreamHeaders(userAgent, referrer)),
+            stream = StreamSpec(streamRef, StreamHeaders(userAgent, referrer), catchUp),
             variant = stem?.let { Variant(it, quality, qualityRank.toInt()) },
         )
     }
