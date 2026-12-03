@@ -9,6 +9,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Updates:** Zapitch looks for a new release once a day and offers it on Home. Choose Update and confirm on the TV;
   the download is checked first, and you stay signed in. Settings, About can check now or turn this off.
+- **Sleep timer:** the moon button in the player stops playback after 30, 60, 90 or 120 minutes, or at the end of the
+  programme or title. A card a minute before lets you keep watching.
 
 ## [0.3.0] - 2026-12-03
 

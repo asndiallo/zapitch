@@ -55,6 +55,7 @@ import app.zapitch.presentation.guide.GuideDownloads
 import app.zapitch.presentation.guide.GuideNow
 import app.zapitch.presentation.ondemand.TitleDownloads
 import app.zapitch.presentation.pairing.PairingHost
+import app.zapitch.presentation.sleep.SleepTimer
 import app.zapitch.presentation.update.AppUpdates
 import app.zapitch.tv.R
 import app.zapitch.tv.platform.AppVersion
@@ -101,6 +102,7 @@ class AppContainer(
         }
     val fixtureBoard = FixtureBoard()
     val activeProfile = ActiveProfile()
+    val sleepTimer = SleepTimer(clock, scope)
     val pairingHost: PairingHost = LanPairingHost(pairingPage(context), io, LocalNetwork(context)::address)
 
     private val work = LargeWork()
