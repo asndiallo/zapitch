@@ -200,6 +200,9 @@
     <string name="edit_source">Edit source</string>
     <string name="source_name">Name</string>
     <string name="address">Address</string>
+    <string name="more_guides">More guides</string>
+    <string name="add_guide">Add a guide address (XMLTV)</string>
+    <string name="guide_rejected">That isn\'t a web address, or it\'s there already.</string>
     <string name="checking_source">Checking the address and loading channels…</string>
     <string name="refresh">Refresh</string>
     <string name="remove_source_confirm">Press again to erase its login and favorites</string>

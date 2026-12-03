@@ -15,6 +15,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   When it's about to start, a card shows over whatever is on screen, the player included, with a button to watch it.
   Upcoming reminders are on Home. Each profile has its own, and they work while Zapitch is open: one that came due
   while it was closed shows on opening if the programme is still on.
+- A source can have more guides besides its provider's, added by address in Edit source. They fill in the channels the
+  provider's guide lacks, each channel from the first guide that has it. A guide that fails to download doesn't hold
+  back the others.
 
 ### Players
 

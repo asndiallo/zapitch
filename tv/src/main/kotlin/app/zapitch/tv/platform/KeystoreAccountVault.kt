@@ -1,7 +1,6 @@
 package app.zapitch.tv.platform
 
 import android.content.Context
-import android.util.Base64
 import androidx.core.content.edit
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.SourceId
@@ -9,15 +8,15 @@ import app.zapitch.domain.port.AccountVault
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import org.json.JSONException
-import java.security.GeneralSecurityException
 
 /** Keeps logins encrypted on this device only. */
 class KeystoreAccountVault(
     context: Context,
     private val ioDispatcher: CoroutineDispatcher,
     preferencesName: String = "account",
-    private val cipher: KeystoreCipher = KeystoreCipher("zapitch-account"),
+    cipher: KeystoreCipher = KeystoreCipher("zapitch-account"),
 ) : AccountVault {
+    private val sealed = SealedText(cipher)
     private val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
     override suspend fun load(source: SourceId): ProviderAccount? =
@@ -31,9 +30,9 @@ class KeystoreAccountVault(
         account: ProviderAccount,
     ) {
         withContext(ioDispatcher) {
-            val encrypted = cipher.encrypt(AccountCodec.encode(account).toByteArray())
+            val encrypted = sealed.seal(AccountCodec.encode(account))
             preferences.edit(commit = true) {
-                putString(key(source), Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                putString(key(source), encrypted)
                 if (source == LEGACY_SOURCE) remove(LEGACY_LOGIN)
             }
         }
@@ -55,11 +54,7 @@ class KeystoreAccountVault(
     /** An unreadable login, for example after the keystore was reset, means signing in again. */
     private fun decrypt(stored: String): ProviderAccount? =
         try {
-            AccountCodec.decode(String(cipher.decrypt(Base64.decode(stored, Base64.NO_WRAP))))
-        } catch (_: GeneralSecurityException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
+            sealed.open(stored)?.let(AccountCodec::decode)
         } catch (_: JSONException) {
             null
         }

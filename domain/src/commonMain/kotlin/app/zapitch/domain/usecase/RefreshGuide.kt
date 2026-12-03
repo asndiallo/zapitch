@@ -6,15 +6,23 @@ import app.zapitch.domain.model.ProviderException
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.port.AccountVault
 import app.zapitch.domain.port.Clock
+import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.GuideSource
 import app.zapitch.domain.port.GuideWriter
+import app.zapitch.domain.port.XmltvSource
 
-/** Downloads guides, keeping only what can be shown: channels the user has, from now on. */
+/**
+ * Downloads guides, keeping only what can be shown: channels the user has, from now on. A source's own guide comes
+ * first; guides the user added fill in the channels it lacks, each channel from the first guide that has it, since two
+ * guides' programmes don't line up.
+ */
 public class RefreshGuide(
     private val provider: GuideSource,
     private val writer: GuideWriter,
     private val vault: AccountVault,
     private val clock: Clock,
+    private val addresses: GuideAddresses,
+    private val xmltv: XmltvSource,
     private val work: LargeWork = LargeWork(),
 ) {
     /** Those that are out of date. One failing source doesn't stop the others. */
@@ -45,12 +53,32 @@ public class RefreshGuide(
         val wanted = writer.wantedIds(source)
         val from = clock.epochMillis() - KEPT_PAST_MILLIS
         val to = clock.epochMillis() + KEPT_AHEAD_MILLIS
-        writer.begin(source)
-        provider.guide(account) { batch ->
-            val kept = batch.mapNotNull { clean(it, wanted, from, to) }
-            if (kept.isNotEmpty()) writer.add(source, kept)
+        val extras = addresses.of(source)
+        val covered = HashSet<String>()
+
+        suspend fun load(read: suspend ((List<CatalogProgramme>) -> Unit) -> Unit) {
+            val found = HashSet<String>()
+            read { batch ->
+                val kept = batch.mapNotNull { clean(it, wanted, from, to)?.takeIf { item -> item.guideId !in covered } }
+                kept.forEach { found += it.guideId }
+                if (kept.isNotEmpty()) writer.add(source, kept)
+            }
+            covered += found
         }
-        writer.finish(source, clock.epochMillis())
+        writer.begin(source)
+        load { provider.guide(account, it) }
+        // An added guide that fails, say a mistyped address, mustn't hold back the rest.
+        var failure: ProviderException? = null
+        for (address in extras) {
+            try {
+                load { xmltv.guide(address, it) }
+            } catch (e: ProviderException) {
+                failure = e
+            }
+        }
+        // Unless nothing at all arrived, which would empty a guide that worked before.
+        if (failure == null || covered.isNotEmpty()) writer.finish(source, clock.epochMillis())
+        failure?.let { throw it }
     }
 
     /** Guides contain programmes that end before they start, or last for days. */

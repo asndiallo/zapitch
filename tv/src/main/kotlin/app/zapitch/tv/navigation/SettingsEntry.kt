@@ -84,7 +84,12 @@ internal fun EditSourceEntry(
     container: AppContainer,
     onDone: () -> Unit,
 ) {
-    val viewModel = viewModel { SourceEditorViewModel(route.id, container.sources, container.editSource) }
+    val viewModel =
+        viewModel {
+            SourceEditorViewModel(route.id, container.sources, container.editSource, container.guideAddresses) {
+                container.guideDownloads.start(setOf(route.id))
+            }
+        }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.operation) { if (state.operation == Operation.Done) onDone() }
     if (state.loaded) {
@@ -92,6 +97,8 @@ internal fun EditSourceEntry(
             state = state,
             onRename = viewModel::rename,
             onReaddress = viewModel::readdress,
+            onAddGuide = viewModel::addGuide,
+            onRemoveGuide = viewModel::removeGuide,
             onSave = viewModel::save,
         )
     }

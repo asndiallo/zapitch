@@ -79,7 +79,7 @@ internal class GuideTest : ViewModelTest() {
 
     private fun TestScope.downloads() =
         GuideDownloads(
-            RefreshGuide({ _, _ -> }, writer, world.vault, world.clock),
+            RefreshGuide({ _, _ -> }, writer, world.vault, world.clock, world.guideAddresses, { _, _ -> }),
             world.settings,
             backgroundScope,
         )

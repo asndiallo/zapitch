@@ -21,6 +21,7 @@ import app.zapitch.domain.model.ProviderException
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.StreamSpec
 import app.zapitch.domain.port.AccountVault
+import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.GuideSource
 import app.zapitch.domain.usecase.RefreshGuide
 import io.ktor.client.HttpClient
@@ -212,6 +213,18 @@ class GuideTest {
             override suspend fun remove(source: SourceId) = Unit
         }
 
+    private val noAddedGuides =
+        object : GuideAddresses {
+            override suspend fun of(source: SourceId) = emptyList<String>()
+
+            override suspend fun save(
+                source: SourceId,
+                addresses: List<String>,
+            ) = Unit
+
+            override suspend fun remove(source: SourceId) = Unit
+        }
+
     private val refresh =
         RefreshGuide(
             GuideSource { _, onBatch ->
@@ -221,6 +234,8 @@ class GuideTest {
             writer,
             vault,
             { now },
+            noAddedGuides,
+            { _, _ -> },
         )
 
     @Test

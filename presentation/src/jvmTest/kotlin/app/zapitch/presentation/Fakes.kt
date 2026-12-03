@@ -43,6 +43,7 @@ import app.zapitch.domain.port.CatalogWriter
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.FollowStore
 import app.zapitch.domain.port.GroupSelection
+import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.GuideReader
 import app.zapitch.domain.port.OnDemandSource
 import app.zapitch.domain.port.PlaybackSettingsStore
@@ -102,7 +103,8 @@ internal class FakeWorld(
     val refresh = RefreshSource(provider, catalog, vault, clock)
     val refreshStale = RefreshStaleSources(sources, refresh, clock)
     val addSource = AddSource(provider, sources, profiles, vault, refresh)
-    val removeSource = RemoveSource(sources, vault)
+    val guideAddresses = FakeGuideAddresses()
+    val removeSource = RemoveSource(sources, vault, guideAddresses)
 }
 
 internal class FakeProvider : CatalogSource {
@@ -175,6 +177,23 @@ internal class FakeProfiles : ProfileStore {
         all.update { list -> list.map { if (it.id == profile.id) profile else it } }
 
     override suspend fun remove(profile: ProfileId) = all.update { list -> list.filter { it.id != profile } }
+}
+
+internal class FakeGuideAddresses : GuideAddresses {
+    val saved = mutableMapOf<SourceId, List<String>>()
+
+    override suspend fun of(source: SourceId): List<String> = saved[source].orEmpty()
+
+    override suspend fun save(
+        source: SourceId,
+        addresses: List<String>,
+    ) {
+        saved[source] = addresses
+    }
+
+    override suspend fun remove(source: SourceId) {
+        saved.remove(source)
+    }
 }
 
 internal class FakeReminders : ReminderStore {
