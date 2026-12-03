@@ -7,7 +7,11 @@ public data class PlaybackSettings(
     val guideDownload: GuideDownload = GuideDownload.Automatic,
     /** Goes on to a show's next episode after a short countdown, as most streaming apps do. */
     val autoplayNext: Boolean = true,
+    val picture: PictureFit = PictureFit.Whole,
 )
+
+/** How a picture whose shape isn't the screen's fills it: whole with bars, cropped to fill, or stretched. */
+public enum class PictureFit { Whole, Fill, Stretch }
 
 /** Trades channel-change speed against tolerance of unstable streams. */
 public enum class Buffering { Fast, Balanced, Stable }

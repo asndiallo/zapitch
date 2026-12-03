@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.GuideDownload
+import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.StreamFormat
 import app.zapitch.tv.R
@@ -22,6 +23,7 @@ fun PlaybackPane(
     onGroupQualities: () -> Unit,
     onGuideDownload: () -> Unit,
     onAutoplayNext: () -> Unit,
+    onPicture: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         TvRow(
@@ -29,6 +31,12 @@ fun PlaybackPane(
             onBuffering,
             Modifier.rememberFocus("buffering"),
             detail = stringResource(playback.buffering.label),
+        )
+        TvRow(
+            stringResource(R.string.picture),
+            onPicture,
+            Modifier.rememberFocus("picture"),
+            detail = stringResource(playback.picture.label),
         )
         TvRow(
             stringResource(R.string.group_qualities),
@@ -63,6 +71,14 @@ private val Buffering.label: Int
             Buffering.Fast -> R.string.buffering_fast
             Buffering.Balanced -> R.string.buffering_balanced
             Buffering.Stable -> R.string.buffering_stable
+        }
+
+private val PictureFit.label: Int
+    get() =
+        when (this) {
+            PictureFit.Whole -> R.string.picture_whole
+            PictureFit.Fill -> R.string.picture_fill
+            PictureFit.Stretch -> R.string.picture_stretch
         }
 
 private val GuideDownload.label: Int

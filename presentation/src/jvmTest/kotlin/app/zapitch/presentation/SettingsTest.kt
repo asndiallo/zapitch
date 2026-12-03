@@ -1,6 +1,7 @@
 package app.zapitch.presentation
 
 import app.zapitch.domain.model.Buffering
+import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.StreamFormat
 import app.zapitch.presentation.groups.GroupsViewModel
 import app.zapitch.presentation.settings.SettingsViewModel
@@ -21,6 +22,18 @@ internal class SettingsTest : ViewModelTest() {
             assertEquals(listOf(Buffering.Balanced, Buffering.Stable, Buffering.Fast), seen)
             viewModel.nextFormat()
             assertEquals(StreamFormat.Hls, viewModel.playback.value.format)
+        }
+
+    @Test
+    fun theWholePictureShowsUntilAskedToFillOrStretch() =
+        test {
+            val viewModel = SettingsViewModel(FakeSettings())
+            val seen =
+                List(4) {
+                    viewModel.playback.value.picture
+                        .also { viewModel.nextPicture() }
+                }
+            assertEquals(listOf(PictureFit.Whole, PictureFit.Fill, PictureFit.Stretch, PictureFit.Whole), seen)
         }
 
     @Test

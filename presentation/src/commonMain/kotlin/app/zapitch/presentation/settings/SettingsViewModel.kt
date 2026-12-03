@@ -3,6 +3,7 @@ package app.zapitch.presentation.settings
 import androidx.lifecycle.ViewModel
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.GuideDownload
+import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.StreamFormat
 import app.zapitch.domain.port.PlaybackSettingsStore
@@ -27,6 +28,11 @@ public class SettingsViewModel(
     public fun nextGuideDownload() {
         val current = playback.value
         store.update(current.copy(guideDownload = GuideDownload.entries.after(current.guideDownload)))
+    }
+
+    public fun nextPicture() {
+        val current = playback.value
+        store.update(current.copy(picture = PictureFit.entries.after(current.picture)))
     }
 
     public fun toggleGroupQualities() {

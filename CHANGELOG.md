@@ -9,6 +9,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Large lists load two to three times faster, with about 40% less memory.
 
+### Players
+
+- Settings, Playback, Picture: show the whole picture with bars, fill the screen by cropping its edges, or stretch it.
+  For channels and films whose shape isn't the TV's, such as 4:3 channels with bars on all sides.
+
 ## [0.2.0] - 2026-12-01
 
 A new player, and pictures in Sports.
