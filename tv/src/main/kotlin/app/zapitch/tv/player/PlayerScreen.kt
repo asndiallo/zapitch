@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,13 +32,18 @@ import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.presentation.catchup.recorded
+import app.zapitch.presentation.common.StationItem
 import app.zapitch.presentation.player.PlayerUiState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 
 private const val INFO_MILLIS = 4_000L
 
 /** Someone choosing a button needs longer than someone reading a name. */
 private const val CHOOSING_MILLIS = 8_000L
+
+/** Of the screen's width: names and what's on stay readable, and the picture stays in view beside it. */
+private const val LIST_WIDTH = 0.45f
 
 @Composable
 fun PlayerScreen(
@@ -47,6 +53,9 @@ fun PlayerScreen(
     onLastChannel: () -> Unit,
     onQuality: (Channel) -> Unit,
     onToggleFavorite: () -> Unit,
+    channels: Flow<List<StationItem>>,
+    onChoose: (Station) -> Unit,
+    onToggleFavoriteOf: (Station) -> Unit,
     onCatchUp: (Station, Channel) -> Unit,
     onReload: () -> Unit,
     onFailed: (PlaybackFailure) -> Unit,
@@ -56,8 +65,13 @@ fun PlayerScreen(
     var keyPresses by remember { mutableIntStateOf(0) }
     var visible by remember { mutableStateOf(true) }
     var inControls by remember { mutableStateOf(false) }
+    var listOpen by remember { mutableStateOf(false) }
+
+    // Leaving the list goes back to the button that opened it.
+    var backFromList by remember { mutableStateOf(false) }
     val video = remember { FocusRequester() }
     val star = remember { FocusRequester() }
+    val listButton = remember { FocusRequester() }
     val openControls = {
         visible = true
         inControls = true
@@ -73,14 +87,25 @@ fun PlayerScreen(
         visible = false
         inControls = false
     }
-    LaunchedEffect(inControls) {
+    LaunchedEffect(inControls, listOpen) {
+        if (listOpen) return@LaunchedEffect
         // The controls are there from the next frame on.
         if (inControls) withFrameNanos {}
-        if (inControls) star.requestFocus() else video.requestFocus()
+        when {
+            !inControls -> video.requestFocus()
+            backFromList -> listButton.requestFocus()
+            else -> star.requestFocus()
+        }
+        backFromList = false
     }
     BackHandler(enabled = inControls) {
         visible = false
         inControls = false
+    }
+    BackHandler(enabled = listOpen) {
+        listOpen = false
+        backFromList = true
+        openControls()
     }
 
     Box(
@@ -89,6 +114,8 @@ fun PlayerScreen(
             .background(Color.Black)
             // Before the controls, so changing channel works from them too.
             .onPreviewKeyEvent { event ->
+                // Up and down move through the list instead.
+                if (listOpen) return@onPreviewKeyEvent false
                 val key = event.nativeKeyEvent
                 val step =
                     when (key.keyCode) {
@@ -134,13 +161,30 @@ fun PlayerScreen(
         }
         val station = state.station
         val channel = state.channel
-        if (visible && station != null && channel != null) {
+        if (listOpen && station != null) {
+            ChannelList(
+                channels = channels,
+                playing = station,
+                onChoose = {
+                    listOpen = false
+                    onChoose(it)
+                },
+                onToggleFavorite = onToggleFavoriteOf,
+                modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth(LIST_WIDTH),
+            )
+        } else if (visible && station != null && channel != null) {
             LiveControls(
                 station = station,
                 playing = channel,
                 favorite = state.favorite,
                 guide = state.guide,
                 starFocus = star,
+                listFocus = listButton,
+                onChannels = {
+                    visible = false
+                    inControls = false
+                    listOpen = true
+                },
                 onToggleFavorite = onToggleFavorite,
                 last = state.last,
                 onLastChannel = onLastChannel,

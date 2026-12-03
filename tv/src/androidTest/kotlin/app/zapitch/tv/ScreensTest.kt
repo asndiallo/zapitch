@@ -65,6 +65,7 @@ import app.zapitch.tv.ui.source.SourceEditorScreen
 import app.zapitch.tv.ui.sports.FixtureScreen
 import app.zapitch.tv.ui.sports.fixtureRows
 import app.zapitch.tv.ui.sports.icon
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -415,6 +416,9 @@ class ScreensTest : RemoteTest() {
                 onLastChannel = { events += "last" },
                 onQuality = { events += it.name },
                 onToggleFavorite = { events += "star" },
+                channels = flowOf(emptyList()),
+                onChoose = {},
+                onToggleFavoriteOf = {},
                 onCatchUp = { _, recorded -> events += "catch up ${recorded.name}" },
                 onReload = {},
                 onFailed = {},
@@ -444,6 +448,9 @@ class ScreensTest : RemoteTest() {
                 onLastChannel = { events += "last" },
                 onQuality = {},
                 onToggleFavorite = {},
+                channels = flowOf(emptyList()),
+                onChoose = {},
+                onToggleFavoriteOf = {},
                 onCatchUp = { _, _ -> },
                 onReload = {},
                 onFailed = {},
@@ -459,6 +466,40 @@ class ScreensTest : RemoteTest() {
         press(listOf(ok))
         press(listOf(Key.LastChannel))
         assertEquals(listOf("last", "last"), events)
+    }
+
+    @Test
+    fun theChannelListOpensOnThePlayingChannelAndUpAndDownMoveInIt() {
+        val items = stations(4)
+        show {
+            PlayerScreen(
+                PlayerUiState(items[1].station, channel(2)),
+                onNext = { events += "up" },
+                onPrevious = { events += "down" },
+                onLastChannel = {},
+                onQuality = {},
+                onToggleFavorite = {},
+                channels = flowOf(items),
+                onChoose = { events += "chose ${it.name}" },
+                onToggleFavoriteOf = {},
+                onCatchUp = { _, _ -> },
+                onReload = {},
+                onFailed = {},
+                videoOptions = VideoOptions(),
+            )
+        }
+        press(listOf(ok, left))
+        assertFocused("Channels")
+        press(listOf(ok))
+        assertFocused("Channel 2")
+        press(listOf(down))
+        assertFocused("Channel 3")
+        assertEquals(emptyList<String>(), events)
+        pressBack()
+        // Back to the button that opened it.
+        assertFocused("Channels")
+        press(listOf(ok, up, ok))
+        assertEquals(listOf("chose Channel 1"), events)
     }
 
     @Test
@@ -566,6 +607,9 @@ class ScreensTest : RemoteTest() {
                 onLastChannel = { events += "last" },
                 onQuality = {},
                 onToggleFavorite = { events += "star" },
+                channels = flowOf(emptyList()),
+                onChoose = {},
+                onToggleFavoriteOf = {},
                 onCatchUp = { _, _ -> },
                 onReload = {},
                 onFailed = {},

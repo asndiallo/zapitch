@@ -15,14 +15,18 @@ import app.zapitch.domain.port.StreamLocator
 import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.usecase.ObserveStations
 import app.zapitch.domain.usecase.ToggleFavorite
+import app.zapitch.presentation.common.StationItem
+import app.zapitch.presentation.common.marked
 import app.zapitch.presentation.common.toUiError
 import app.zapitch.presentation.guide.GuideNow
 import app.zapitch.presentation.guide.NowNext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -42,7 +46,12 @@ public class PlayerViewModel(
     private val toggleFavorite: ToggleFavorite,
     guide: GuideNow,
 ) : ViewModel() {
-    private var queue: List<Station> = emptyList()
+    private val stations = MutableStateFlow<List<Station>>(emptyList())
+    private var queue: List<Station>
+        get() = stations.value
+        set(value) {
+            stations.value = value
+        }
     private var index = 0
 
     /** Where the last channel was, in the list it was in, so going back and zapping on from there stay in that list. */
@@ -58,6 +67,16 @@ public class PlayerViewModel(
 
     private val _state = MutableStateFlow(PlayerUiState(buffering = settings.settings.value.buffering))
     public val state: StateFlow<PlayerUiState> = _state.asStateFlow()
+
+    /**
+     * The list being zapped through, with what's on. Cold: the guide is only read while someone looks at it, and the
+     * stations are the ones the player already holds.
+     */
+    public val channels: Flow<List<StationItem>> =
+        guide.fill(
+            combine(stations, library.favorites()) { all, keys -> all.marked(keys) },
+            { it },
+        ) { _, items -> items }
 
     init {
         viewModelScope.launch {
@@ -109,8 +128,17 @@ public class PlayerViewModel(
     }
 
     public fun toggleFavorite() {
-        val station = queue.getOrNull(index) ?: return
-        viewModelScope.launch { toggleFavorite(station) }
+        queue.getOrNull(index)?.let(::toggleFavorite)
+    }
+
+    public fun toggleFavorite(station: Station) {
+        viewModelScope.launch { toggleFavorite.invoke(station) }
+    }
+
+    /** Plays a channel picked from [channels]. */
+    public fun choose(station: Station) {
+        val found = queue.indexOfFirst { it.id == station.id }
+        if (found >= 0 && found != index) moveTo(found)
     }
 
     /** Asks for a new URL, because a provider's links can expire. */
@@ -143,8 +171,12 @@ public class PlayerViewModel(
 
     private fun zap(step: Int) {
         if (queue.size < 2) return
+        moveTo((index + step).mod(queue.size))
+    }
+
+    private fun moveTo(position: Int) {
         last = Position(queue, index)
-        index = (index + step).mod(queue.size)
+        index = position
         showStation()
     }
 
