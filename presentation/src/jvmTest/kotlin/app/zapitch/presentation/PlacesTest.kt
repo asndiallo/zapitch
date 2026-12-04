@@ -10,6 +10,8 @@ import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.model.Programme
+import app.zapitch.domain.model.ProgrammeMatch
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.ProviderException
 import app.zapitch.domain.model.Reminder
@@ -26,6 +28,7 @@ import app.zapitch.presentation.home.HomeViewModel
 import app.zapitch.presentation.library.LibraryShelf
 import app.zapitch.presentation.library.LibraryViewModel
 import app.zapitch.presentation.ondemand.TitleDownloads
+import app.zapitch.presentation.search.ProgrammeFinder
 import app.zapitch.presentation.search.SearchViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -353,7 +356,7 @@ internal class PlacesTest : ViewModelTest() {
             )
         }
 
-    private fun TestScope.search() =
+    private fun TestScope.search(world: FakeWorld = this@PlacesTest.world) =
         SearchViewModel(
             world.observeStations,
             fixtures,
@@ -365,7 +368,54 @@ internal class PlacesTest : ViewModelTest() {
             TitleDownloads(LoadTitles(titles, titles, world.vault, world.clock), backgroundScope),
             setOf(testSource),
             world.guideNow,
+            ProgrammeFinder(world.guide, world.observeStations, world.clock),
+            world.reminders,
         )
+
+    @Test
+    fun searchFindsProgrammesOncePerStationAndRemembersThoseToCome() =
+        test {
+            val grouped = FakeWorld(testStation("TF1", 1, 2) + testChannel(3))
+            val now = grouped.now
+
+            fun on(
+                id: Long,
+                title: String,
+                start: Long,
+            ) = ProgrammeMatch(testKey(id), Programme(title, null, now + start, now + start + 60_000))
+            grouped.guide.matches.value =
+                listOf(
+                    on(1, "Le Journal", -1_000),
+                    on(2, "Le Journal", -1_000),
+                    on(3, "Journal du Soir", 120_000),
+                    on(3, "Old Journal", -120_000),
+                )
+            val viewModel = search(grouped)
+            watch(viewModel.state)
+            viewModel.search("journal")
+            advanceTimeBy(300)
+            val found = viewModel.state.value.programmes
+            // Both qualities show it, so it's one row; what's over is left out.
+            assertEquals(listOf("TF1" to true, "Channel 3" to false), found.map { it.station.name to it.onNow })
+            assertEquals(false, viewModel.state.value.foundNothing)
+            viewModel.toggleReminder(found[0])
+            viewModel.toggleReminder(found[1])
+            runCurrent()
+            // Only the one to come; what's on now is played instead.
+            assertEquals(
+                listOf("Journal du Soir"),
+                grouped.reminders.all.value
+                    .map { it.title },
+            )
+            assertEquals(
+                listOf(false, true),
+                viewModel.state.value.programmes
+                    .map { it.reminded },
+            )
+            viewModel.toggleReminder(viewModel.state.value.programmes[1])
+            runCurrent()
+            assertEquals(emptyList(), grouped.reminders.all.value)
+        }
 
     @Test
     fun searchFindsEventsAndChannelsOnceTypingPauses() =

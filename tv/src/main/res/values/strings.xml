@@ -93,6 +93,7 @@
     <string name="about_license">Open source under the GNU GPL, version 3, with no warranty. Phone sign-in uses noble-ciphers (MIT). Icons are Material Symbols (Apache 2.0).</string>
     <string name="channels">Channels</string>
     <string name="events">Events</string>
+    <string name="on_tv">On TV</string>
     <string name="on_now_for_you">On now for you</string>
     <string name="home_empty">Channels you watch, your favorites and your teams will show up here.</string>
     <string name="browse_live">Browse Live TV</string>
@@ -113,7 +114,7 @@
     <string name="no_channels">No channels to show. Add a source, or check Countries and themes in Settings.</string>
     <string name="found_nothing">Nothing found. Hidden countries aren\'t searched.</string>
     <string name="search">Search</string>
-    <string name="search_hint">Team, event, movie, show or channel</string>
+    <string name="search_hint">Team, event, programme, movie, show or channel</string>
     <string name="favorites">Favorites</string>
     <string name="recent">Watched recently</string>
     <string name="settings">Settings</string>

@@ -27,6 +27,7 @@ import app.zapitch.domain.model.Station
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleKind
 import app.zapitch.presentation.common.Operation
+import app.zapitch.presentation.search.FoundProgramme
 import app.zapitch.presentation.search.SearchUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.OperationMessage
@@ -34,6 +35,8 @@ import app.zapitch.tv.ui.component.PlaceTitle
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.TvTextField
+import app.zapitch.tv.ui.component.clockTime
+import app.zapitch.tv.ui.component.dayDate
 import app.zapitch.tv.ui.component.stationRows
 import app.zapitch.tv.ui.ondemand.focusId
 import app.zapitch.tv.ui.ondemand.summary
@@ -50,6 +53,8 @@ fun SearchPlace(
     onLoadEverything: () -> Unit,
     onPlay: (Station) -> Unit,
     onToggleFavorite: (Station) -> Unit,
+    /** Plays what's on now, or sets or clears a reminder for what's to come. */
+    onProgramme: (FoundProgramme) -> Unit = {},
 ) {
     val field = rememberTextFieldState(state.text)
     val search by rememberUpdatedState(onSearch)
@@ -72,6 +77,10 @@ fun SearchPlace(
             if (state.events.isNotEmpty()) {
                 heading("events", R.string.events)
                 fixtureRows(state.events, followed = { false }, showDates = true, onOpen = onFixture)
+            }
+            if (state.programmes.isNotEmpty()) {
+                heading("programmes", R.string.on_tv)
+                programmeRows(state.programmes, onProgramme)
             }
             if (state.titles.isNotEmpty()) {
                 heading("titles", R.string.movies_and_shows)
@@ -99,6 +108,22 @@ private fun LazyListScope.titleRows(
         leading = {
             AsyncImage(title.posterUrl, contentDescription = null, Modifier.size(width = 32.dp, height = 46.dp))
         },
+    )
+}
+
+private fun LazyListScope.programmeRows(
+    programmes: List<FoundProgramme>,
+    onProgramme: (FoundProgramme) -> Unit,
+) = items(programmes, key = { "programme/${it.station.id}/${it.programme.startMillis}" }) { found ->
+    val start = found.programme.startMillis
+    val time = if (found.onNow) stringResource(R.string.on_now) else dayDate(start) + "  " + clockTime(start)
+    TvRow(
+        title = found.programme.title,
+        onClick = { onProgramme(found) },
+        modifier = Modifier.rememberFocus("programme/${found.station.id}/$start"),
+        supporting = "$time  ·  ${found.station.name}",
+        mark = R.drawable.ic_bell.takeIf { found.reminded },
+        leading = { AsyncImage(found.station.preferred.logoUrl, contentDescription = null, Modifier.size(32.dp)) },
     )
 }
 

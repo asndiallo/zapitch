@@ -7,6 +7,8 @@ import app.zapitch.data.sql.SqlCatalogWriter
 import app.zapitch.data.sql.SqlEventReader
 import app.zapitch.data.sql.SqlFollowStore
 import app.zapitch.data.sql.SqlGroupSelection
+import app.zapitch.data.sql.SqlGuideReader
+import app.zapitch.data.sql.SqlGuideWriter
 import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlRecordingAddresses
 import app.zapitch.data.sql.SqlReminderStore
@@ -14,6 +16,7 @@ import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.domain.model.CatalogCategory
 import app.zapitch.domain.model.CatalogChannel
+import app.zapitch.domain.model.CatalogProgramme
 import app.zapitch.domain.model.CategoryKey
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
@@ -21,6 +24,7 @@ import app.zapitch.domain.model.EventTime
 import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Sport
@@ -135,6 +139,74 @@ class SqlStoresTest {
             )
             assertEquals(listOf(second), reader(one).channels(search).first().map { it.key.source })
             assertEquals(emptyList(), ids(newProfile(emptySet()), search))
+        }
+
+    @Test
+    fun programmesAreFoundByTitleOnShownChannelsSoonestFirst() =
+        runTest {
+            val source = sources.create("S")
+            writer.replace(
+                source,
+                categories,
+                listOf(
+                    channel(1, "ESPN", "10").copy(guideId = "espn"),
+                    channel(2, "ESPN HD", "10").copy(guideId = "espn"),
+                    channel(3, "Sky UK", "20").copy(guideId = "sky"),
+                ),
+                atEpochMillis = 5,
+            )
+            val guide = SqlGuideWriter(db, io)
+
+            fun on(
+                id: String,
+                title: String,
+                start: Long,
+            ) = CatalogProgramme(id, Programme(title, null, start, start + 10))
+            guide.begin(source)
+            guide.add(
+                source,
+                listOf(
+                    on("espn", "Champions League Final", 30),
+                    on("espn", "Champions League Preview", 10),
+                    on("espn", "Old Champions", 0),
+                    on("sky", "Champions League Live", 20),
+                    on("espn", "News", 40),
+                ),
+            )
+            guide.finish(source, 5)
+            val profile = newProfile(setOf(source))
+            val reader = SqlGuideReader(db, profile, io)
+
+            suspend fun found(
+                text: String,
+                limit: Int = 10,
+            ) = reader.search(text, fromMillis = 10, limit).map { it.programme.title to it.channel.id }
+            // Over by then, so left out; both of ESPN's qualities show it, and it's the soonest.
+            assertEquals(
+                listOf(
+                    "Champions League Preview" to 1L,
+                    "Champions League Preview" to 2L,
+                    "Champions League Live" to 3L,
+                    "Champions League Final" to 1L,
+                    "Champions League Final" to 2L,
+                ),
+                found("champions league"),
+            )
+            assertEquals(2, found("league", limit = 2).size)
+            assertEquals(emptyList(), found("  "))
+            assertEquals(emptyList(), found("champions_"))
+            // A hidden country's channels aren't searched.
+            val us = groups(profile).groups().first().first { it.name == "US" }
+            groups(profile).setSelected(us, true)
+            assertEquals(
+                listOf("Champions League Preview", "Champions League Final"),
+                found("league").map { it.first }.distinct(),
+            )
+            // Nor are other profiles' sources.
+            assertEquals(
+                emptyList(),
+                SqlGuideReader(db, newProfile(setOf(sources.create("T"))), io).search("league", 0, 10),
+            )
         }
 
     @Test

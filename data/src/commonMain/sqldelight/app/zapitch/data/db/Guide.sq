@@ -89,3 +89,24 @@ WHERE channel.guideId IS NOT NULL
       AND visibleCategory.profileId = :profileId AND visibleCategory.groupName = :groupName
   )
 ORDER BY channel.position;
+
+-- Reads every programme that hasn't ended. Titles are searched within, which no index helps with, and an index of every
+-- word would slow each guide load by about as long as it saves on every search.
+searchProgrammes:
+SELECT channel.sourceId, channel.id, programme.startAt, programme.endAt, programme.title, programme.description
+FROM profileSource
+JOIN guide ON guide.sourceId = profileSource.sourceId
+JOIN programme ON programme.sourceId = guide.sourceId AND programme.version = guide.version
+JOIN channel ON channel.sourceId = programme.sourceId AND channel.guideId = programme.guideId
+WHERE profileSource.profileId = :profileId
+  AND programme.endAt > :fromMillis
+  AND programme.title LIKE :pattern ESCAPE '\'
+  AND EXISTS (
+    SELECT 1 FROM channelCategory
+    JOIN visibleCategory
+      ON visibleCategory.sourceId = channelCategory.sourceId AND visibleCategory.id = channelCategory.categoryId
+    WHERE channelCategory.sourceId = channel.sourceId AND channelCategory.channelId = channel.id
+      AND visibleCategory.profileId = :profileId
+  )
+ORDER BY programme.startAt, channel.position
+LIMIT :max;

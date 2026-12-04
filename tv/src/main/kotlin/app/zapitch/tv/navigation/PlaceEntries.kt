@@ -21,6 +21,7 @@ import app.zapitch.presentation.guide.GuideViewModel
 import app.zapitch.presentation.home.HomeViewModel
 import app.zapitch.presentation.library.LibraryViewModel
 import app.zapitch.presentation.library.query
+import app.zapitch.presentation.search.ProgrammeFinder
 import app.zapitch.presentation.search.SearchViewModel
 import app.zapitch.presentation.sports.SportsViewModel
 import app.zapitch.tv.R
@@ -200,6 +201,8 @@ internal fun SearchEntry(
                 container.titleDownloads,
                 profile.sources,
                 services.guideNow,
+                ProgrammeFinder(services.guide, services.observeStations, container.clock),
+                services.reminders,
             )
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -211,6 +214,19 @@ internal fun SearchEntry(
         onLoadEverything = viewModel::loadEverything,
         onPlay = { onGo(player(ChannelQuery.Search(state.text), it)) },
         onToggleFavorite = viewModel::toggle,
+        onProgramme = { found ->
+            if (found.onNow) {
+                // Zapping goes through the channels found.
+                val onNow =
+                    state.programmes
+                        .filter { it.onNow }
+                        .map { it.station.preferred.key }
+                        .distinct()
+                onGo(player(ChannelQuery.Exactly(onNow), found.station))
+            } else {
+                viewModel.toggleReminder(found)
+            }
+        },
     )
 }
 

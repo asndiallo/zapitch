@@ -19,6 +19,7 @@ import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.Programme
+import app.zapitch.domain.model.ProgrammeMatch
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.ProviderException
@@ -526,7 +527,20 @@ internal class FakeGuide : GuideReader {
     val programmes = MutableStateFlow(emptyMap<String, List<Programme>>())
     val requested = mutableListOf<Set<GuideKey>>()
 
+    /** What a title search finds, in the order the database would give. */
+    val matches = MutableStateFlow(emptyList<ProgrammeMatch>())
+
     override fun changes(): Flow<Unit> = programmes.map {}
+
+    override suspend fun search(
+        text: String,
+        fromMillis: Long,
+        limit: Int,
+    ): List<ProgrammeMatch> =
+        matches.value
+            .filter { text.isNotBlank() && text.lowercase() in it.programme.title.lowercase() }
+            .filter { it.programme.endMillis > fromMillis }
+            .take(limit)
 
     override suspend fun programmes(
         channels: Set<GuideKey>,
