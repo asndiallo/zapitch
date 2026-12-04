@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-03
+
+Pause live TV, quieter players, and profile PINs and kids profiles.
+
 ### Live TV
 
 - Pause live TV. Pause, and carry on later from where you were; Live goes back to what's on now. The TV keeps up to
