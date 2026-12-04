@@ -1,6 +1,6 @@
 # Zapitch
 
-A simple, fast IPTV player for Android TV, built for a remote.
+A fast, full-featured IPTV player for Android TV, built for a remote.
 
 Zapitch is only a player. It comes with no channels: you sign in to your own provider, and you are responsible for
 having the right to watch what it offers.
@@ -21,11 +21,13 @@ Everything shown is invented. The video is [Big Buck Bunny](https://peach.blende
 
 - Xtream, M3U and Stalker/MAG portals; sign in on the TV, or from your phone with a QR code
 - Profiles, each with its own favorites, countries, teams and sources
-- Live TV with a channel list in the player, back to the last channel, and a choice of language and subtitles
-- A guide with reminders and extra XMLTV guides, and catch-up for recorded programmes
+- Live TV with numbered favorites, a channel list in the player, back to the last channel, and a choice of language
+  and subtitles
+- A guide you can search, with reminders and extra XMLTV guides, and catch-up for recorded programmes
 - Movies and shows with resume, next episode, audio and subtitles
 - Sports: what's live and when, on which channels, with your teams first
-- A picture that fits your TV, its refresh rate matched, and AC-3, DTS and more on any TV
+- A picture that fits your TV, its refresh rate matched, AC-3, DTS and more on any TV, and a sleep timer
+- Updates from its releases, offered on Home and checked before they install
 
 [Everything Zapitch does](docs/features.md)
 
