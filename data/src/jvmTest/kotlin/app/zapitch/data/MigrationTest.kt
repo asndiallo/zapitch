@@ -4,7 +4,9 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.data.sql.SqlCatalogReader
 import app.zapitch.data.sql.SqlFollowStore
+import app.zapitch.data.sql.SqlGroupSelection
 import app.zapitch.data.sql.SqlGuideWriter
+import app.zapitch.data.sql.SqlPinStore
 import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlReminderStore
 import app.zapitch.data.sql.SqlSourceStore
@@ -13,6 +15,7 @@ import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.data.sql.SqlWatchStore
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.PinTries
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
@@ -224,6 +227,42 @@ class MigrationTest {
             assertEquals(listOf("Alpha", "Zulu"), favorites())
             SqlUserLibrary(db, ProfileId(6), io).setFavorite(ChannelKey(SourceId(4), 9), true)
             assertEquals(listOf("Alpha", "Zulu", "Mike"), favorites())
+        }
+
+    @Test
+    fun version9KeepsProfilesWithoutAPinAndTheMoviesTheyCouldSee() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky')",
+                    "INSERT INTO profile VALUES (7, 'Q', 'Teal')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO profileSource VALUES (7, 4)",
+                    "INSERT INTO category VALUES (4, '1', 'UK| NEWS', 'UK', 0)",
+                    "INSERT INTO category VALUES (4, '2', 'FR| INFO', 'FR', 1)",
+                    "INSERT INTO selectedGroup VALUES (6, 4, 'UK')",
+                    "INSERT INTO titleCategory VALUES (4, 'Movie', 'A', 'EN| A', 'EN', 0, 0)",
+                    "INSERT INTO titleCategory VALUES (4, 'Movie', 'B', 'FR| B', 'FR', 1, 0)",
+                    from = 9,
+                )
+            val profile = SqlProfileStore(db, io).profiles().first().first()
+            assertEquals(false, profile.hasPin)
+            assertEquals(false, profile.kids)
+            assertEquals(PinTries(), SqlPinStore(db, io).tries(ProfileId(6)))
+
+            suspend fun movies(profile: Long) =
+                SqlTitleReader(db, ProfileId(profile), io).categories(TitleKind.Movie).first().map { it.key.id }
+            // English films only exist as films, so choosing UK never meant hiding them. French ones follow the choice
+            // made for French channels.
+            assertEquals(listOf("A"), movies(6))
+            assertEquals(
+                listOf("UK| NEWS"),
+                SqlCatalogReader(db, ProfileId(6), io).visibleCategories().first().map { it.name },
+            )
+            // Someone who chose nothing still sees everything, and gets no choice made for them.
+            assertEquals(listOf("A", "B"), movies(7))
+            assertEquals(false, SqlGroupSelection(db, ProfileId(7), io).groups().first().any { it.selected })
         }
 
     @Test

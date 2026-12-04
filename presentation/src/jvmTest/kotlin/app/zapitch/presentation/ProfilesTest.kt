@@ -28,6 +28,7 @@ internal class ProfilesTest : ViewModelTest() {
             },
             world.profiles,
             world.sources,
+            world.changePin,
         )
 
     private fun sourcesViewModel() = SourcesViewModel(world.sources, world.refresh, world.removeSource)

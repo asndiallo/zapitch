@@ -1,7 +1,14 @@
 CREATE TABLE profile (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
-  color TEXT NOT NULL
+  color TEXT NOT NULL,
+  -- Salted and hashed, never the digits. Both are null without a PIN.
+  pinHash BLOB,
+  pinSalt BLOB,
+  -- A kids profile always has a PIN, which it asks for to leave it or open settings.
+  kids INTEGER NOT NULL DEFAULT 0,
+  pinFailures INTEGER NOT NULL DEFAULT 0,
+  pinBlockedUntil INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE profileSource (
@@ -90,9 +97,23 @@ updateProfile:
 UPDATE profile SET name = :name, color = :color WHERE id = :id;
 
 profiles:
-SELECT profile.id, profile.name, profile.color, profileSource.sourceId
+SELECT profile.id, profile.name, profile.color, profile.pinHash IS NOT NULL AS hasPin, profile.kids,
+  profileSource.sourceId
 FROM profile LEFT JOIN profileSource ON profileSource.profileId = profile.id
 ORDER BY profile.id, profileSource.sourceId;
+
+pin:
+SELECT pinHash, pinSalt FROM profile WHERE id = ?;
+
+setLock:
+UPDATE profile SET pinHash = :pinHash, pinSalt = :pinSalt, kids = :kids, pinFailures = 0, pinBlockedUntil = 0
+WHERE id = :id;
+
+pinTries:
+SELECT pinFailures, pinBlockedUntil FROM profile WHERE id = ?;
+
+setPinTries:
+UPDATE profile SET pinFailures = :failures, pinBlockedUntil = :blockedUntil WHERE id = :id;
 
 addSource:
 INSERT OR IGNORE INTO profileSource VALUES (?, ?);
@@ -241,18 +262,27 @@ SELECT channelId FROM recent WHERE profileId = ?;
 forgetWatched:
 DELETE FROM recent WHERE profileId = ? AND sourceId = ? AND channelId = ?;
 
+-- Live, movie and show categories together, so hiding a country hides all three. A group only movies have comes after
+-- the live ones.
 groups:
-SELECT category.sourceId, category.groupName, count(*) AS categoryCount,
+SELECT grouped.sourceId, grouped.groupName, count(*) AS categoryCount,
   EXISTS (
     SELECT 1 FROM selectedGroup
     WHERE selectedGroup.profileId = :profileId
-      AND selectedGroup.sourceId = category.sourceId
-      AND selectedGroup.name = category.groupName
+      AND selectedGroup.sourceId = grouped.sourceId
+      AND selectedGroup.name = grouped.groupName
   ) AS selected
-FROM profileSource JOIN category ON category.sourceId = profileSource.sourceId
-WHERE profileSource.profileId = :profileId
-GROUP BY category.sourceId, category.groupName
-ORDER BY category.sourceId, min(category.position);
+FROM (
+  SELECT category.sourceId, category.groupName, category.position AS place
+  FROM profileSource JOIN category ON category.sourceId = profileSource.sourceId
+  WHERE profileSource.profileId = :profileId
+  UNION ALL
+  SELECT titleCategory.sourceId, titleCategory.groupName, 1000000000 + titleCategory.position AS place
+  FROM profileSource JOIN titleCategory ON titleCategory.sourceId = profileSource.sourceId
+  WHERE profileSource.profileId = :profileId
+) AS grouped
+GROUP BY grouped.sourceId, grouped.groupName
+ORDER BY grouped.sourceId, min(grouped.place);
 
 selectGroup:
 INSERT OR IGNORE INTO selectedGroup VALUES (?, ?, ?);

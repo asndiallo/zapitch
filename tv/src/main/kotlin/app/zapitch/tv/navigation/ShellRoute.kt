@@ -7,8 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.zapitch.domain.model.LockedAction
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.TitleKind
+import app.zapitch.presentation.lock.LockGate
 import app.zapitch.tv.di.AppContainer
 import app.zapitch.tv.di.ProfileServices
 import app.zapitch.tv.ui.settings.SettingsTopic
@@ -24,13 +26,21 @@ fun ShellRoute(
     inFront: Boolean,
     canSwitch: Boolean,
     onSwitchProfile: () -> Unit,
+    gate: LockGate,
     onGo: (Route) -> Unit,
 ) {
     var place by rememberSaveable { mutableStateOf(Place.Home) }
     var topic by rememberSaveable { mutableStateOf(SettingsTopic.Profiles) }
+    val goTo = { target: Place ->
+        if (target == Place.Settings && place != Place.Settings) {
+            gate.run(LockedAction.OpenSettings(profile)) { place = target }
+        } else {
+            place = target
+        }
+    }
     val openSettings = { target: SettingsTopic ->
         topic = target
-        place = Place.Settings
+        goTo(Place.Settings)
     }
     // Nothing plays while this is in front.
     LaunchedEffect(inFront, profile.sources) {
@@ -47,8 +57,17 @@ fun ShellRoute(
         place = place,
         profile = profile,
         inFront = inFront,
-        onPlace = { place = it },
-        onProfile = { if (canSwitch) onSwitchProfile() else openSettings(SettingsTopic.Profiles) },
+        onPlace = goTo,
+        onProfile = {
+            if (canSwitch) {
+                gate.run(
+                    LockedAction.Leave(profile),
+                    onSwitchProfile,
+                )
+            } else {
+                openSettings(SettingsTopic.Profiles)
+            }
+        },
     ) { shown ->
         when (shown) {
             Place.Search -> {
@@ -91,7 +110,7 @@ fun ShellRoute(
             }
 
             Place.Settings -> {
-                SettingsEntry(container, services, topic, onTopic = { topic = it }, onGo)
+                SettingsEntry(container, services, profile, gate, topic, onTopic = { topic = it }, onGo)
             }
         }
     }

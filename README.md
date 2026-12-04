@@ -20,7 +20,7 @@ Everything shown is invented. The video is [Big Buck Bunny](https://peach.blende
 ## Features
 
 - Xtream, M3U and Stalker/MAG portals; sign in on the TV, or from your phone with a QR code
-- Profiles, each with its own favorites, countries, teams and sources
+- Profiles, each with its own favorites, countries, teams and sources, a PIN if you like, and kids profiles
 - Live TV with numbered favorites, a channel list in the player, back to the last channel, and a choice of language
   and subtitles
 - A guide you can search, with reminders and extra XMLTV guides, and catch-up for recorded programmes

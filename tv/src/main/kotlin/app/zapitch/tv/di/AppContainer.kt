@@ -12,6 +12,7 @@ import app.zapitch.data.sql.SqlFollowStore
 import app.zapitch.data.sql.SqlGroupSelection
 import app.zapitch.data.sql.SqlGuideReader
 import app.zapitch.data.sql.SqlGuideWriter
+import app.zapitch.data.sql.SqlPinStore
 import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlProgrammeReader
 import app.zapitch.data.sql.SqlRecordingAddresses
@@ -36,13 +37,16 @@ import app.zapitch.domain.port.StreamLocator
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.usecase.AddSource
 import app.zapitch.domain.usecase.CatchUp
+import app.zapitch.domain.usecase.ChangePin
 import app.zapitch.domain.usecase.CheckForUpdate
+import app.zapitch.domain.usecase.CheckPin
 import app.zapitch.domain.usecase.EditSource
 import app.zapitch.domain.usecase.GetTitleDetails
 import app.zapitch.domain.usecase.LargeWork
 import app.zapitch.domain.usecase.LoadTitles
 import app.zapitch.domain.usecase.ObserveFixtures
 import app.zapitch.domain.usecase.ObserveStations
+import app.zapitch.domain.usecase.RecoverPin
 import app.zapitch.domain.usecase.RefreshGuide
 import app.zapitch.domain.usecase.RefreshSource
 import app.zapitch.domain.usecase.RefreshStaleSources
@@ -63,6 +67,7 @@ import app.zapitch.tv.platform.KeystoreAccountVault
 import app.zapitch.tv.platform.KeystoreGuideAddresses
 import app.zapitch.tv.platform.LocalNetwork
 import app.zapitch.tv.platform.PackageUpdateInstaller
+import app.zapitch.tv.platform.Pbkdf2PinHasher
 import app.zapitch.tv.platform.PreferencesPlaybackSettings
 import app.zapitch.tv.platform.PreferencesUpdates
 import app.zapitch.tv.platform.signers
@@ -122,6 +127,12 @@ class AppContainer(
     val catchUp =
         CatchUp(providers, SqlProgrammeReader(db, io), SqlRecordingAddresses(db, io), vault, playbackSettings, clock)
     val removeSource = RemoveSource(sources, vault, guideAddresses)
+
+    private val pins = SqlPinStore(db, io)
+    private val pinHasher = Pbkdf2PinHasher()
+    val checkPin = CheckPin(pins, pinHasher, clock)
+    val changePin = ChangePin(pins, pinHasher)
+    val recoverPin = RecoverPin(vault, pins)
 
     /** Null in a build that doesn't take releases: a trial build, or one signed with someone's own key. */
     val updates: AppUpdates? = updates(context)

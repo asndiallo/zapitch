@@ -1,0 +1,35 @@
+-- A profile can have a PIN, kept salted and hashed, and be a kids profile. Wrong tries are kept here too, so restarting
+-- the app doesn't reset the wait. Existing profiles have no PIN and aren't kids profiles.
+ALTER TABLE profile ADD COLUMN pinHash BLOB;
+ALTER TABLE profile ADD COLUMN pinSalt BLOB;
+ALTER TABLE profile ADD COLUMN kids INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE profile ADD COLUMN pinFailures INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE profile ADD COLUMN pinBlockedUntil INTEGER NOT NULL DEFAULT 0;
+
+-- Hidden countries and themes now hide movies and shows too, which search finds through their categories.
+CREATE INDEX categoryOfTitle ON titleInCategory(sourceId, kind, titleId);
+
+CREATE VIEW visibleTitleCategory AS
+SELECT profileSource.profileId, titleCategory.*
+FROM profileSource
+JOIN titleCategory ON titleCategory.sourceId = profileSource.sourceId
+WHERE NOT EXISTS (
+    SELECT 1 FROM selectedGroup
+    WHERE selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = titleCategory.sourceId
+  )
+  OR titleCategory.groupName IN (
+    SELECT selectedGroup.name FROM selectedGroup
+    WHERE selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = titleCategory.sourceId
+  );
+
+-- Choosing countries used to leave movies and shows alone. So that nobody loses them on upgrade, a profile that chose
+-- some of a source's groups also gets that source's movie and show groups that live TV doesn't have. A group both
+-- have follows the choice already made.
+INSERT OR IGNORE INTO selectedGroup (profileId, sourceId, name)
+SELECT DISTINCT chosen.profileId, titleCategory.sourceId, titleCategory.groupName
+FROM (SELECT DISTINCT profileId, sourceId FROM selectedGroup) AS chosen
+JOIN titleCategory ON titleCategory.sourceId = chosen.sourceId
+WHERE NOT EXISTS (
+  SELECT 1 FROM category
+  WHERE category.sourceId = titleCategory.sourceId AND category.groupName = titleCategory.groupName
+);

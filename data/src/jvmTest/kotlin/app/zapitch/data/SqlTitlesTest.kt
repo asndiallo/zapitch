@@ -2,6 +2,7 @@ package app.zapitch.data
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.zapitch.data.db.ZapitchDatabase
+import app.zapitch.data.sql.SqlGroupSelection
 import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlTitleReader
@@ -85,6 +86,36 @@ class SqlTitlesTest {
             assertEquals(9, writer.loadedAt(source, movie, "A"))
             assertEquals(1, reader.titles(key(source, "A")).first().size)
             assertEquals(0, reader.titles(key(source, "B")).first().size)
+        }
+
+    @Test
+    fun hiddenCountriesHideMoviesInBrowsingAndSearch() =
+        runTest {
+            val source = sources.create("S")
+            writer.replaceCategories(
+                source,
+                movie,
+                listOf(CatalogCategory("A", "EN| Kids", "EN"), CatalogCategory("B", "ADULT| Late", "ADULT")),
+                atEpochMillis = 5,
+            )
+            writer.addTitles(
+                source,
+                movie,
+                listOf(title(1, "Cartoon Night", "A"), title(2, "Late Night", "B"), title(3, "Night Uncategorized")),
+            )
+            val profile = profile(source)
+            val groups = SqlGroupSelection(db, profile, io)
+            // Movie-only groups can be chosen like live ones.
+            assertEquals(listOf("EN", "ADULT"), groups.groups().first().map { it.name })
+            assertEquals(3, reader(profile).search("night", setOf(movie)).first().size)
+
+            groups.setSelected(groups.groups().first().first { it.name == "EN" }, true)
+            assertEquals(listOf("A"), reader(profile).categories(movie).first().map { it.key.id })
+            // Nothing says where an uncategorized movie belongs, so it goes with what's hidden.
+            assertEquals(listOf("Cartoon Night"), reader(profile).search("night", setOf(movie)).first().map { it.name })
+
+            val other = profile(source)
+            assertEquals(3, reader(other).search("night", setOf(movie)).first().size)
         }
 
     @Test

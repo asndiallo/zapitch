@@ -38,6 +38,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.zapitch.domain.model.Profile
+import app.zapitch.tv.ui.component.LockMark
 import app.zapitch.tv.ui.profile.ProfileBadge
 
 internal val sidebarWidth = 76.dp
@@ -73,10 +74,13 @@ internal fun Sidebar(
             .padding(horizontal = 12.dp, vertical = 27.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Item(profile.name, expanded, onProfile) { ProfileBadge(profile.name, profile.color, size = 24.dp) }
+        // A kids profile asks for its PIN to leave it or open settings, and says so before.
+        Item(profile.name, expanded, onProfile) {
+            ProfileBadge(profile.name, profile.color, size = 24.dp, locked = profile.kids)
+        }
         Places(Place.entries - Place.Settings, place, expanded, currentFocus, onPlace)
         Spacer(Modifier.weight(1f))
-        Places(listOf(Place.Settings), place, expanded, currentFocus, onPlace)
+        Places(listOf(Place.Settings), place, expanded, currentFocus, onPlace, locked = profile.kids)
     }
 }
 
@@ -87,6 +91,7 @@ private fun ColumnScope.Places(
     expanded: Boolean,
     currentFocus: FocusRequester,
     onPlace: (Place) -> Unit,
+    locked: Boolean = false,
 ) {
     places.forEach { place ->
         Item(
@@ -96,7 +101,10 @@ private fun ColumnScope.Places(
             modifier = if (place == current) Modifier.focusRequester(currentFocus) else Modifier,
             selected = place == current,
         ) {
-            Icon(painterResource(place.icon), contentDescription = null, Modifier.size(22.dp))
+            Box {
+                Icon(painterResource(place.icon), contentDescription = null, Modifier.size(22.dp))
+                if (locked) LockMark()
+            }
         }
     }
 }

@@ -42,6 +42,7 @@ import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.UiError
 import app.zapitch.presentation.groups.GroupSection
 import app.zapitch.presentation.guide.NowNext
+import app.zapitch.presentation.lock.PinUiState
 import app.zapitch.presentation.ondemand.EpisodeItem
 import app.zapitch.presentation.ondemand.PlayTarget
 import app.zapitch.presentation.ondemand.TitleSearchUiState
@@ -49,6 +50,7 @@ import app.zapitch.presentation.ondemand.TitleUiState
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.presentation.pairing.PairingState
 import app.zapitch.presentation.player.PlayerUiState
+import app.zapitch.presentation.profile.NewPinStep
 import app.zapitch.presentation.profile.ProfileEditorUiState
 import app.zapitch.presentation.profile.SourceChoice
 import app.zapitch.presentation.sleep.SleepChoice
@@ -68,6 +70,7 @@ import app.zapitch.tv.player.ondemand.WatchScreen
 import app.zapitch.tv.player.ondemand.remainingClock
 import app.zapitch.tv.ui.catchup.CatchUpScreen
 import app.zapitch.tv.ui.groups.GroupsScreen
+import app.zapitch.tv.ui.lock.PinScreen
 import app.zapitch.tv.ui.ondemand.TitleScreen
 import app.zapitch.tv.ui.ondemand.TitleSearchScreen
 import app.zapitch.tv.ui.profile.ProfileEditorScreen
@@ -139,27 +142,115 @@ class ScreensTest : RemoteTest() {
         assertEquals(listOf("2"), events)
     }
 
-    @Test
-    fun profileEditorReachesSaveBeforeRemove() {
-        val state =
-            ProfileEditorUiState(
-                loaded = true,
-                isNew = false,
-                name = "Me",
-                sources = listOf(SourceChoice(SourceId(1), "My TV", selected = false)),
-            )
+    private fun showEditor(state: ProfileEditorUiState) {
+        editorState = state
         show {
             ProfileEditorScreen(
-                state,
+                editorState,
                 onRename = {},
                 onNextColor = { events += "color" },
                 onToggleSource = { events += "source" },
+                onToggleKids = { events += "kids" },
+                onChoosePin = { events += "pin" },
+                onRemovePin = { events += "remove pin" },
+                onPinDigit = { events += "$it" },
+                onPinDelete = { events += "delete" },
+                onCancelPin = { events += "cancel pin" },
                 onSave = { events += "save" },
                 onRemove = { events += "remove" },
             )
         }
-        press(List(4) { listOf(down, ok) }.flatten())
-        assertEquals(listOf("color", "source", "save", "remove"), events)
+    }
+
+    private var editorState by mutableStateOf(ProfileEditorUiState())
+
+    private val editing =
+        ProfileEditorUiState(
+            loaded = true,
+            isNew = false,
+            name = "Me",
+            sources = listOf(SourceChoice(SourceId(1), "My TV", selected = false)),
+        )
+
+    @Test
+    fun profileEditorReachesSaveBeforeRemove() {
+        showEditor(editing)
+        press(List(6) { listOf(down, ok) }.flatten())
+        assertEquals(listOf("color", "kids", "pin", "source", "save", "remove"), events)
+    }
+
+    @Test
+    fun aPinCanBeRemovedOnlyFromAProfileThatIsNotForKids() {
+        showEditor(editing.copy(hasPin = true))
+        press(listOf(down, down, down, down, ok))
+        assertEquals(listOf("remove pin"), events)
+        assertFocused("Remove the PIN")
+        editorState = editing.copy(hasPin = true, kids = true)
+        compose.waitForIdle()
+        compose.onNodeWithText("Remove the PIN").assertDoesNotExist()
+        compose.onNodeWithText("Change the PIN").assertExists()
+    }
+
+    @Test
+    fun aNewPinIsTypedOnAPadThatBackCloses() {
+        showEditor(editing.copy(newPin = NewPinStep.Confirm, newPinTyped = 1))
+        compose.onNodeWithText("Type the same PIN again").assertExists()
+        assertFocused("1")
+        press(listOf(ok, Key.Two, right, ok))
+        assertEquals(listOf("1", "2", "2"), events)
+        pressBackInWindow()
+        assertEquals(listOf("1", "2", "2", "cancel pin"), events)
+    }
+
+    private var pinState by mutableStateOf(PinUiState())
+
+    private fun showPin(state: PinUiState) {
+        pinState = state
+        show {
+            PinScreen(
+                Profile(ProfileId(1), "Kid", ProfileColor.Sky, emptySet(), hasPin = true, kids = true),
+                pinState,
+                onDigit = { events += "$it" },
+                onDelete = { events += "delete" },
+                onForgot = { events += "forgot" },
+                onRecover = { events += "recover $it" },
+            )
+        }
+    }
+
+    @Test
+    fun aPinIsTypedOnThePadOrWithNumberKeysAndForgettingItIsOneButtonAway() {
+        showPin(PinUiState(typed = 0, canRecover = true))
+        compose.onNodeWithText("PIN for Kid").assertExists()
+        assertFocused("1")
+        // 0 is under 8, beside the button that deletes a digit.
+        press(listOf(ok, Key.Seven, right, down, down, down, ok))
+        assertEquals(listOf("1", "7", "0"), events)
+        press(listOf(left, left, left))
+        assertFocused("Forgot PIN")
+        press(listOf(ok))
+        assertEquals("forgot", events.last())
+    }
+
+    @Test
+    fun aWrongPinSaysHowManyTriesAreLeftAndAWaitCountsDown() {
+        showPin(PinUiState(triesLeft = 2))
+        compose.onNodeWithText("Wrong PIN. 2 more tries before a wait.").assertExists()
+        pinState = PinUiState(waitSeconds = 75)
+        compose.waitForIdle()
+        compose.onNodeWithText("Too many wrong PINs. Try again in 1:15.").assertExists()
+    }
+
+    @Test
+    fun aForgottenPinTakesTheProviderPasswordAndNumberKeysTypeIntoIt() {
+        showPin(PinUiState(canRecover = true, recovering = true, wrongPassword = true))
+        compose.onNodeWithText("That isn't the password of this profile's sources.").assertExists()
+        assertFocused("Provider password")
+        // The pad is gone, so number keys don't type a PIN.
+        press(listOf(Key.One))
+        assertEquals(emptyList<String>(), events)
+        press(listOf(down, ok))
+        assertEquals(listOf("recover "), events)
     }
 
     @Test

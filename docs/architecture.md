@@ -56,4 +56,9 @@ adding platform code, not rewriting these modules.
   checks once a day while nothing plays. A download must have the published size and SHA-256, be newer, and be signed
   with that key, and Android's installer asks the person to confirm. Trial builds and builds signed with someone else's
   key never check, so they're never offered a release they couldn't install.
+- **A PIN protects against someone at the remote, not someone with the database.** Four digits fall to any hash, so
+  what protects them is the wait after wrong tries, kept with the profile. The PIN is salted and hashed through
+  `PinHasher`, which each platform implements. `ProfileLock` alone decides which actions need which PIN, and a kids
+  profile and its PIN are saved together, so one never exists without the other.
+- **Hidden groups hide movies and shows too.** Live, movie and show categories share one choice of groups per source.
 - **A source that moves keeps its kind and its id.** The new address must work before the old one is replaced.

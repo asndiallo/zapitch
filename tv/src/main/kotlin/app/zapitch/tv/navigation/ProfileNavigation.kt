@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -22,6 +23,7 @@ import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.Reminder
 import app.zapitch.presentation.groups.GroupsViewModel
+import app.zapitch.presentation.lock.LockGate
 import app.zapitch.presentation.player.PlayerViewModel
 import app.zapitch.presentation.profile.ProfileEditorViewModel
 import app.zapitch.presentation.reminder.ReminderViewModel
@@ -48,11 +50,18 @@ fun ProfileNavigation(
             mutableStateListOf<Route>(Route.Shell).apply { if (startWithGroups) add(Route.Groups) }
         }
     val goBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+    val gate = remember { LockGate() }
 
     Box(Modifier.fillMaxSize()) {
-        ProfileScreens(container, services, profile, canSwitch, onSwitchProfile, backStack, goBack)
+        ProfileScreens(container, services, profile, canSwitch, onSwitchProfile, backStack, goBack, gate)
         Reminders(container, services, profile, onWatch = { backStack.watch(reminded(it)) })
         SleepTimerEnd(container, onStop = { backStack.stopPlaying() })
+        val asking by gate.asking.collectAsStateWithLifecycle()
+        asking?.let { owner ->
+            key(owner.id) {
+                PinEntry(container, owner, onUnlocked = gate::unlocked, onCancel = gate::cancel, overScreen = true)
+            }
+        }
     }
 }
 
@@ -94,6 +103,7 @@ private fun ProfileScreens(
     onSwitchProfile: () -> Unit,
     backStack: SnapshotStateList<Route>,
     goBack: () -> Unit,
+    gate: LockGate,
 ) {
     NavDisplay(
         backStack = backStack,
@@ -117,6 +127,7 @@ private fun ProfileScreens(
                         inFront = backStack.lastOrNull() == Route.Shell,
                         canSwitch = canSwitch,
                         onSwitchProfile = onSwitchProfile,
+                        gate = gate,
                         onGo = { backStack.add(it) },
                     )
                 }
@@ -134,7 +145,9 @@ private fun ProfileScreens(
                 entry<Route.EditSource> { route -> EditSourceEntry(route, container, onDone = { goBack() }) }
                 entry<Route.EditProfile> { route ->
                     val viewModel =
-                        viewModel { ProfileEditorViewModel(route.id, container.profiles, container.sources) }
+                        viewModel {
+                            ProfileEditorViewModel(route.id, container.profiles, container.sources, container.changePin)
+                        }
                     val state by viewModel.state.collectAsStateWithLifecycle()
                     LaunchedEffect(state.finished) { if (state.finished) goBack() }
                     if (state.loaded) {
@@ -143,6 +156,12 @@ private fun ProfileScreens(
                             onRename = viewModel::rename,
                             onNextColor = viewModel::nextColor,
                             onToggleSource = viewModel::toggle,
+                            onToggleKids = viewModel::toggleKids,
+                            onChoosePin = viewModel::choosePin,
+                            onRemovePin = viewModel::removePin,
+                            onPinDigit = viewModel::pinDigit,
+                            onPinDelete = viewModel::pinDelete,
+                            onCancelPin = viewModel::cancelPin,
                             onSave = viewModel::save,
                             onRemove = viewModel::requestRemove,
                         )

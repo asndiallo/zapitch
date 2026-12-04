@@ -13,6 +13,8 @@ import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.GuideKey
+import app.zapitch.domain.model.HashedPin
+import app.zapitch.domain.model.PinTries
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.Profile
@@ -47,6 +49,8 @@ import app.zapitch.domain.port.GroupSelection
 import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.GuideReader
 import app.zapitch.domain.port.OnDemandSource
+import app.zapitch.domain.port.PinHasher
+import app.zapitch.domain.port.PinStore
 import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileStore
 import app.zapitch.domain.port.ReminderStore
@@ -56,7 +60,10 @@ import app.zapitch.domain.port.TitleWriter
 import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.port.WatchStore
 import app.zapitch.domain.usecase.AddSource
+import app.zapitch.domain.usecase.ChangePin
+import app.zapitch.domain.usecase.CheckPin
 import app.zapitch.domain.usecase.ObserveStations
+import app.zapitch.domain.usecase.RecoverPin
 import app.zapitch.domain.usecase.RefreshSource
 import app.zapitch.domain.usecase.RefreshStaleSources
 import app.zapitch.domain.usecase.RemoveSource
@@ -106,6 +113,10 @@ internal class FakeWorld(
     val addSource = AddSource(provider, sources, profiles, vault, refresh)
     val guideAddresses = FakeGuideAddresses()
     val removeSource = RemoveSource(sources, vault, guideAddresses)
+    val pins = FakePins(profiles)
+    val changePin = ChangePin(pins, ReversingHasher)
+    val checkPin = CheckPin(pins, ReversingHasher, clock)
+    val recoverPin = RecoverPin(vault, pins)
 }
 
 internal class FakeProvider : CatalogSource {
@@ -174,10 +185,54 @@ internal class FakeProfiles : ProfileStore {
         return id
     }
 
+    /** Like the real store, keeps the lock, which only [FakePins] changes. */
     override suspend fun update(profile: Profile) =
-        all.update { list -> list.map { if (it.id == profile.id) profile else it } }
+        all.update { list ->
+            list.map { if (it.id == profile.id) profile.copy(hasPin = it.hasPin, kids = it.kids) else it }
+        }
 
     override suspend fun remove(profile: ProfileId) = all.update { list -> list.filter { it.id != profile } }
+}
+
+/** Keeps PINs as the digits reversed: the rules don't depend on the hash. */
+internal object ReversingHasher : PinHasher {
+    override fun newSalt() = byteArrayOf(1)
+
+    override fun hash(
+        pin: String,
+        salt: ByteArray,
+    ) = pin.reversed().encodeToByteArray()
+}
+
+/** Shares the profiles' flags, as the database keeps both in one row. */
+internal class FakePins(
+    private val profiles: FakeProfiles,
+) : PinStore {
+    private val pins = mutableMapOf<ProfileId, HashedPin>()
+    private val tries = mutableMapOf<ProfileId, PinTries>()
+
+    override suspend fun pin(profile: ProfileId) = pins[profile]
+
+    override suspend fun setLock(
+        profile: ProfileId,
+        pin: HashedPin?,
+        kids: Boolean,
+    ) {
+        if (pin == null) pins -= profile else pins[profile] = pin
+        tries -= profile
+        profiles.all.update { list ->
+            list.map { if (it.id == profile) it.copy(hasPin = pin != null, kids = kids) else it }
+        }
+    }
+
+    override suspend fun tries(profile: ProfileId) = tries[profile] ?: PinTries()
+
+    override suspend fun setTries(
+        profile: ProfileId,
+        tries: PinTries,
+    ) {
+        this.tries[profile] = tries
+    }
 }
 
 internal class FakeGuideAddresses : GuideAddresses {
