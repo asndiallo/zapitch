@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Players
+
+- Quieter players. Live TV shows only the channel list, the star and More; films and shows only play, skipping, the
+  next episode and More. More, beside the picture, holds the rest: the last channel, catch-up, the number pad, audio
+  and subtitles, quality, start over, episodes and the sleep timer.
+
 ## [0.4.0] - 2026-12-03
 
 Updates from the app, a sleep timer, numbered favorites, and programmes in Search.

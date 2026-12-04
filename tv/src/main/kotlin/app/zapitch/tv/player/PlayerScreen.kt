@@ -53,7 +53,16 @@ private const val LIST_WIDTH = 0.45f
 private const val TYPING_MILLIS = 2_000L
 
 /** What can open beside the picture. Up and down move in it rather than change channel. */
-private enum class Aside { Channels, Tracks, Numbers }
+private enum class Aside {
+    Channels,
+    More,
+    Tracks,
+    Numbers,
+    ;
+
+    /** The button Back returns to: what More opens returns to More. */
+    val opener get() = if (this == Channels) Channels else More
+}
 
 private val digitKeys =
     (0..9).associateBy { KeyEvent.KEYCODE_0 + it } + (0..9).associateBy { KeyEvent.KEYCODE_NUMPAD_0 + it }
@@ -149,7 +158,7 @@ fun PlayerScreen(
     BackHandler(enabled = aside != null) {
         // Leaving the pad is changing one's mind.
         if (aside == Aside.Numbers) typed = ""
-        backFrom = aside
+        backFrom = aside?.opener
         aside = null
         openControls()
     }
@@ -228,6 +237,29 @@ fun PlayerScreen(
                 onToggleFavorite = onToggleFavoriteOf,
                 modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth(LIST_WIDTH),
             )
+        } else if (aside == Aside.More && station != null && channel != null) {
+            val close = { action: () -> Unit ->
+                {
+                    aside = null
+                    action()
+                }
+            }
+            MorePanel(
+                liveMore(
+                    station = station,
+                    playing = channel,
+                    guide = state.guide,
+                    last = state.last,
+                    onLastChannel = close(onLastChannel),
+                    onCatchUp = station.recorded(channel)?.let { recorded -> close { onCatchUp(station, recorded) } },
+                    onNumbers = if (state.favoriteCount > 0) ({ open(Aside.Numbers) }) else null,
+                    onTracks = if (tracks.offersChoice) ({ open(Aside.Tracks) }) else null,
+                    onQuality = { variant -> close { onQuality(variant) }() },
+                    // It stays open, since each press moves to the next time.
+                    sleep = sleep,
+                ),
+                Modifier.align(Alignment.CenterEnd),
+            )
         } else if (aside == Aside.Tracks && player != null) {
             TracksPanel(
                 tracks = tracks,
@@ -254,17 +286,10 @@ fun PlayerScreen(
                 starFocus = star,
                 listFocus = buttons.getValue(Aside.Channels),
                 onChannels = { open(Aside.Channels) },
-                tracksFocus = buttons.getValue(Aside.Tracks),
-                onTracks = if (tracks.offersChoice) ({ open(Aside.Tracks) }) else null,
                 onToggleFavorite = onToggleFavorite,
-                last = state.last,
-                onLastChannel = onLastChannel,
-                onCatchUp = station.recorded(channel)?.let { recorded -> { onCatchUp(station, recorded) } },
-                onQuality = onQuality,
-                sleep = sleep,
+                moreFocus = buttons.getValue(Aside.More),
+                onMore = { open(Aside.More) },
                 number = state.number,
-                numbersFocus = buttons.getValue(Aside.Numbers),
-                onNumbers = if (state.favoriteCount > 0) ({ open(Aside.Numbers) }) else null,
             )
         }
         val shown = missing?.let { stringResource(R.string.no_favorite_number, it) } ?: typed.ifEmpty { null }

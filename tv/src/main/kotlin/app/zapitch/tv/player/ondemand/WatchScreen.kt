@@ -30,6 +30,7 @@ import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.PictureFit
 import app.zapitch.presentation.ondemand.UpNext
 import app.zapitch.presentation.ondemand.WatchUiState
+import app.zapitch.tv.player.MorePanel
 import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.Sleep
@@ -94,8 +95,9 @@ private fun WatchOverlay(
     var visible by remember { mutableStateOf(true) }
     var choosingTracks by remember { mutableStateOf(false) }
     var choosingEpisodes by remember { mutableStateOf(false) }
+    var choosingMore by remember { mutableStateOf(false) }
     // A panel takes over the remote, so the controls wait and Up next stays away.
-    val choosing = choosingTracks || choosingEpisodes
+    val choosing = choosingTracks || choosingEpisodes || choosingMore
     var landing by remember { mutableStateOf(WatchControl.Play) }
     var landings by remember { mutableIntStateOf(0) }
     var keyPresses by remember { mutableIntStateOf(0) }
@@ -124,13 +126,11 @@ private fun WatchOverlay(
     val playPause = { if (failed) player.retry() else player.togglePause() }
     val actions =
         WatchActions(
-            onRestart = { player.seekTo(0) },
             onSkip = skip,
             onPlayPause = playPause,
             onRetry = player::retry,
             onNext = onNext,
-            onEpisodes = { choosingEpisodes = true },
-            onTracks = { choosingTracks = true },
+            onMore = { choosingMore = true },
             onHide = { visible = false },
         )
 
@@ -172,14 +172,12 @@ private fun WatchOverlay(
     }
     BackHandler {
         when {
-            choosingEpisodes -> {
+            // What More opens returns to More.
+            choosingEpisodes || choosingTracks || choosingMore -> {
                 choosingEpisodes = false
-                landing = WatchControl.Episodes
-            }
-
-            choosingTracks -> {
                 choosingTracks = false
-                landing = WatchControl.Tracks
+                choosingMore = false
+                landing = WatchControl.More
             }
 
             offering -> {
@@ -242,9 +240,34 @@ private fun WatchOverlay(
                 }.focusable(),
         )
         PlaybackStatusMessage(status, state.error, Modifier.align(Alignment.Center))
-        if (visible && !offering && !choosingEpisodes) {
-            val progress = WatchProgress(seekTarget ?: position, player.durationMillis, paused, failed, tracks)
-            WatchControls(state, progress, actions, controls, landing, sleep)
+        val progress = WatchProgress(seekTarget ?: position, player.durationMillis, paused, failed, tracks)
+        // More opens over the picture alone, as on the live player.
+        if (visible && !offering && !choosingEpisodes && !choosingMore) {
+            WatchControls(state, progress, actions, controls, landing)
+        }
+        if (choosingMore) {
+            MorePanel(
+                watchMore(
+                    state,
+                    progress,
+                    onRestart = {
+                        choosingMore = false
+                        player.seekTo(0)
+                        show(WatchControl.Play)
+                    },
+                    onEpisodes = {
+                        choosingMore = false
+                        choosingEpisodes = true
+                    },
+                    onTracks = {
+                        choosingMore = false
+                        choosingTracks = true
+                    },
+                    // It stays open, since each press moves to the next time.
+                    sleep = sleep,
+                ),
+                Modifier.align(Alignment.CenterEnd),
+            )
         }
         if (offering) {
             UpNextCard(
