@@ -7,7 +7,9 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - Sign in with Xtream, an M3U link, or a Stalker/MAG portal. HTTPS is tried first when you don't give a scheme.
 - Type on the TV, or scan a QR code and type on your phone.
 - Profiles, each with its own favorites, history, countries, teams and reminders, and several sources per profile.
-- Pick the countries and themes you watch; everything else is hidden.
+- Pick the countries and themes you watch; everything else is hidden, movies and shows included.
+- A PIN on any profile, asked when it's picked. Kids profiles open freely but ask for the PIN to leave or to open
+  Settings. Wrong PINs make it wait, longer each time, and the password of an Xtream source unlocks a forgotten PIN.
 
 ## Live TV
 

@@ -37,6 +37,7 @@ import app.zapitch.presentation.common.StationItem
 import app.zapitch.presentation.player.ChannelNumber
 import app.zapitch.presentation.player.PlayerUiState
 import app.zapitch.tv.R
+import app.zapitch.tv.ui.component.digitKeys
 import app.zapitch.tv.ui.theme.screenMargin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -63,9 +64,6 @@ private enum class Aside {
     /** The button Back returns to: what More opens returns to More. */
     val opener get() = if (this == Channels) Channels else More
 }
-
-private val digitKeys =
-    (0..9).associateBy { KeyEvent.KEYCODE_0 + it } + (0..9).associateBy { KeyEvent.KEYCODE_NUMPAD_0 + it }
 
 @Composable
 fun PlayerScreen(

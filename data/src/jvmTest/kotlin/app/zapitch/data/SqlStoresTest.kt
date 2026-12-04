@@ -9,6 +9,7 @@ import app.zapitch.data.sql.SqlFollowStore
 import app.zapitch.data.sql.SqlGroupSelection
 import app.zapitch.data.sql.SqlGuideReader
 import app.zapitch.data.sql.SqlGuideWriter
+import app.zapitch.data.sql.SqlPinStore
 import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlRecordingAddresses
 import app.zapitch.data.sql.SqlReminderStore
@@ -22,6 +23,8 @@ import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.EventTime
 import app.zapitch.domain.model.Follows
+import app.zapitch.domain.model.HashedPin
+import app.zapitch.domain.model.PinTries
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.Programme
@@ -39,6 +42,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class SqlStoresTest {
     private val driver =
@@ -207,6 +211,32 @@ class SqlStoresTest {
                 emptyList(),
                 SqlGuideReader(db, newProfile(setOf(sources.create("T"))), io).search("league", 0, 10),
             )
+        }
+
+    @Test
+    fun aPinAndKidsAreKeptTogetherAndRemovingTheProfileTakesThem() =
+        runTest {
+            val pins = SqlPinStore(db, io)
+            val profile = newProfile(emptySet())
+            assertNull(pins.pin(profile))
+            pins.setTries(profile, PinTries(3, 99))
+            val pin = HashedPin(byteArrayOf(1, 2), byteArrayOf(3))
+            pins.setLock(profile, pin, kids = true)
+            assertEquals(pin, pins.pin(profile))
+            // A new PIN starts with a clean count.
+            assertEquals(PinTries(), pins.tries(profile))
+            val stored = profiles.profiles().first().single()
+            assertEquals(true, stored.hasPin)
+            assertEquals(true, stored.kids)
+            // Saving the profile's name keeps its lock.
+            profiles.update(stored.copy(name = "Kids", hasPin = false, kids = false))
+            assertEquals(stored.copy(name = "Kids"), profiles.profiles().first().single())
+            pins.setTries(profile, PinTries(6, 1234))
+            assertEquals(PinTries(6, 1234), pins.tries(profile))
+            pins.setLock(profile, null, kids = false)
+            assertNull(pins.pin(profile))
+            profiles.remove(profile)
+            assertNull(pins.pin(profile))
         }
 
     @Test

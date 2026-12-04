@@ -1,5 +1,6 @@
 package app.zapitch.tv
 
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.input.key.Key
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.test.platform.app.InstrumentationRegistry
 import app.zapitch.domain.model.Channel
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.SourceId
@@ -50,6 +52,15 @@ abstract class RemoteTest {
 
     protected fun pressBack() {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    /**
+     * Back through the window manager, as a remote sends it. A card or pad over the screen is a window of its own, and
+     * only closes on a key that reaches that window: [press] hands keys straight to Compose.
+     */
+    protected fun pressBackInWindow() {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
     }
 

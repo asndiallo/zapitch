@@ -36,6 +36,18 @@ fun ZapitchNavigation(container: AppContainer) {
             ProfilePickerScreen(current.profiles, onPick = app::select)
         }
 
+        is AppState.Unlock -> {
+            key(current.profile.id) {
+                PinEntry(
+                    container,
+                    current.profile,
+                    onUnlocked = { app.unlocked(current.profile.id) },
+                    onCancel = if (current.canCancel) app::cancelUnlock else null,
+                    overScreen = false,
+                )
+            }
+        }
+
         is AppState.Watching -> {
             key(current.profile.id) {
                 ProfileNavigation(

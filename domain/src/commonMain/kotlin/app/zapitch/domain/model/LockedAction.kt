@@ -1,0 +1,25 @@
+package app.zapitch.domain.model
+
+/** Something a PIN can stand in the way of. */
+public sealed interface LockedAction {
+    /** Starting to watch as [profile], from the profile picker or at launch. */
+    public data class Enter(
+        val profile: Profile,
+    ) : LockedAction
+
+    /** Going back to the profile picker from [profile]. */
+    public data class Leave(
+        val profile: Profile,
+    ) : LockedAction
+
+    /** Sources, profiles, countries and updates, from [profile]. */
+    public data class OpenSettings(
+        val profile: Profile,
+    ) : LockedAction
+
+    /** Changing [profile] while watching as [from]. */
+    public data class Edit(
+        val profile: Profile,
+        val from: ProfileId,
+    ) : LockedAction
+}

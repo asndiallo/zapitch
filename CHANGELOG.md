@@ -10,6 +10,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Quieter players. Live TV shows only the channel list, the star and More; films and shows only play, skipping, the
   next episode and More. More, beside the picture, holds the rest: the last channel, catch-up, the number pad, audio
   and subtitles, quality, start over, episodes and the sleep timer.
+### Profiles
+
+- A profile can have a PIN, asked when someone picks it, or when Zapitch opens into it. Settings, Profiles, Set a PIN.
+- Kids profiles: open without a PIN, but leaving one or opening Settings asks for it, so children stay where they are.
+- Five wrong PINs make it wait, longer each time, even after a restart. A forgotten PIN gives way to the password of one
+  of the profile's Xtream sources.
+- Hidden countries and themes now hide movies and shows too, and the groups only movies and shows have can be chosen.
+  Profiles that had chosen countries keep the movies and shows they could see.
 
 ## [0.4.0] - 2026-12-03
 

@@ -18,16 +18,20 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import app.zapitch.domain.model.SourceId
+import app.zapitch.presentation.profile.NewPinStep
 import app.zapitch.presentation.profile.ProfileEditorUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.TvTextField
 import app.zapitch.tv.ui.component.checkedTitle
+import app.zapitch.tv.ui.lock.PinPanel
 import app.zapitch.tv.ui.theme.ScreenFrame
 
 @Composable
@@ -36,9 +40,18 @@ fun ProfileEditorScreen(
     onRename: (String) -> Unit,
     onNextColor: () -> Unit,
     onToggleSource: (SourceId) -> Unit,
+    onToggleKids: () -> Unit,
+    onChoosePin: () -> Unit,
+    onRemovePin: () -> Unit,
+    onPinDigit: (Int) -> Unit,
+    onPinDelete: () -> Unit,
+    onCancelPin: () -> Unit,
     onSave: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    state.newPin?.let { step ->
+        NewPinPad(step, state.newPinTyped, onPinDigit, onPinDelete, onCancelPin)
+    }
     val first = remember { FocusRequester() }
     val name = rememberTextFieldState(state.name)
     val rename by rememberUpdatedState(onRename)
@@ -65,6 +78,19 @@ fun ProfileEditorScreen(
                 onNextColor,
                 leading = { ProfileBadge(state.name, state.color) },
             )
+            TvRow(
+                checkedTitle(stringResource(R.string.kids_profile), state.kids),
+                onToggleKids,
+                supporting = stringResource(R.string.kids_profile_detail),
+            )
+            Text(stringResource(R.string.pin), style = MaterialTheme.typography.titleMedium)
+            TvRow(
+                stringResource(if (state.hasPin) R.string.pin_change else R.string.pin_set),
+                onChoosePin,
+                mark = R.drawable.ic_lock,
+            )
+            // A kids profile can't be without one.
+            if (state.hasPin && !state.kids) TvRow(stringResource(R.string.pin_remove), onRemovePin)
             Text(stringResource(R.string.sources), style = MaterialTheme.typography.titleMedium)
             state.sources.forEach { source ->
                 TvRow(checkedTitle(source.name, source.selected), { onToggleSource(source.id) })
@@ -79,5 +105,32 @@ fun ProfileEditorScreen(
                 }
             }
         }
+    }
+}
+
+/** Over the editor, in a window of its own, so focus is back on its row once the PIN is chosen. */
+@Composable
+private fun NewPinPad(
+    step: NewPinStep,
+    typed: Int,
+    onDigit: (Int) -> Unit,
+    onDelete: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Popup(onDismissRequest = onCancel, properties = PopupProperties(focusable = true)) {
+        PinPanel(
+            title =
+                stringResource(
+                    when (step) {
+                        NewPinStep.Choose -> R.string.pin_choose
+                        NewPinStep.Confirm -> R.string.pin_confirm
+                        NewPinStep.Retry -> R.string.pin_retry
+                    },
+                ),
+            typed = typed,
+            message = null,
+            onDigit = onDigit,
+            onDelete = onDelete,
+        )
     }
 }
