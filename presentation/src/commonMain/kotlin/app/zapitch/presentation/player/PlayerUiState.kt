@@ -2,6 +2,7 @@ package app.zapitch.presentation.player
 
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.Channel
+import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.model.StreamLocation
 import app.zapitch.presentation.common.UiError
@@ -16,6 +17,7 @@ public data class PlayerUiState(
     val stream: StreamRequest? = null,
     val error: UiError? = null,
     val buffering: Buffering = Buffering.Fast,
+    val livePause: LivePause = LivePause.Off,
     /** The channel watched before this one, which one press goes back to. */
     val last: Station? = null,
     /** Its number among the favorites, if it's one. */

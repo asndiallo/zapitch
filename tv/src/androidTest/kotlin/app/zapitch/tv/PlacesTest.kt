@@ -299,6 +299,7 @@ class PlacesTest : RemoteTest() {
                             {},
                             {},
                             {},
+                            {},
                             true,
                         )
                     }

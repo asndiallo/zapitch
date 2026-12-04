@@ -20,6 +20,7 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - Favorites are numbered in an order you choose in Library. Type a number with the remote's digits, or with the
   number pad in More on remotes without them.
 - A choice of language and subtitles, kept from one channel to the next.
+- Pause live TV, and go back to live. Up to 30 minutes are kept as you watch, or only from when you pause, or none.
 
 ## Guide
 

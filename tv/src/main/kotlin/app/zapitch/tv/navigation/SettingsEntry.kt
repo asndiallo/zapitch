@@ -149,6 +149,7 @@ private fun Playback(container: AppContainer) {
     PlaybackPane(
         playback = playback,
         onBuffering = viewModel::nextBuffering,
+        onLivePause = viewModel::nextLivePause,
         onFormat = viewModel::nextFormat,
         onGroupQualities = viewModel::toggleGroupQualities,
         onGuideDownload = viewModel::nextGuideDownload,

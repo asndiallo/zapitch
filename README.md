@@ -10,7 +10,7 @@ having the right to watch what it offers.
 | | |
 |---|---|
 | ![Home, with a followed team's match, what to continue and recent channels](docs/screenshots/home.jpg) | ![Live TV, with countries, categories and what each channel shows now](docs/screenshots/live.jpg) |
-| ![The guide, a grid of channels and times](docs/screenshots/guide.jpg) | ![A live channel with its favorite number, what's on, its channel list, a star, and More, which holds the way back to the last channel, a number pad, its qualities and a sleep timer](docs/screenshots/live-player.jpg) |
+| ![The guide, a grid of channels and times](docs/screenshots/guide.jpg) | ![A paused live channel with its favorite number, what's on and how far behind live it is, with buttons to play, go back to live, its channel list, a star, and More, which holds the way back to the last channel, a number pad, its qualities and a sleep timer](docs/screenshots/live-player.jpg) |
 | ![Movies, with categories and posters](docs/screenshots/movies.jpg) | ![A show, with seasons and episodes](docs/screenshots/show.jpg) |
 | ![The player, with next episode selected](docs/screenshots/player.jpg) | ![Sports, with a match of a followed team](docs/screenshots/sports.jpg) |
 
@@ -21,8 +21,8 @@ Everything shown is invented. The video is [Big Buck Bunny](https://peach.blende
 
 - Xtream, M3U and Stalker/MAG portals; sign in on the TV, or from your phone with a QR code
 - Profiles, each with its own favorites, countries, teams and sources, a PIN if you like, and kids profiles
-- Live TV with numbered favorites, a channel list in the player, back to the last channel, and a choice of language
-  and subtitles
+- Live TV you can pause, with numbered favorites, a channel list in the player, back to the last channel, and a choice
+  of language and subtitles
 - A guide you can search, with reminders and extra XMLTV guides, and catch-up for recorded programmes
 - Movies and shows with resume, next episode, audio and subtitles
 - Sports: what's live and when, on which channels, with your teams first

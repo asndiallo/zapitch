@@ -5,11 +5,18 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Live TV
+
+- Pause live TV. Pause, and carry on later from where you were; Live goes back to what's on now. The TV keeps up to
+  30 minutes of the channel as you watch, less when it's short of space, and deletes it when you change channel or
+  leave. Settings, Playback can keep it only from when you pause, which writes much less to the TV, or turn it off.
+
 ### Players
 
 - Quieter players. Live TV shows only the channel list, the star and More; films and shows only play, skipping, the
   next episode and More. More, beside the picture, holds the rest: the last channel, catch-up, the number pad, audio
   and subtitles, quality, start over, episodes and the sleep timer.
+
 ### Profiles
 
 - A profile can have a PIN, asked when someone picks it, or when Zapitch opens into it. Settings, Profiles, Set a PIN.

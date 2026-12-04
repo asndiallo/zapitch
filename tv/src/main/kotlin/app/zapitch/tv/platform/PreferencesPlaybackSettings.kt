@@ -19,6 +19,7 @@ class PreferencesPlaybackSettings(
     override fun update(settings: PlaybackSettings) {
         preferences.edit {
             putString(BUFFERING, settings.buffering.name)
+            putString(LIVE_PAUSE, settings.livePause.name)
             putString(FORMAT, settings.format.name)
             putBoolean(GROUP_QUALITIES, settings.groupQualities)
             putString(GUIDE_DOWNLOAD, settings.guideDownload.name)
@@ -33,6 +34,7 @@ class PreferencesPlaybackSettings(
         val defaults = PlaybackSettings()
         return PlaybackSettings(
             buffering = preferences.enumOr(BUFFERING, defaults.buffering),
+            livePause = preferences.enumOr(LIVE_PAUSE, defaults.livePause),
             format = preferences.enumOr(FORMAT, defaults.format),
             groupQualities = preferences.getBoolean(GROUP_QUALITIES, defaults.groupQualities),
             guideDownload = preferences.enumOr(GUIDE_DOWNLOAD, defaults.guideDownload),
@@ -52,6 +54,7 @@ class PreferencesPlaybackSettings(
 
     private companion object {
         const val BUFFERING = "buffering"
+        const val LIVE_PAUSE = "live-pause"
         const val FORMAT = "format"
         const val GUIDE_DOWNLOAD = "guide-download"
         const val GROUP_QUALITIES = "group-qualities"

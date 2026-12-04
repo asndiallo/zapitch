@@ -3,7 +3,7 @@
 
 Everything it serves is invented: channels in five countries, a guide, sports events, films and shows. Every stream
 plays the video you give it, such as Big Buck Bunny (https://peach.blender.org). Only Python's standard library is
-needed. Times are worked out from now, so the guide and the events are always current.
+needed, and ffmpeg for `--live-ts`. Times are worked out from now, so the guide and the events are always current.
 
     scripts/demo-provider.py path/to/video.mp4
 
@@ -14,6 +14,8 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import time
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -254,6 +256,7 @@ def art():
 class Demo(BaseHTTPRequestHandler):
     video = ""
     host = ""
+    live_ts = False
 
     def do_HEAD(self):
         self.do_GET()
@@ -282,6 +285,8 @@ class Demo(BaseHTTPRequestHandler):
             with open(os.path.join(ART, picture.group(1)), "rb") as file:
                 kind = "image/png" if picture.group(2) == "png" else "image/jpeg"
                 return self.reply(file.read(), kind)
+        if self.live_ts and url.path.startswith("/live/"):
+            return self.live()
         if re.match(r"^/(live|movie|series|timeshift)/", url.path):
             return self.stream()
         self.reply(b"", "text/plain", 404)
@@ -322,6 +327,24 @@ class Demo(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 pass  # The player closed the connection to seek or change channel.
 
+    def live(self):
+        """An endless MPEG-TS at the video's own pace, as most providers send live channels."""
+        self.send_response(200)
+        self.send_header("Content-Type", "video/mp2t")
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        command = ["ffmpeg", "-loglevel", "error", "-re", "-stream_loop", "-1", "-i", self.video,
+                   "-c", "copy", "-f", "mpegts", "pipe:1"]
+        with subprocess.Popen(command, stdout=subprocess.PIPE) as ffmpeg:
+            try:
+                while chunk := ffmpeg.stdout.read(CHUNK):
+                    self.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # The player changed channel or left.
+            finally:
+                ffmpeg.kill()
+
     def log_message(self, format, *args):
         # The first part of the path alone: the player's requests carry the username and password.
         status = args[1] if len(args) > 1 else ""
@@ -332,6 +355,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("video", nargs="?", help="an MP4 file that every stream plays")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--live-ts", action="store_true",
+                        help="send live channels as an endless MPEG-TS, as most providers do. Needs ffmpeg")
     parser.add_argument("--art", action="store_true", help="print the logos and posters to draw, as JSON")
     arguments = parser.parse_args()
     if arguments.art:
@@ -339,7 +364,10 @@ def main():
         return
     if not arguments.video or not os.path.isfile(arguments.video):
         parser.error("give the path of an MP4 file")
+    if arguments.live_ts and not shutil.which("ffmpeg"):
+        parser.error("--live-ts needs ffmpeg")
     Demo.video = arguments.video
+    Demo.live_ts = arguments.live_ts
     Demo.host = f"{EMULATOR_HOST}:{arguments.port}"
     # Only this computer, which includes the emulator.
     server = ThreadingHTTPServer(("127.0.0.1", arguments.port), Demo)

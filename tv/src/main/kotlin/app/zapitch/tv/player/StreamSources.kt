@@ -15,7 +15,13 @@ internal object StreamSources {
     fun factory(
         context: Context,
         headers: StreamHeaders,
-    ): DefaultMediaSourceFactory {
+    ): DefaultMediaSourceFactory =
+        DefaultMediaSourceFactory(context)
+            .setDataSourceFactory(http(headers))
+            .setLoadErrorHandlingPolicy(NoHiddenRetries())
+
+    /** How every provider connection is made, by the player or by the live recorder. */
+    fun http(headers: StreamHeaders): DefaultHttpDataSource.Factory {
         val http =
             DefaultHttpDataSource
                 .Factory()
@@ -24,8 +30,6 @@ internal object StreamSources {
                 .setReadTimeoutMs(READ_TIMEOUT_MS)
         headers.userAgent?.let(http::setUserAgent)
         headers.referrer?.let { http.setDefaultRequestProperties(mapOf("Referer" to it)) }
-        return DefaultMediaSourceFactory(context)
-            .setDataSourceFactory(http)
-            .setLoadErrorHandlingPolicy(NoHiddenRetries())
+        return http
     }
 }

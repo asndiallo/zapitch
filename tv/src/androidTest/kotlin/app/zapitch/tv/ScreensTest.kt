@@ -58,6 +58,9 @@ import app.zapitch.presentation.sleep.SleepState
 import app.zapitch.presentation.source.SourceEditorUiState
 import app.zapitch.presentation.sports.FixtureUiState
 import app.zapitch.presentation.sports.TeamChoice
+import app.zapitch.tv.player.LiveControls
+import app.zapitch.tv.player.LivePauseControls
+import app.zapitch.tv.player.LivePauseState
 import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.PlayerScreen
@@ -555,6 +558,49 @@ class ScreensTest : RemoteTest() {
         assertEquals(listOf("star", "catch up Channel 2", "Channel 2"), events)
         press(listOf(up, down))
         assertEquals(listOf("up", "down"), events.takeLast(2))
+    }
+
+    @Test
+    fun liveCanBePausedFromTheFirstButtonAndLiveTakesItBackWithFocusStayingInTheRow() {
+        var paused by mutableStateOf(false)
+        var behindMillis by mutableStateOf(0L)
+        show {
+            val star = remember { FocusRequester() }
+            LiveControls(
+                Station("Channel 1", listOf(channel(1)), channel(1)),
+                channel(1),
+                favorite = false,
+                guide = NowNext(),
+                starFocus = star,
+                listFocus = remember { FocusRequester() },
+                onChannels = {},
+                onToggleFavorite = {},
+                moreFocus = remember { FocusRequester() },
+                onMore = {},
+                pause =
+                    LivePauseControls(
+                        LivePauseState(available = true, paused = paused),
+                        behindMillis,
+                        onPlayPause = { paused = !paused },
+                        onLive = { behindMillis = 0 },
+                    ),
+            )
+            LaunchedEffect(Unit) { star.requestFocus() }
+        }
+        // The star is still where focus starts; pausing is the first button.
+        assertFocused("Add to favorites")
+        press(listOf(left, left))
+        assertFocused("Pause")
+        press(listOf(ok))
+        assertFocused("Play")
+        behindMillis = 90_000
+        compose.onNodeWithText("01:30 behind live").assertExists()
+        press(listOf(ok, right))
+        assertFocused("Live")
+        press(listOf(ok))
+        // Live goes away once pressed, and focus goes to its neighbour rather than nowhere.
+        assertFocused("Pause")
+        compose.onNodeWithText("01:30 behind live").assertDoesNotExist()
     }
 
     private fun showNumbered(state: PlayerUiState) {

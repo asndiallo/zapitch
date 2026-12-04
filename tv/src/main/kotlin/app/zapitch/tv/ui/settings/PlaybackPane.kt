@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.GuideDownload
+import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.StreamFormat
@@ -19,6 +20,7 @@ import app.zapitch.tv.ui.shell.rememberFocus
 fun PlaybackPane(
     playback: PlaybackSettings,
     onBuffering: () -> Unit,
+    onLivePause: () -> Unit,
     onFormat: () -> Unit,
     onGroupQualities: () -> Unit,
     onGuideDownload: () -> Unit,
@@ -33,6 +35,13 @@ fun PlaybackPane(
             onBuffering,
             Modifier.rememberFocus("buffering"),
             detail = stringResource(playback.buffering.label),
+        )
+        TvRow(
+            stringResource(R.string.live_pause),
+            onLivePause,
+            Modifier.rememberFocus("live-pause"),
+            detail = stringResource(playback.livePause.label),
+            supporting = stringResource(playback.livePause.detail),
         )
         TvRow(
             stringResource(R.string.picture),
@@ -81,6 +90,22 @@ private val Buffering.label: Int
             Buffering.Fast -> R.string.buffering_fast
             Buffering.Balanced -> R.string.buffering_balanced
             Buffering.Stable -> R.string.buffering_stable
+        }
+
+private val LivePause.label: Int
+    get() =
+        when (this) {
+            LivePause.Always -> R.string.live_pause_always
+            LivePause.WhenPaused -> R.string.live_pause_when_paused
+            LivePause.Off -> R.string.off
+        }
+
+private val LivePause.detail: Int
+    get() =
+        when (this) {
+            LivePause.Always -> R.string.live_pause_always_detail
+            LivePause.WhenPaused -> R.string.live_pause_when_paused_detail
+            LivePause.Off -> R.string.live_pause_off_detail
         }
 
 private val PictureFit.label: Int
