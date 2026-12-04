@@ -38,27 +38,26 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.R
+import app.zapitch.tv.player.MoreEntry
 import app.zapitch.tv.player.PlayerFrame
 import app.zapitch.tv.player.PlayerTracks
 import app.zapitch.tv.player.Sleep
-import app.zapitch.tv.player.SleepAction
 import app.zapitch.tv.player.onOk
+import app.zapitch.tv.player.sleepEntry
 import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.ondemand.clock
 import app.zapitch.tv.ui.ondemand.episodeCode
 import app.zapitch.tv.ui.ondemand.episodeTitle
 
 /** The controls that focus can be sent to. */
-internal enum class WatchControl { Position, Play, Episodes, Tracks }
+internal enum class WatchControl { Position, Play, More }
 
 internal class WatchActions(
-    val onRestart: () -> Unit,
     val onSkip: (forward: Boolean, repeats: Int) -> Unit,
     val onPlayPause: () -> Unit,
     val onRetry: () -> Unit,
     val onNext: () -> Unit,
-    val onEpisodes: () -> Unit,
-    val onTracks: () -> Unit,
+    val onMore: () -> Unit,
     val onHide: () -> Unit,
 )
 
@@ -79,7 +78,6 @@ internal fun WatchControls(
     focus: Map<WatchControl, FocusRequester>,
     /** Where focus is being sent. */
     landing: WatchControl,
-    sleep: Sleep,
 ) = PlayerFrame(
     top = {
         TitleLine(state.name, MaterialTheme.typography.headlineMedium)
@@ -90,7 +88,7 @@ internal fun WatchControls(
     },
     bottom = {
         Position(progress, actions, Modifier.focusRequester(focus.getValue(WatchControl.Position)))
-        Buttons(state, progress, actions, focus, landing, sleep)
+        Buttons(state, progress, actions, focus, landing)
     },
 )
 
@@ -175,7 +173,6 @@ private fun Buttons(
     actions: WatchActions,
     focus: Map<WatchControl, FocusRequester>,
     landing: WatchControl,
-    sleep: Sleep,
 ) {
     val play = focus.getValue(WatchControl.Play)
     // The row forgets its last button while a panel hides it, so on its return focus goes where it was sent.
@@ -189,7 +186,6 @@ private fun Buttons(
             .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
     ) {
-        IconAction(R.drawable.ic_restart, stringResource(R.string.start_over), actions.onRestart)
         IconAction(R.drawable.ic_back_10, stringResource(R.string.back_10), { actions.onSkip(false, 0) })
         PlayPause(progress, actions, Modifier.focusRequester(play))
         IconAction(R.drawable.ic_forward_10, stringResource(R.string.forward_10), { actions.onSkip(true, 0) })
@@ -200,30 +196,42 @@ private fun Buttons(
                 actions.onNext,
             )
         }
-        if (state.episode != null && state.seasons.isNotEmpty()) {
-            IconAction(
-                R.drawable.ic_shows,
-                stringResource(R.string.episodes),
-                actions.onEpisodes,
-                Modifier.focusRequester(focus.getValue(WatchControl.Episodes)),
-            )
-        }
-        if (progress.tracks.offersChoice) {
-            IconAction(
-                R.drawable.ic_subtitles,
-                stringResource(R.string.audio_and_subtitles),
-                actions.onTracks,
-                Modifier.focusRequester(focus.getValue(WatchControl.Tracks)),
-            )
-        }
-        SleepAction(sleep) {
-            // The end of the title, when its length is known.
-            (progress.durationMillis - progress.positionMillis)
-                .takeIf { progress.durationMillis > 0 && it > 0 }
-                ?.let { System.currentTimeMillis() + it }
-        }
+        IconAction(
+            R.drawable.ic_more,
+            stringResource(R.string.more),
+            actions.onMore,
+            Modifier.focusRequester(focus.getValue(WatchControl.More)),
+        )
     }
 }
+
+/** What More lists for a title. Each is there only when it can be done. */
+@Composable
+internal fun watchMore(
+    state: WatchUiState,
+    progress: WatchProgress,
+    onRestart: () -> Unit,
+    onEpisodes: () -> Unit,
+    onTracks: () -> Unit,
+    sleep: Sleep,
+): List<MoreEntry> =
+    buildList {
+        add(MoreEntry.Action(R.drawable.ic_restart, stringResource(R.string.start_over), onRestart))
+        if (state.episode != null && state.seasons.isNotEmpty()) {
+            add(MoreEntry.Action(R.drawable.ic_shows, stringResource(R.string.episodes), onEpisodes))
+        }
+        if (progress.tracks.offersChoice) {
+            add(MoreEntry.Action(R.drawable.ic_subtitles, stringResource(R.string.audio_and_subtitles), onTracks))
+        }
+        add(
+            sleepEntry(sleep) {
+                // The end of the title, when its length is known.
+                (progress.durationMillis - progress.positionMillis)
+                    .takeIf { progress.durationMillis > 0 && it > 0 }
+                    ?.let { System.currentTimeMillis() + it }
+            },
+        )
+    }
 
 @Composable
 private fun PlayPause(

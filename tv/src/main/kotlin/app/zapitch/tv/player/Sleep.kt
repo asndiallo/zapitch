@@ -15,23 +15,18 @@ data class Sleep(
     val onNext: (playingEndsAtMillis: Long?) -> Unit = {},
 )
 
-/** One button: each press sets the next time, and its name says when playback stops. */
+/** One row in More: each press sets the next time, and it says when playback stops. */
 @Composable
-internal fun SleepAction(
+internal fun sleepEntry(
     sleep: Sleep,
     playingEndsAtMillis: () -> Long?,
-) {
+): MoreEntry.Action {
     val endsAt = sleep.state.endsAtMillis
-    IconAction(
+    return MoreEntry.Action(
         R.drawable.ic_bedtime,
-        if (endsAt ==
-            null
-        ) {
-            stringResource(R.string.sleep_timer)
-        } else {
-            stringResource(R.string.sleep_stops_at, clockTime(endsAt))
-        },
+        stringResource(R.string.sleep_timer),
         { sleep.onNext(playingEndsAtMillis()) },
+        value = endsAt?.let { stringResource(R.string.sleep_stops_at, clockTime(it)) } ?: stringResource(R.string.off),
     )
 }
 

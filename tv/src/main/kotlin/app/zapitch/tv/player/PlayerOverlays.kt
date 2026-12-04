@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,7 +33,6 @@ import app.zapitch.tv.player.ondemand.ProgressLine
 import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.component.LoadingRing
 import app.zapitch.tv.ui.component.Logo
-import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.clockTime
 import app.zapitch.tv.ui.component.message
 import app.zapitch.tv.ui.component.qualityLabel
@@ -88,6 +86,7 @@ private fun Waiting(
     }
 }
 
+/** What everyone uses, and More for the rest, so the picture stays the point. */
 @Composable
 internal fun LiveControls(
     station: Station,
@@ -98,21 +97,10 @@ internal fun LiveControls(
     listFocus: FocusRequester,
     onChannels: () -> Unit,
     onToggleFavorite: () -> Unit,
-    /** The channel watched before, if any. */
-    last: Station?,
-    onLastChannel: () -> Unit,
-    /** Null when the channel isn't recorded. */
-    onCatchUp: (() -> Unit)?,
-    tracksFocus: FocusRequester,
-    /** Null when there's nothing to choose between. */
-    onTracks: (() -> Unit)?,
-    onQuality: (Channel) -> Unit,
-    sleep: Sleep,
+    moreFocus: FocusRequester,
+    onMore: () -> Unit,
     /** Its number among the favorites, if it's one. */
     number: Int? = null,
-    numbersFocus: FocusRequester = remember { FocusRequester() },
-    /** Null when there are no favorites to go to. */
-    onNumbers: (() -> Unit)? = null,
 ) = PlayerFrame(
     top = { StationTitle(station, playing, number) },
     bottom = {
@@ -133,47 +121,48 @@ internal fun LiveControls(
                 onToggleFavorite,
                 Modifier.focusRequester(starFocus),
             )
-            last?.let {
-                IconAction(
-                    R.drawable.ic_swap,
-                    stringResource(R.string.back_to_channel, it.name),
-                    onLastChannel,
-                )
-            }
-            onCatchUp?.let { IconAction(R.drawable.ic_history, stringResource(R.string.catch_up), it) }
-            onNumbers?.let {
-                IconAction(
-                    R.drawable.ic_dialpad,
-                    stringResource(R.string.favorite_number),
-                    it,
-                    Modifier.focusRequester(numbersFocus),
-                )
-            }
-            onTracks?.let {
-                IconAction(
-                    R.drawable.ic_subtitles,
-                    stringResource(R.string.audio_and_subtitles),
-                    it,
-                    Modifier.focusRequester(tracksFocus),
-                )
-            }
-            if (station.variants.size > 1) {
-                Box(Modifier.height(52.dp), contentAlignment = Alignment.CenterStart) {
-                    Segments(
-                        id = "quality",
-                        options = station.variants,
-                        selected = station.variants.firstOrNull { it.key == playing.key },
-                        label = { qualityLabel(it) },
-                        onSelect = onQuality,
-                        fillWidth = false,
-                    )
-                }
-            }
-            // Last: the least used, so it never stands between the others.
-            SleepAction(sleep) { guide.now?.endMillis }
+            IconAction(R.drawable.ic_more, stringResource(R.string.more), onMore, Modifier.focusRequester(moreFocus))
         }
     },
 )
+
+/** What More lists for a live channel. Each is there only when it can be done. */
+@Composable
+internal fun liveMore(
+    station: Station,
+    playing: Channel,
+    guide: NowNext,
+    /** The channel watched before, if any. */
+    last: Station?,
+    onLastChannel: () -> Unit,
+    /** Null when the channel isn't recorded. */
+    onCatchUp: (() -> Unit)?,
+    /** Null when there are no favorites to go to. */
+    onNumbers: (() -> Unit)?,
+    /** Null when there's nothing to choose between. */
+    onTracks: (() -> Unit)?,
+    onQuality: (Channel) -> Unit,
+    sleep: Sleep,
+): List<MoreEntry> =
+    buildList {
+        last?.let {
+            add(MoreEntry.Action(R.drawable.ic_swap, stringResource(R.string.back_to_channel, it.name), onLastChannel))
+        }
+        onCatchUp?.let { add(MoreEntry.Action(R.drawable.ic_history, stringResource(R.string.catch_up), it)) }
+        onNumbers?.let { add(MoreEntry.Action(R.drawable.ic_dialpad, stringResource(R.string.favorite_number), it)) }
+        onTracks?.let {
+            add(
+                MoreEntry.Action(R.drawable.ic_subtitles, stringResource(R.string.audio_and_subtitles), it),
+            )
+        }
+        add(sleepEntry(sleep) { guide.now?.endMillis })
+        if (station.variants.size > 1) {
+            add(MoreEntry.Heading(stringResource(R.string.quality)))
+            station.variants.forEach { variant ->
+                add(MoreEntry.Choice(qualityLabel(variant), variant.key == playing.key) { onQuality(variant) })
+            }
+        }
+    }
 
 @Composable
 private fun StationTitle(

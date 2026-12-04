@@ -267,7 +267,9 @@
     <string name="update_not_allowed">Allow Zapitch to install apps in the settings that opened, then choose Update again.</string>
     <string name="update_failed">The TV couldn\'t install the update. Try again later.</string>
     <string name="sleep_timer">Sleep timer</string>
-    <string name="sleep_stops_at">Sleep timer: stops at %1$s</string>
+    <string name="sleep_stops_at">Stops at %1$s</string>
+    <string name="more">More</string>
+    <string name="quality">Quality</string>
     <string name="sleep_ending">Stopping in a minute</string>
     <string name="sleep_ending_detail">The sleep timer is ending.</string>
 </resources>

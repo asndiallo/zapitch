@@ -440,6 +440,10 @@ class ScreensTest : RemoteTest() {
         showPlayer(next = episodes[1], seasons = listOf(Season(1, episodes)))
         assertFocused("Pause")
         press(listOf(right, right, right))
+        assertFocused("More")
+        press(listOf(ok))
+        assertFocused("Start over")
+        press(listOf(down))
         assertFocused("Episodes")
         press(listOf(ok))
         assertFocused("Part 1")
@@ -450,22 +454,25 @@ class ScreensTest : RemoteTest() {
     }
 
     @Test
-    fun backClosesTheEpisodesOnTheirButton() {
+    fun backClosesTheEpisodesOnMore() {
         showPlayer(next = episodes[1], seasons = listOf(Season(1, episodes)))
-        press(listOf(right, right, right, ok))
+        press(listOf(right, right, right, ok, down, ok))
         assertFocused("Part 1")
         pressBack()
-        assertFocused("Episodes")
+        // What More opens goes back to More.
+        assertFocused("More")
         // Choosing the episode playing only closes the row.
-        press(listOf(ok, ok))
+        press(listOf(ok, down, ok, ok))
         assertEquals(emptyList<String>(), events)
         assertFocused("Pause")
     }
 
     @Test
-    fun aMovieHasNoEpisodesButton() {
+    fun aMovieHasNoEpisodes() {
         showPlayer(next = null)
-        compose.onNodeWithContentDescription("Episodes").assertDoesNotExist()
+        press(listOf(right, right, ok))
+        assertFocused("Start over")
+        compose.onNodeWithText("Episodes").assertDoesNotExist()
     }
 
     @Test
@@ -486,16 +493,19 @@ class ScreensTest : RemoteTest() {
         assertFocused("Play")
         press(listOf(left))
         assertFocused("Back 10 s")
-        press(listOf(left))
-        assertFocused("Start over")
         press(listOf(up))
         assertFocused("Position")
-        press(listOf(ok, down, right, right))
+        press(listOf(ok, down, right))
         assertFocused("Pause")
-        press(listOf(left, left))
-        assertFocused("Start over")
-        press(List(5) { right })
+        // Only what everyone uses is in the row; the rest is in More.
+        press(List(4) { right })
+        assertFocused("More")
+        compose.onNodeWithContentDescription("Start over").assertDoesNotExist()
+        press(listOf(ok, down))
         assertFocused("Sleep timer")
+        pressBack()
+        assertFocused("More")
+        // Nothing plays in a test, so the controls stay and Back leaves.
         pressBack()
         assertEquals(listOf("exit"), events)
     }
@@ -511,7 +521,7 @@ class ScreensTest : RemoteTest() {
     }
 
     @Test
-    fun liveControlsHaveAStarAndQualitiesWhileUpAndDownChangeChannel() {
+    fun liveControlsHaveAStarAndMoreWhileUpAndDownChangeChannel() {
         val variants = listOf(channel(1), channel(2).copy(archiveDays = 3))
         show {
             PlayerScreen(
@@ -535,8 +545,13 @@ class ScreensTest : RemoteTest() {
         assertFocused("Add to favorites")
         assertEquals(emptyList<String>(), events)
         press(listOf(ok, right))
+        assertFocused("More")
+        press(listOf(ok))
         assertFocused("Catch up")
-        press(listOf(ok, right, right, ok))
+        press(listOf(ok))
+        // Each choice closes More, so the controls come back with OK.
+        press(listOf(ok, right, ok, down, down, down))
+        press(listOf(ok))
         assertEquals(listOf("star", "catch up Channel 2", "Channel 2"), events)
         press(listOf(up, down))
         assertEquals(listOf("up", "down"), events.takeLast(2))
@@ -583,10 +598,10 @@ class ScreensTest : RemoteTest() {
     }
 
     @Test
-    fun theNumberPadIsAButtonForRemotesWithoutDigits() {
+    fun theNumberPadIsInMoreForRemotesWithoutDigits() {
         val station = Station("Channel 1", listOf(channel(1)), channel(1))
         showNumbered(PlayerUiState(station, channel(1), number = 1, favoriteCount = 12))
-        press(listOf(ok, right))
+        press(listOf(ok, right, ok))
         assertFocused("Favorite number")
         press(listOf(ok))
         assertFocused("1")
@@ -598,18 +613,17 @@ class ScreensTest : RemoteTest() {
         assertEquals(emptyList<String>(), events)
         press(listOf(ok))
         assertEquals(listOf("tune 2"), events)
-        // Back leaves the pad without going anywhere, and returns to its button.
-        press(listOf(ok, right))
-        press(listOf(ok, ok))
+        // Back leaves the pad without going anywhere, and returns to More, which opened it.
+        press(listOf(ok, right, ok, ok, ok))
         pressBack()
-        assertFocused("Favorite number")
+        assertFocused("More")
         compose.mainClock.advanceTimeBy(5_000)
         compose.waitForIdle()
         assertEquals(listOf("tune 2"), events)
     }
 
     @Test
-    fun theSleepTimerIsOneButtonThatSaysWhenPlaybackStops() {
+    fun theSleepTimerIsOneRowInMoreThatSaysWhenPlaybackStops() {
         val programme = Programme("News", null, 0, 1_800_000)
         val station = Station("Channel 1", listOf(channel(1)), channel(1))
         var sleep by mutableStateOf(SleepState())
@@ -635,13 +649,16 @@ class ScreensTest : RemoteTest() {
                     },
             )
         }
-        press(listOf(ok, right))
+        press(listOf(ok, right, ok))
         assertFocused("Sleep timer")
+        compose.onNodeWithText("Off").assertExists()
         press(listOf(ok))
         // It knows when the programme ends, to offer stopping then.
         assertEquals(listOf("sleep until 1800000"), events)
         val time = DateFormat.getTimeFormat(compose.activity).format(Date(3_600_000))
-        assertFocused(compose.activity.getString(R.string.sleep_stops_at, time))
+        // More stays open, so another press picks the next time.
+        assertFocused("Sleep timer")
+        compose.onNodeWithText(compose.activity.getString(R.string.sleep_stops_at, time)).assertExists()
     }
 
     @Test
@@ -661,7 +678,7 @@ class ScreensTest : RemoteTest() {
     }
 
     @Test
-    fun theLastChannelIsOneButtonOrOneKeyAway() {
+    fun theLastChannelIsInMoreOrOneKeyAway() {
         val station = Station("Channel 1", listOf(channel(1)), channel(1))
         var state by mutableStateOf(PlayerUiState(station, channel(1)))
         show {
@@ -684,12 +701,13 @@ class ScreensTest : RemoteTest() {
         }
         press(listOf(ok))
         assertFocused("Add to favorites")
-        // Nothing to go back to yet, so there's no button for it.
-        press(listOf(right))
+        // Nothing to go back to yet, so More has no row for it.
+        press(listOf(right, ok))
         assertFocused("Sleep timer")
-        press(listOf(left))
+        pressBack()
+        assertFocused("More")
         state = state.copy(last = Station("Channel 9", listOf(channel(9)), channel(9)))
-        press(listOf(right))
+        press(listOf(ok))
         assertFocused("Back to Channel 9")
         press(listOf(ok))
         press(listOf(Key.LastChannel))
