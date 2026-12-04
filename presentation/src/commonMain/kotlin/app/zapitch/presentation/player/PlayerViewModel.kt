@@ -68,7 +68,10 @@ public class PlayerViewModel(
     /** Qualities picked since this player opened. The queue is a snapshot, so it doesn't know them. */
     private val picked = mutableMapOf<String, Channel>()
 
-    private val _state = MutableStateFlow(PlayerUiState(buffering = settings.settings.value.buffering))
+    private val _state =
+        MutableStateFlow(
+            settings.settings.value.let { PlayerUiState(buffering = it.buffering, livePause = it.livePause) },
+        )
     public val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
     /**

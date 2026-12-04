@@ -37,6 +37,7 @@ import app.zapitch.tv.ui.component.clockTime
 import app.zapitch.tv.ui.component.message
 import app.zapitch.tv.ui.component.qualityLabel
 import app.zapitch.tv.ui.component.timeRange
+import app.zapitch.tv.ui.ondemand.clock
 
 private val scrim = Color.Black.copy(alpha = 0.75f)
 
@@ -101,14 +102,36 @@ internal fun LiveControls(
     onMore: () -> Unit,
     /** Its number among the favorites, if it's one. */
     number: Int? = null,
+    pause: LivePauseControls = LivePauseControls(),
 ) = PlayerFrame(
     top = { StationTitle(station, playing, number) },
     bottom = {
         Showing(guide)
+        if (pause.behind) {
+            Text(stringResource(R.string.behind_live, clock(pause.behindMillis)), color = Color.LightGray)
+        }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
         ) {
+            // Live goes once it's pressed, so focus moves to its neighbour first.
+            val playFocus = remember { FocusRequester() }
+            if (pause.state.available) {
+                val paused = pause.state.paused
+                // One button throughout, so it keeps focus as it changes.
+                IconAction(
+                    if (paused) R.drawable.ic_play else R.drawable.ic_pause,
+                    stringResource(if (paused) R.string.play else R.string.pause),
+                    pause.onPlayPause,
+                    Modifier.focusRequester(playFocus),
+                )
+            }
+            if (pause.behind) {
+                IconAction(R.drawable.ic_live, stringResource(R.string.go_live), {
+                    playFocus.requestFocus()
+                    pause.onLive()
+                })
+            }
             IconAction(
                 R.drawable.ic_list,
                 stringResource(R.string.channels),

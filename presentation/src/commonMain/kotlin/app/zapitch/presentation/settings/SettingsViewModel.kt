@@ -3,6 +3,7 @@ package app.zapitch.presentation.settings
 import androidx.lifecycle.ViewModel
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.GuideDownload
+import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.StreamFormat
@@ -18,6 +19,11 @@ public class SettingsViewModel(
     public fun nextBuffering() {
         val current = playback.value
         store.update(current.copy(buffering = Buffering.entries.after(current.buffering)))
+    }
+
+    public fun nextLivePause() {
+        val current = playback.value
+        store.update(current.copy(livePause = LivePause.entries.after(current.livePause)))
     }
 
     public fun nextFormat() {

@@ -53,7 +53,7 @@ class FrameRateMatchTest {
     @Test
     fun theSettingOnlyShowsWhereTheRefreshRateCanChange() {
         var canMatch by mutableStateOf(false)
-        compose.setContent { PlaybackPane(PlaybackSettings(), {}, {}, {}, {}, {}, {}, {}, canMatch) }
+        compose.setContent { PlaybackPane(PlaybackSettings(), {}, {}, {}, {}, {}, {}, {}, {}, canMatch) }
         compose.onNodeWithText("Match frame rate").assertDoesNotExist()
         canMatch = true
         compose.onNodeWithText("Match frame rate").assertExists()

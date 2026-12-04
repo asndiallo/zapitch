@@ -2,6 +2,8 @@ package app.zapitch.domain.model
 
 public data class PlaybackSettings(
     val buffering: Buffering = Buffering.Fast,
+    /** Keeping live TV as it plays lets it be paused, at the cost of writing to the TV's storage all the time. */
+    val livePause: LivePause = LivePause.Always,
     val format: StreamFormat = StreamFormat.MpegTs,
     val groupQualities: Boolean = true,
     val guideDownload: GuideDownload = GuideDownload.Automatic,
@@ -17,6 +19,11 @@ public enum class PictureFit { Whole, Fill, Stretch }
 
 /** Trades channel-change speed against tolerance of unstable streams. */
 public enum class Buffering { Fast, Balanced, Stable }
+
+/**
+ * When live TV is kept so it can be paused: always while watching, only once paused, which writes far less, or never.
+ */
+public enum class LivePause { Always, WhenPaused, Off }
 
 /** Guides are large, so someone may want to say when. */
 public enum class GuideDownload { Automatic, WhenAsked }

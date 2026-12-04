@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -29,6 +30,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.Channel
+import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.playback.PlaybackFailure
@@ -52,6 +54,12 @@ private const val LIST_WIDTH = 0.45f
 
 /** How long a number waits for another digit, as on a TV. */
 private const val TYPING_MILLIS = 2_000L
+
+/** How often the time behind live is read, which is what a clock showing seconds needs. */
+private const val BEHIND_TICK_MILLIS = 500L
+
+private val pauseKeys =
+    setOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE)
 
 /** What can open beside the picture. Up and down move in it rather than change channel. */
 private enum class Aside {
@@ -84,7 +92,9 @@ fun PlayerScreen(
     /** Goes to the favorite with this number. False when there's none. */
     onTune: (Int) -> Boolean = { false },
 ) {
-    val player = rememberLivePlayer(state.buffering, onReload)
+    val player = rememberLivePlayer(state.buffering, state.livePause, onReload)
+    val pause = player?.pause?.collectAsStateWithLifecycle()?.value ?: LivePauseState()
+    var behind by remember { mutableLongStateOf(0L) }
     var keyPresses by remember { mutableIntStateOf(0) }
     var visible by remember { mutableStateOf(true) }
     var inControls by remember { mutableStateOf(false) }
@@ -112,7 +122,19 @@ fun PlayerScreen(
         if (stream == null) player?.stop() else player?.open(stream.location)
     }
     LaunchedEffect(state.channel?.key) { visible = true }
-    LaunchedEffect(state.channel?.key, keyPresses, visible, inControls) {
+    LaunchedEffect(pause.paused) {
+        // Paused, the controls stay, as they say how to carry on.
+        if (pause.paused) visible = true
+    }
+    LaunchedEffect(player, visible) {
+        // Only the controls show it.
+        while (visible) {
+            behind = player?.behindMillis() ?: 0
+            delay(BEHIND_TICK_MILLIS)
+        }
+    }
+    LaunchedEffect(state.channel?.key, keyPresses, visible, inControls, pause.paused) {
+        if (pause.paused) return@LaunchedEffect
         delay(if (inControls) CHOOSING_MILLIS else INFO_MILLIS)
         visible = false
         inControls = false
@@ -171,6 +193,17 @@ fun PlayerScreen(
                 val digit = digitKeys[key.keyCode]
                 if (digit != null) {
                     if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) type(digit)
+                    return@onPreviewKeyEvent true
+                }
+                if (key.keyCode in pauseKeys && pause.available) {
+                    if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
+                        when (key.keyCode) {
+                            KeyEvent.KEYCODE_MEDIA_PAUSE -> player?.pause()
+                            KeyEvent.KEYCODE_MEDIA_PLAY -> player?.resume()
+                            else -> player?.togglePause()
+                        }
+                        visible = true
+                    }
                     return@onPreviewKeyEvent true
                 }
                 if (aside != null) return@onPreviewKeyEvent false
@@ -288,6 +321,13 @@ fun PlayerScreen(
                 moreFocus = buttons.getValue(Aside.More),
                 onMore = { open(Aside.More) },
                 number = state.number,
+                pause =
+                    LivePauseControls(
+                        pause,
+                        behind,
+                        onPlayPause = { player?.togglePause() },
+                        onLive = { player?.goLive() },
+                    ),
             )
         }
         val shown = missing?.let { stringResource(R.string.no_favorite_number, it) } ?: typed.ifEmpty { null }
@@ -301,13 +341,14 @@ fun PlayerScreen(
 @Composable
 private fun rememberLivePlayer(
     buffering: Buffering,
+    livePause: LivePause,
     onReload: () -> Unit,
 ): LivePlayer? {
     val reload by rememberUpdatedState(onReload)
     val context = LocalContext.current
     var player by remember { mutableStateOf<LivePlayer?>(null) }
-    LifecycleStartEffect(buffering) {
-        val created = LivePlayer(context, buffering, requestStream = { reload() })
+    LifecycleStartEffect(buffering, livePause) {
+        val created = LivePlayer(context, buffering, livePause, requestStream = { reload() })
         player = created
         onStopOrDispose {
             player = null

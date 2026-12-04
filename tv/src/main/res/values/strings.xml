@@ -53,6 +53,8 @@
     <string name="add_favorite">Add to favorites</string>
     <string name="remove_favorite">Remove from favorites</string>
     <string name="play">Play</string>
+    <string name="go_live">Live</string>
+    <string name="behind_live">%1$s behind live</string>
     <string name="resume_at">Resume at %s</string>
     <string name="play_episode">Play %s</string>
     <string name="resume_episode">Resume %s</string>
@@ -184,6 +186,12 @@
     <string name="buffering_fast">Fast</string>
     <string name="buffering_balanced">Balanced</string>
     <string name="buffering_stable">Most stable</string>
+    <string name="live_pause">Pause live TV</string>
+    <string name="live_pause_always">Always ready</string>
+    <string name="live_pause_when_paused">When paused</string>
+    <string name="live_pause_always_detail">Keeps up to 30 minutes on the TV as you watch, so pausing loses nothing.</string>
+    <string name="live_pause_when_paused_detail">Starts keeping the channel when you pause. Writes much less to the TV.</string>
+    <string name="live_pause_off_detail">Live TV plays straight from your provider and can\'t be paused.</string>
     <string name="picture">Picture</string>
     <string name="picture_whole">Whole</string>
     <string name="picture_fill">Fill the screen</string>
