@@ -37,6 +37,7 @@ import app.zapitch.presentation.common.StationItem
 import app.zapitch.presentation.player.ChannelNumber
 import app.zapitch.presentation.player.PlayerUiState
 import app.zapitch.tv.R
+import app.zapitch.tv.ui.component.digitKeys
 import app.zapitch.tv.ui.theme.screenMargin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -54,9 +55,6 @@ private const val TYPING_MILLIS = 2_000L
 
 /** What can open beside the picture. Up and down move in it rather than change channel. */
 private enum class Aside { Channels, Tracks, Numbers }
-
-private val digitKeys =
-    (0..9).associateBy { KeyEvent.KEYCODE_0 + it } + (0..9).associateBy { KeyEvent.KEYCODE_NUMPAD_0 + it }
 
 @Composable
 fun PlayerScreen(

@@ -40,6 +40,8 @@ CREATE TABLE titleInCategory (
   PRIMARY KEY (sourceId, kind, categoryId, titleId)
 ) WITHOUT ROWID;
 
+CREATE INDEX categoryOfTitle ON titleInCategory(sourceId, kind, titleId);
+
 -- Keeps enough to show and resume something without asking the provider.
 CREATE TABLE watch (
   profileId INTEGER NOT NULL,
@@ -72,6 +74,19 @@ CREATE TABLE myList (
   addedAt INTEGER NOT NULL,
   PRIMARY KEY (profileId, sourceId, kind, titleId)
 ) WITHOUT ROWID;
+
+CREATE VIEW visibleTitleCategory AS
+SELECT profileSource.profileId, titleCategory.*
+FROM profileSource
+JOIN titleCategory ON titleCategory.sourceId = profileSource.sourceId
+WHERE NOT EXISTS (
+    SELECT 1 FROM selectedGroup
+    WHERE selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = titleCategory.sourceId
+  )
+  OR titleCategory.groupName IN (
+    SELECT selectedGroup.name FROM selectedGroup
+    WHERE selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = titleCategory.sourceId
+  );
 
 listLoadedAt:
 SELECT loadedAt FROM titleList WHERE sourceId = ? AND kind = ?;
@@ -141,10 +156,9 @@ deleteMyListOfProfile:
 DELETE FROM myList WHERE profileId = ?;
 
 categories:
-SELECT titleCategory.sourceId, titleCategory.id, titleCategory.name, titleCategory.groupName
-FROM profileSource JOIN titleCategory ON titleCategory.sourceId = profileSource.sourceId
-WHERE profileSource.profileId = :profileId AND titleCategory.kind = :kind
-ORDER BY titleCategory.sourceId, titleCategory.position;
+SELECT sourceId, id, name, groupName FROM visibleTitleCategory
+WHERE profileId = :profileId AND kind = :kind
+ORDER BY sourceId, position;
 
 titlesInCategory:
 SELECT title.* FROM titleInCategory
@@ -153,9 +167,25 @@ JOIN title
 WHERE titleInCategory.sourceId = ? AND titleInCategory.kind = ? AND titleInCategory.categoryId = ?
 ORDER BY titleInCategory.position;
 
+-- A title shows when one of its categories does. One without any shows while its source hides nothing.
 searchTitles:
 SELECT title.* FROM profileSource JOIN title ON title.sourceId = profileSource.sourceId
 WHERE profileSource.profileId = :profileId AND title.kind IN :kinds AND title.name LIKE :pattern ESCAPE '\'
+  AND (
+    NOT EXISTS (
+      SELECT 1 FROM selectedGroup
+      WHERE selectedGroup.profileId = :profileId AND selectedGroup.sourceId = title.sourceId
+    )
+    OR EXISTS (
+      SELECT 1 FROM titleInCategory
+      JOIN visibleTitleCategory
+        ON visibleTitleCategory.sourceId = titleInCategory.sourceId
+        AND visibleTitleCategory.kind = titleInCategory.kind
+        AND visibleTitleCategory.id = titleInCategory.categoryId
+      WHERE titleInCategory.sourceId = title.sourceId AND titleInCategory.kind = title.kind
+        AND titleInCategory.titleId = title.id AND visibleTitleCategory.profileId = :profileId
+    )
+  )
 ORDER BY length(title.name), title.name LIMIT :max;
 
 findTitle:

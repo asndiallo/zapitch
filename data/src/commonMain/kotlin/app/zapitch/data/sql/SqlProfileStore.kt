@@ -78,6 +78,8 @@ public class SqlProfileStore(
             name = first.name,
             color = ProfileColor.entries.firstOrNull { it.name == first.color } ?: ProfileColor.entries.first(),
             sources = rows.mapNotNull { row -> row.sourceId?.let(::SourceId) }.toSet(),
+            hasPin = first.hasPin,
+            kids = first.kids != 0L,
         )
     }
 }

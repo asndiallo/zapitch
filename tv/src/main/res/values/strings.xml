@@ -43,7 +43,7 @@
     <string name="my_list">My list</string>
     <string name="my_list_empty">Movies and shows you add to your list show up here.</string>
     <string name="continue_watching">Continue watching</string>
-    <string name="no_titles">None of this profile\'s sources have any. Only Xtream sources do for now.</string>
+    <string name="no_titles">None here. Only Xtream sources have them for now, and Countries and themes in Settings can hide them.</string>
     <string name="loading_titles">Loading…</string>
     <string name="pause">Pause</string>
     <string name="back_10">Back 10 s</string>
@@ -202,6 +202,26 @@
     <string name="save">Save</string>
     <string name="remove">Remove</string>
     <string name="remove_profile_confirm">Press again to erase its favorites and history</string>
+    <string name="pin_for">PIN for %1$s</string>
+    <plurals name="pin_tries_left">
+        <item quantity="one">Wrong PIN. One more try before a wait.</item>
+        <item quantity="other">Wrong PIN. %1$d more tries before a wait.</item>
+    </plurals>
+    <string name="pin_wait">Too many wrong PINs. Try again in %1$s.</string>
+    <string name="pin_forgot">Forgot PIN</string>
+    <string name="pin_recover_hint">The password of one of this profile\'s sources unlocks it.</string>
+    <string name="provider_password">Provider password</string>
+    <string name="unlock">Unlock</string>
+    <string name="pin_wrong_password">That isn\'t the password of this profile\'s sources.</string>
+    <string name="pin">PIN</string>
+    <string name="pin_set">Set a PIN</string>
+    <string name="pin_change">Change the PIN</string>
+    <string name="pin_remove">Remove the PIN</string>
+    <string name="pin_choose">Choose a 4-digit PIN</string>
+    <string name="pin_confirm">Type the same PIN again</string>
+    <string name="pin_retry">They didn\'t match. Choose a PIN again.</string>
+    <string name="kids_profile">Kids profile</string>
+    <string name="kids_profile_detail">Asks for the PIN to leave it or open settings</string>
     <string name="sources">Sources</string>
     <string name="add_source">Add source</string>
     <string name="edit">Edit</string>

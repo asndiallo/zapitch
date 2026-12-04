@@ -7,8 +7,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.zapitch.domain.model.LockedAction
+import app.zapitch.domain.model.Profile
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.groups.GroupsViewModel
+import app.zapitch.presentation.lock.LockGate
 import app.zapitch.presentation.settings.SettingsViewModel
 import app.zapitch.presentation.source.SourceEditorViewModel
 import app.zapitch.presentation.source.SourcesViewModel
@@ -30,13 +33,15 @@ import app.zapitch.tv.ui.sports.FollowsPane
 internal fun SettingsEntry(
     container: AppContainer,
     services: ProfileServices,
+    profile: Profile,
+    gate: LockGate,
     topic: SettingsTopic,
     onTopic: (SettingsTopic) -> Unit,
     onGo: (Route) -> Unit,
 ) {
     SettingsPlace(topic, onTopic) { shown ->
         when (shown) {
-            SettingsTopic.Profiles -> Profiles(container, onGo)
+            SettingsTopic.Profiles -> Profiles(container, profile, gate, onGo)
             SettingsTopic.Sources -> Sources(container, onGo)
             SettingsTopic.Countries -> Countries(container, services)
             SettingsTopic.Follows -> Follows(services)
@@ -49,12 +54,14 @@ internal fun SettingsEntry(
 @Composable
 private fun Profiles(
     container: AppContainer,
+    watching: Profile,
+    gate: LockGate,
     onGo: (Route) -> Unit,
 ) {
     val profiles by remember { container.profiles.profiles() }.collectAsStateWithLifecycle(emptyList())
     ProfilesPane(
         profiles = profiles,
-        onEdit = { onGo(Route.EditProfile(it)) },
+        onEdit = { edited -> gate.run(LockedAction.Edit(edited, watching.id)) { onGo(Route.EditProfile(edited.id)) } },
         onAdd = { onGo(Route.EditProfile(null)) },
     )
 }

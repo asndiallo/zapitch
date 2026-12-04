@@ -50,7 +50,14 @@ fun ProfilePickerScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            ProfileBadge(profile.name, profile.color, size = 96.dp)
+                            // A kids profile is free to enter.
+                            ProfileBadge(
+                                profile.name,
+                                profile.color,
+                                size = 96.dp,
+                                locked =
+                                    profile.hasPin && !profile.kids,
+                            )
                             Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }

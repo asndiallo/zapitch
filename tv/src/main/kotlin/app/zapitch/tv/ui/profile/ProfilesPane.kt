@@ -9,7 +9,6 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.zapitch.domain.model.Profile
-import app.zapitch.domain.model.ProfileId
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.shell.rememberFocus
@@ -17,16 +16,16 @@ import app.zapitch.tv.ui.shell.rememberFocus
 @Composable
 fun ProfilesPane(
     profiles: List<Profile>,
-    onEdit: (ProfileId) -> Unit,
+    onEdit: (Profile) -> Unit,
     onAdd: () -> Unit,
 ) {
     LazyColumn(Modifier.focusRestorer(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         items(profiles, key = { it.id.value }) { profile ->
             TvRow(
                 profile.name,
-                { onEdit(profile.id) },
+                { onEdit(profile) },
                 Modifier.rememberFocus("profile/${profile.id.value}"),
-                leading = { ProfileBadge(profile.name, profile.color) },
+                leading = { ProfileBadge(profile.name, profile.color, locked = profile.hasPin) },
             )
         }
         item("add") { TvRow(stringResource(R.string.add_profile), onAdd, Modifier.rememberFocus("add-profile")) }
