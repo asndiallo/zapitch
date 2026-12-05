@@ -9,15 +9,16 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import app.zapitch.domain.model.StreamLocation
+import app.zapitch.domain.playback.BufferPlan
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.domain.playback.ReconnectPolicy
 import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.StreamSources
 import app.zapitch.tv.player.TrackChoice
 import app.zapitch.tv.player.failure
+import app.zapitch.tv.player.loadControl
 import app.zapitch.tv.player.renderers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,13 +44,8 @@ class OnDemandPlayer(
     val player: ExoPlayer =
         ExoPlayer
             .Builder(context, renderers(context))
-            .setLoadControl(
-                DefaultLoadControl
-                    .Builder()
-                    .setTargetBufferBytes(MAX_BUFFER_BYTES)
-                    .setPrioritizeTimeOverSizeThresholds(false)
-                    .build(),
-            ).build()
+            .setLoadControl(loadControl(BufferPlan.onDemand))
+            .build()
             .also {
                 it.playWhenReady = true
                 it.addListener(this)
@@ -152,9 +148,6 @@ class OnDemandPlayer(
         errorCode in PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED until DRM_ERRORS
 
     private companion object {
-        /** TVs give an app little memory, and 4K files would otherwise fill it. */
-        const val MAX_BUFFER_BYTES = 40 * 1024 * 1024
-
         /** Parsing and decoding errors come before these. */
         const val DRM_ERRORS = PlaybackException.ERROR_CODE_DRM_UNSPECIFIED
     }

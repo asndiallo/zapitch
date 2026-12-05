@@ -9,6 +9,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Coming back to Zapitch after leaving it while something plays, a film or episode goes on where you left it rather
   than where it started, and a channel asks the provider for a new link, since portal links work only once.
+- Players use far less memory: live TV caught up after a pause reads a few seconds ahead of what the TV keeps rather
+  than up to a minute, and no player holds more than 40 MB of video, so 4K channels don't run a TV out of memory.
 
 ## [0.7.0] - 2026-12-05
 
