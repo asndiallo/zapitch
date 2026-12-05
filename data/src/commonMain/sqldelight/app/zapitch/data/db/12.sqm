@@ -1,0 +1,1 @@
+ALTER TABLE profile ADD COLUMN channelView TEXT NOT NULL DEFAULT 'List';

@@ -15,6 +15,7 @@ import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.data.sql.SqlWatchStore
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PinTries
 import app.zapitch.domain.model.ProfileId
@@ -265,6 +266,20 @@ class MigrationTest {
             // Someone who chose nothing still sees everything, and gets no choice made for them.
             assertEquals(listOf("A", "B"), movies(7))
             assertEquals(false, SqlGroupSelection(db, ProfileId(7), io).groups().first().any { it.selected })
+        }
+
+    @Test
+    fun version12ShowsChannelsAsTheyWere() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky', NULL, NULL, 0, 0, 0, 'Name')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    from = 12,
+                )
+            assertEquals(ChannelView.List, SqlUserLibrary(db, ProfileId(6), io).channelView().first())
+            assertEquals(MyListOrder.Name, SqlWatchStore(db, ProfileId(6), io).myListOrder().first())
         }
 
     @Test

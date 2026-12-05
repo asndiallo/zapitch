@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +20,7 @@ import app.zapitch.domain.model.AppRelease
 import app.zapitch.domain.model.Category
 import app.zapitch.domain.model.CategoryGroup
 import app.zapitch.domain.model.CategoryKey
+import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.Fixture
 import app.zapitch.domain.model.Follows
@@ -207,6 +211,61 @@ class PlacesTest : RemoteTest() {
         assertEquals(true, events.last().startsWith("Channel"))
         press(listOf(left))
         assertFocused("Kids")
+    }
+
+    @Test
+    fun liveTvSwitchesToTilesAndKeepsTheWayAround() {
+        val categories = listOf("News", "Kids").map { Category(CategoryKey(SourceId(1), it), it, "US") }
+        var view by mutableStateOf(ChannelView.List)
+        showIn(Place.LiveTv) {
+            ChannelBrowser(
+                ChannelBrowserUiState(
+                    true,
+                    listOf("US", "UK"),
+                    "US",
+                    categories,
+                    categories.first().key,
+                    stations(30),
+                    view,
+                ),
+                lastPlayed = null,
+                onGroup = { events += it },
+                onCategory = { events += it.name },
+                onPlay = { _, station -> events += station.name },
+                onToggleFavorite = {},
+                onSwitchView = {
+                    events += "switch"
+                    view = if (view == ChannelView.List) ChannelView.Tiles else ChannelView.List
+                },
+            )
+        }
+        assertFocused("US")
+        press(listOf(right, right))
+        assertFocused("Show as tiles")
+        press(listOf(ok))
+        // The button stays focused, and now offers the way back.
+        assertFocused("Show as a list")
+        press(listOf(down))
+        // A card, which holds its texts itself: the one under the button.
+        assertFocused("Channel 3")
+        press(listOf(up))
+        assertFocused("Show as a list")
+        // The way a viewer comes: a country, a category, then its channels, and back.
+        press(listOf(left))
+        assertFocused("UK")
+        press(listOf(down))
+        assertFocused("News")
+        // Back into the cards, focus returns to the one it left.
+        press(listOf(right))
+        assertFocused("Channel 3")
+        press(listOf(ok))
+        assertEquals(listOf("switch", "Channel 3"), events)
+        press(listOf(left, left))
+        assertFocused("Channel 1")
+        press(listOf(left))
+        assertFocused("News")
+        press(listOf(up))
+        assertFocused("UK")
     }
 
     @Test

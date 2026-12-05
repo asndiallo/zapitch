@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -22,7 +20,6 @@ import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.logoUrl
-import app.zapitch.presentation.common.StationItem
 import app.zapitch.presentation.home.HomeUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.CardItem
@@ -30,14 +27,14 @@ import app.zapitch.tv.ui.component.CardRow
 import app.zapitch.tv.ui.component.OperationMessage
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.component.clockTime
-import app.zapitch.tv.ui.component.qualitySummary
+import app.zapitch.tv.ui.component.minuteClock
+import app.zapitch.tv.ui.component.stationCard
 import app.zapitch.tv.ui.ondemand.PosterCard
 import app.zapitch.tv.ui.ondemand.PosterRow
 import app.zapitch.tv.ui.ondemand.TitleRow
 import app.zapitch.tv.ui.ondemand.episodeCode
 import app.zapitch.tv.ui.ondemand.focusId
 import app.zapitch.tv.ui.sports.label
-import kotlinx.coroutines.delay
 
 @Composable
 fun HomePlace(
@@ -63,12 +60,26 @@ fun HomePlace(
         CardRow(
             "recent",
             stringResource(R.string.recent),
-            state.recent.map { stationCard(it, now, ChannelQuery.Recent, onPlay, onToggleFavorite) },
+            state.recent.map {
+                stationCard(
+                    it,
+                    now,
+                    { station -> onPlay(ChannelQuery.Recent, station) },
+                    onToggleFavorite,
+                )
+            },
         )
         CardRow(
             "favorites",
             stringResource(R.string.favorites),
-            state.favorites.map { stationCard(it, now, ChannelQuery.Favorites, onPlay, onToggleFavorite) },
+            state.favorites.map {
+                stationCard(
+                    it,
+                    now,
+                    { station -> onPlay(ChannelQuery.Favorites, station) },
+                    onToggleFavorite,
+                )
+            },
         )
     }
 }
@@ -107,18 +118,6 @@ private fun continueDetail(item: ContinueItem): String {
 }
 
 private const val MILLIS_PER_MINUTE = 60_000L
-
-/** The time now, a new value each minute, for what's on now to move along. */
-@Composable
-private fun minuteClock(): Long {
-    val now by produceState(System.currentTimeMillis()) {
-        while (true) {
-            delay(MILLIS_PER_MINUTE - value % MILLIS_PER_MINUTE)
-            value = System.currentTimeMillis()
-        }
-    }
-    return now
-}
 
 @Composable
 private fun Welcome(
@@ -160,21 +159,4 @@ private fun reminderCard(
     reminder.title,
     "${clockTime(reminder.startMillis)}  ·  ${reminder.channelName}",
     onClick = { onPlay(reminder) },
-)
-
-@Composable
-private fun stationCard(
-    item: StationItem,
-    now: Long,
-    query: ChannelQuery,
-    onPlay: (ChannelQuery, Station) -> Unit,
-    onToggleFavorite: (Station) -> Unit,
-) = CardItem(
-    item.station.id,
-    item.station.name,
-    item.now?.title ?: qualitySummary(item.station).orEmpty(),
-    onClick = { onPlay(query, item.station) },
-    onLongClick = { onToggleFavorite(item.station) },
-    logoUrl = item.station.preferred.logoUrl,
-    progress = item.now?.fraction(now),
 )

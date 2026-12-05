@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,22 +69,28 @@ fun CardRow(
             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            items(cards, key = { it.id }) { Card(it, Modifier.rememberFocus("$id/${it.id}")) }
+            items(cards, key = { it.id }) { TvCard(it, Modifier.rememberFocus("$id/${it.id}")) }
         }
     }
 }
 
 @Composable
-private fun Card(
+internal fun TvCard(
     item: CardItem,
     modifier: Modifier,
+    /** In a row, cards keep one width; in a grid, they fill their cell. */
+    fill: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = item.onClick,
         onLongClick = item.onLongClick,
-        modifier = modifier.width(200.dp).height(100.dp).onFocusChanged { focused = it.isFocused },
+        modifier =
+            modifier
+                .then(if (fill) Modifier.fillMaxWidth() else Modifier.width(200.dp))
+                .height(100.dp)
+                .onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         colors =

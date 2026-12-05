@@ -13,6 +13,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - My list in Library shows all, only movies or only shows, and sorts by when you added them, name, year or rating.
   Each profile keeps its order.
 
+### Live TV
+
+- Channels show as a list or as tiles, with what's on and how far through it is. Each profile keeps its choice.
+
 ### Guide
 
 - A line marks the time now, and Today, Tomorrow and the day after jump to the same time on that day.

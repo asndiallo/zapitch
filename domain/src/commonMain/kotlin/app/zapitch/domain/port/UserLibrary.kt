@@ -2,6 +2,7 @@ package app.zapitch.domain.port
 
 import app.zapitch.domain.model.Channel
 import app.zapitch.domain.model.ChannelKey
+import app.zapitch.domain.model.ChannelView
 import kotlinx.coroutines.flow.Flow
 
 /** One profile's favorites and history. */
@@ -32,4 +33,9 @@ public interface UserLibrary {
     public suspend fun forgetWatched(channels: Set<ChannelKey>)
 
     public suspend fun forgetEverythingWatched()
+
+    /** How this profile sees channels. */
+    public fun channelView(): Flow<ChannelView>
+
+    public suspend fun setChannelView(view: ChannelView)
 }

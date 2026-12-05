@@ -126,6 +126,7 @@ private fun Browser(
         onCategory = viewModel::openCategory,
         onPlay = { query, station -> onGo(player(query, station)) },
         onToggleFavorite = viewModel::toggle,
+        onSwitchView = viewModel::switchView,
     )
 }
 
