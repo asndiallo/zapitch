@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Everywhere
+
+- A slimmer menu: only icons while you browse, with the current place in the accent colour. Left opens it over the
+  screen with names.
+
 ### Movies and shows
 
 - Film and show pages fill the screen with a still from the title, when the provider has one, and show who directed it

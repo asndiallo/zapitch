@@ -1,6 +1,7 @@
 package app.zapitch.tv.ui.shell
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
@@ -16,11 +17,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import app.zapitch.domain.model.Profile
@@ -93,6 +96,7 @@ fun ShellScreen(
                 states.SaveableStateProvider(place) { content(place) }
             }
         }
+        MenuShade(inSidebar)
         Sidebar(
             place = place,
             profile = profile,
@@ -105,6 +109,27 @@ fun ShellScreen(
         )
     }
 }
+
+/** Darkens the screen behind the open menu, most where its names are, so they read over any picture. */
+@Composable
+private fun MenuShade(open: Boolean) {
+    val shown by animateFloatAsState(if (open) 1f else 0f, label = "shade")
+    if (shown == 0f) return
+    val background = MaterialTheme.colorScheme.background
+    Box(
+        Modifier.fillMaxSize().alpha(shown).background(
+            Brush.horizontalGradient(
+                0f to background.copy(alpha = 0.98f),
+                NAMES_END to background.copy(alpha = 0.9f),
+                FADE_END to background.copy(alpha = 0.35f),
+                1f to background.copy(alpha = 0.1f),
+            ),
+        ),
+    )
+}
+
+private const val NAMES_END = 0.23f
+private const val FADE_END = 0.48f
 
 private suspend fun waitUntil(
     tries: Int,

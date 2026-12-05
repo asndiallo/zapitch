@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
@@ -67,6 +68,18 @@ class ShellTest : RemoteTest() {
         assertFocused("Home")
         press(listOf(right))
         assertFocused("Home 2")
+    }
+
+    @Test
+    fun theMenuIsIconsOnlyUntilItOpens() {
+        showRows()
+        assertFocused("Home 1")
+        // Only the button's description, for accessibility: no name is drawn.
+        compose.onNodeWithText("Live TV").assertDoesNotExist()
+        press(listOf(left))
+        compose.onNodeWithText("Live TV").assertExists()
+        press(listOf(right))
+        compose.onNodeWithText("Live TV").assertDoesNotExist()
     }
 
     @Test

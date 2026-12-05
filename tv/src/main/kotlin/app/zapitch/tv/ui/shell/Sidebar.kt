@@ -12,12 +12,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -34,17 +39,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.zapitch.domain.model.Profile
 import app.zapitch.tv.ui.component.LockMark
 import app.zapitch.tv.ui.profile.ProfileBadge
+import app.zapitch.tv.ui.theme.screenTop
 
-internal val sidebarWidth = 76.dp
-private val expandedWidth = 220.dp
+internal val sidebarWidth = 64.dp
+internal val expandedWidth = 220.dp
+private val markWidth = 4.dp
 
-/** Tucked away while browsing. It opens when focus enters it, always at the current place. */
+/**
+ * Icons only while browsing, with the current place marked in the accent colour. It opens over the screen when focus
+ * enters it, always at the current place, and only then shows names.
+ */
 @Composable
 internal fun Sidebar(
     place: Place,
@@ -62,7 +73,6 @@ internal fun Sidebar(
         Modifier
             .fillMaxHeight()
             .width(width)
-            .background(if (expanded) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
             .onFocusChanged { onFocus(it.hasFocus) }
             .focusProperties {
                 onEnter = {
@@ -71,12 +81,12 @@ internal fun Sidebar(
                     if (byUser || !returnFocus()) currentFocus.requestFocus()
                 }
             }.focusGroup()
-            .padding(horizontal = 12.dp, vertical = 27.dp),
+            .padding(horizontal = 10.dp, vertical = screenTop),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // A kids profile asks for its PIN to leave it or open settings, and says so before.
-        Item(profile.name, expanded, onProfile) {
-            ProfileBadge(profile.name, profile.color, size = 24.dp, locked = profile.kids)
+        Item(profile.name, expanded, onProfile, Modifier.padding(bottom = 12.dp)) {
+            ProfileBadge(profile.name, profile.color, size = 30.dp, locked = profile.kids)
         }
         Places(Place.entries - Place.Settings, place, expanded, currentFocus, onPlace)
         Spacer(Modifier.weight(1f))
@@ -102,7 +112,7 @@ private fun ColumnScope.Places(
             selected = place == current,
         ) {
             Box {
-                Icon(painterResource(place.icon), contentDescription = null, Modifier.size(22.dp))
+                Icon(painterResource(place.icon), contentDescription = null, Modifier.size(24.dp))
                 if (locked) LockMark()
             }
         }
@@ -119,33 +129,53 @@ private fun Item(
     icon: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        colors =
-            ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) scheme.secondaryContainer else Color.Transparent,
-                contentColor = scheme.onSurface,
-                focusedContainerColor = scheme.inverseSurface,
-                focusedContentColor = scheme.inverseOnSurface,
-            ),
-    ) {
-        Row(
-            Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    var focused by remember { mutableStateOf(false) }
+    Box(contentAlignment = Alignment.CenterStart) {
+        Surface(
+            onClick = onClick,
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused }
+                    .semantics { contentDescription = label },
+            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            // No boxes: only the focused item gets one, and only the open menu has focus.
+            colors =
+                ClickableSurfaceDefaults.colors(
+                    containerColor = Color.Transparent,
+                    contentColor = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+                    focusedContainerColor = scheme.inverseSurface,
+                    focusedContentColor = scheme.inverseOnSurface,
+                ),
         ) {
-            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { icon() }
-            if (expanded) {
-                Text(
-                    label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall,
-                )
+            Row(
+                Modifier.heightIn(min = 44.dp).padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // The current place's icon is in the accent colour, except under focus, where it must contrast.
+                val tint = if (selected && !focused) scheme.primary else LocalContentColor.current
+                CompositionLocalProvider(LocalContentColor provides tint) {
+                    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { icon() }
+                }
+                if (expanded) {
+                    Text(
+                        label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
             }
+        }
+        if (selected) {
+            Box(
+                Modifier
+                    .offset(x = -(markWidth + 4.dp))
+                    .size(width = markWidth, height = 24.dp)
+                    .background(scheme.primary, RoundedCornerShape(2.dp)),
+            )
         }
     }
 }
