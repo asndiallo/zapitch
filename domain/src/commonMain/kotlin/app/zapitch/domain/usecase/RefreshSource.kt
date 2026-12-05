@@ -10,6 +10,9 @@ import app.zapitch.domain.port.CatalogSource
 import app.zapitch.domain.port.CatalogWriter
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.sports.EventFinder
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 public class RefreshSource(
     private val provider: CatalogSource,
@@ -17,6 +20,7 @@ public class RefreshSource(
     private val vault: AccountVault,
     private val clock: Clock,
     private val work: LargeWork = LargeWork(),
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     public suspend operator fun invoke(source: SourceId) {
         val account = vault.load(source) ?: throw ProviderException.InvalidLogin()
@@ -34,8 +38,12 @@ public class RefreshSource(
         val channels = ArrayList<CatalogChannel>()
         val categories = provider.load(account) { batch -> channels.addAll(batch) }
         val loadedAt = clock.epochMillis()
-        val variants = VariantClassifier(categories)
-        val events = EventFinder(categories, loadedAt)
-        writer.replace(source, categories, channels.map { events.annotate(variants.classify(it)) }, loadedAt)
+        // Seconds of work on a large list: on the caller's thread, which answers the remote, the app would stop
+        // responding and be closed, then start the same refresh again.
+        withContext(computeDispatcher) {
+            val variants = VariantClassifier(categories)
+            val events = EventFinder(categories, loadedAt)
+            writer.replace(source, categories, channels.map { events.annotate(variants.classify(it)) }, loadedAt)
+        }
     }
 }

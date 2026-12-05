@@ -1,6 +1,7 @@
 package app.zapitch.data.xtream
 
 import app.zapitch.data.provider.OnDemandAdapter
+import app.zapitch.data.provider.ProviderImages
 import app.zapitch.data.provider.providerJson
 import app.zapitch.domain.model.CatalogCategory
 import app.zapitch.domain.model.CatalogTitle
@@ -145,6 +146,8 @@ internal class XtreamOnDemand(
             genre = info.genre.ifBlank { null },
             cast = info.cast.ifBlank { info.actors }.ifBlank { null },
             durationSeconds = info.durationSeconds.toIntOrNull()?.takeIf { it > 0 },
+            backdropUrl = ProviderImages.firstOf(info.backdrop)?.let(ProviderImages::screenSized),
+            director = info.director.trim().ifEmpty { null },
         )
     }
 
@@ -166,18 +169,16 @@ internal class XtreamOnDemand(
 
     private fun EpisodeDto.toEpisode(): Episode? {
         val number = id.toLongOrNull() ?: return null
+        val details = info.readOr(InfoDto.serializer())
         return Episode(
             id = number,
             season = season.toIntOrNull() ?: 1,
             number = this.number.toIntOrNull() ?: 0,
             name = EpisodeNames.shorten(title),
             extension = extension,
-            durationSeconds =
-                info
-                    .readOr(InfoDto.serializer())
-                    ?.durationSeconds
-                    ?.toIntOrNull()
-                    ?.takeIf { it > 0 },
+            durationSeconds = details?.durationSeconds?.toIntOrNull()?.takeIf { it > 0 },
+            imageUrl = ProviderImages.web(details?.image),
+            plot = details?.plot?.trim()?.ifEmpty { null },
         )
     }
 
