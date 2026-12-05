@@ -436,7 +436,8 @@ class Demo(BaseHTTPRequestHandler):
         if self.command == "HEAD":
             return
         command = ["ffmpeg", "-loglevel", "error", "-re", "-stream_loop", "-1", "-i", self.video,
-                   "-c", "copy", "-f", "mpegts", "pipe:1"]
+                   # Every track, as providers send them, not only the one ffmpeg would pick.
+                   "-map", "0", "-c", "copy", "-f", "mpegts", "pipe:1"]
         with subprocess.Popen(command, stdout=subprocess.PIPE) as ffmpeg:
             try:
                 # read1 hands over what ffmpeg has, so a closed connection is noticed between small writes.
