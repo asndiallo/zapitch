@@ -171,6 +171,38 @@ class PlacesTest : RemoteTest() {
     }
 
     @Test
+    fun homeEndsWithWhatWasAddedLately() {
+        val kept = Title(TitleKey(SourceId(1), TitleKind.Movie, 1), "Kept film", year = 2012)
+        val added = Title(TitleKey(SourceId(1), TitleKind.Show, 2), "New show")
+        showIn(Place.Home) {
+            HomePlace(
+                HomeUiState(loaded = true, recent = stations(2), myList = listOf(kept), newest = listOf(added, kept)),
+                onFixture = {},
+                onContinue = {},
+                onPlay = { _, _ -> },
+                onReminder = {},
+                onToggleFavorite = {},
+                onTitle = { events += it.name },
+                onBrowse = {},
+                onFollow = {},
+            )
+        }
+        assertFocused("Kept film")
+        press(listOf(down))
+        assertFocused("Channel 1")
+        press(listOf(down))
+        compose.onNodeWithText("Recently added").assertExists()
+        assertFocused("New show")
+        // The same film in two rows: each row keeps its own.
+        press(listOf(right))
+        assertFocused("Kept film")
+        press(listOf(ok))
+        assertEquals(listOf("Kept film"), events)
+        press(listOf(up, up))
+        assertFocused("Kept film")
+    }
+
+    @Test
     fun anEmptyHomePointsSomewhere() {
         showIn(Place.Home) {
             HomePlace(

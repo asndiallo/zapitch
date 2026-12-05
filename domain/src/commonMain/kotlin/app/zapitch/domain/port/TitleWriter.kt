@@ -23,10 +23,15 @@ public interface TitleWriter {
         atEpochMillis: Long,
     )
 
+    /**
+     * [datedAfterMillis]: older dates are left out. Only recent ones are read, and fewer dates keep newest-first cheap to
+     * keep up to date.
+     */
     public suspend fun replaceTitles(
         category: TitleCategoryKey,
         titles: List<CatalogTitle>,
         atEpochMillis: Long,
+        datedAfterMillis: Long = 0,
     )
 
     /** Adds without removing, for loading everything in parts. */
@@ -34,6 +39,7 @@ public interface TitleWriter {
         source: SourceId,
         kind: TitleKind,
         titles: List<CatalogTitle>,
+        datedAfterMillis: Long = 0,
     )
 
     /** Remembers a title's genre, learned from its details, to find others like it. */

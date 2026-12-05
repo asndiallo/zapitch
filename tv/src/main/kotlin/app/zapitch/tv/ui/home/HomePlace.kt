@@ -81,6 +81,8 @@ fun HomePlace(
                 )
             },
         )
+        // Last, so what someone came back for comes first.
+        TitleRow(stringResource(R.string.recently_added), "newest", state.newest, onTitle)
     }
 }
 

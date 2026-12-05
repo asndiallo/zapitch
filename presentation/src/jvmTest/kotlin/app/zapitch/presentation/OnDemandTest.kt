@@ -77,6 +77,13 @@ internal class OnDemandTest : ViewModelTest() {
         }
 
     @Test
+    fun onlyDatesOfTheLast90DaysAreKept() =
+        test {
+            watch(browser().state)
+            assertEquals(listOf(world.now - 90L * 24 * 60 * 60 * 1000), titles.datedAfter)
+        }
+
+    @Test
     fun browsingExplainsFailuresAndKeepsWhatItHas() =
         test {
             watch(browser().state)

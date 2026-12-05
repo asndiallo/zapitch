@@ -14,6 +14,8 @@ internal data class MovieDto(
     @SerialName("category_id") val categoryId: LenientString = "",
     @SerialName("category_ids") val categoryIds: JsonElement? = null,
     @SerialName("container_extension") val extension: LenientString = "",
+    /** Epoch seconds. */
+    val added: LenientString = "",
 )
 
 @Serializable
@@ -26,6 +28,8 @@ internal data class ShowDto(
     @SerialName("category_ids") val categoryIds: JsonElement? = null,
     @SerialName("releaseDate") val releaseDate: LenientString = "",
     val genre: LenientString = "",
+    /** Epoch seconds; moves when an episode is added. */
+    @SerialName("last_modified") val lastModified: LenientString = "",
 )
 
 /** Servers send an empty list in place of an object they don't have, so parts are read one by one. */
