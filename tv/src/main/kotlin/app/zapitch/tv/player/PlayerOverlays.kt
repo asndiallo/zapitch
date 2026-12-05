@@ -26,6 +26,7 @@ import androidx.tv.material3.Text
 import app.zapitch.domain.model.Channel
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.playback.PlaybackFailure
+import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.presentation.common.UiError
 import app.zapitch.presentation.guide.NowNext
 import app.zapitch.tv.R
@@ -251,4 +252,5 @@ private val PlaybackFailure.message: Int
             PlaybackFailure.NotFound -> R.string.failure_not_found
             PlaybackFailure.ServerError -> R.string.failure_server
             PlaybackFailure.Interrupted -> R.string.failure_interrupted
+            PlaybackFailure.Unplayable -> R.string.failure_unplayable
         }
