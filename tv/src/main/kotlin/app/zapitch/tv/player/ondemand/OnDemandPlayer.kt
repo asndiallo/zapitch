@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -12,6 +13,7 @@ import app.zapitch.domain.playback.BufferPlan
 import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.tv.player.PlaybackSession
 import app.zapitch.tv.player.StreamSources
+import app.zapitch.tv.player.SystemControls
 import app.zapitch.tv.player.TrackChoice
 import app.zapitch.tv.player.loadControl
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,17 +42,29 @@ class OnDemandPlayer(
 
     val tracks: TrackChoice = session.tracks
 
+    init {
+        session.announce(SystemControls(player, seekable = true))
+    }
+
     val positionMillis: Long get() = player.currentPosition.coerceAtLeast(0)
 
     val durationMillis: Long get() = player.duration.takeIf { it != C.TIME_UNSET } ?: 0
 
+    /** Plays [location] from [startAtMillis], shown to the TV's controls as [title]. */
     fun open(
         location: StreamLocation,
         startAtMillis: Long,
+        title: String,
     ) {
         session.opening()
         player.stop()
-        val source = StreamSources.factory(context, location.headers).createMediaSource(MediaItem.fromUri(location.url))
+        val item =
+            MediaItem
+                .Builder()
+                .setUri(location.url)
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
+                .build()
+        val source = StreamSources.factory(context, location.headers).createMediaSource(item)
         player.setMediaSource(source, startAtMillis)
         player.playWhenReady = true
         player.prepare()

@@ -65,7 +65,7 @@ fun WatchScreen(
         state.stream,
         onReload,
         stop = { stop() },
-        open = { open(it.location, state.startAtMillis) },
+        open = { open(it.location, state.startAtMillis, state.name) },
     )
     LaunchedEffect(state.finished) { if (state.finished) onExit() }
     LaunchedEffect(player, state.stream) {

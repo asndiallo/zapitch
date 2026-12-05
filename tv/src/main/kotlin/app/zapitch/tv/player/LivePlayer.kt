@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.ExoPlayer
@@ -45,6 +47,7 @@ class LivePlayer(
             onError = { this@LivePlayer.onError(it) },
         )
     private var current: StreamLocation? = null
+    private var about = MediaMetadata.EMPTY
     private var triedAsHls = false
     private var recorder: TimeShiftRecorder? = null
 
@@ -57,10 +60,31 @@ class LivePlayer(
 
     val tracks: TrackChoice = session.tracks
 
-    /** Plays [location]. Unless it answers a reconnect, it starts with a full set of attempts. */
-    fun open(location: StreamLocation) {
+    init {
+        player.addListener(
+            object : Player.Listener {
+                override fun onPlayWhenReadyChanged(
+                    playWhenReady: Boolean,
+                    reason: Int,
+                ) {
+                    // Another app took the sound, or headphones went: paused as if asked, so play carries on.
+                    if (!playWhenReady && reason in PAUSED_FROM_OUTSIDE) {
+                        _pause.value = _pause.value.copy(paused = true)
+                    }
+                }
+            },
+        )
+        session.announce(SystemControls(player, seekable = false, onPlay = ::resume, onPause = ::pause))
+    }
+
+    /** Plays [location], shown to the TV's controls as [title]. Unless it answers a reconnect, it starts afresh. */
+    fun open(
+        location: StreamLocation,
+        title: String,
+    ) {
         session.opening()
         current = location
+        about = MediaMetadata.Builder().setTitle(title).build()
         triedAsHls = false
         closeRecorder()
         _pause.value = LivePauseState(available = livePause == LivePause.WhenPaused)
@@ -102,7 +126,8 @@ class LivePlayer(
 
     fun resume() {
         _pause.value = _pause.value.copy(paused = false)
-        if (recorder != null) player.play()
+        // Played directly, it's paused only when another app took the sound.
+        player.play()
     }
 
     /** Back to what's on now. Only kept while paused, it plays from the provider again and writes no more. */
@@ -130,20 +155,14 @@ class LivePlayer(
         if (recorder == null && location != null && !triedAsHls && error.isUnknownContainer()) {
             // Many links hide that they're HLS playlists, so the address alone can't tell.
             triedAsHls = true
-            val item =
-                MediaItem
-                    .Builder()
-                    .setUri(location.url)
-                    .setMimeType(MimeTypes.APPLICATION_M3U8)
-                    .build()
-            start(item, location.headers)
+            start(item(location.url).setMimeType(MimeTypes.APPLICATION_M3U8).build(), location.headers)
         } else {
             recover(error.failure())
         }
     }
 
     private fun playDirectly(location: StreamLocation) {
-        start(MediaItem.fromUri(location.url), location.headers)
+        start(item(location.url).build(), location.headers)
     }
 
     private fun start(
@@ -196,7 +215,7 @@ class LivePlayer(
         val source =
             DefaultMediaSourceFactory(TimeShiftDataSource.Factory(kept), KeptExtractors(kept))
                 .setLoadErrorHandlingPolicy(NoHiddenRetries())
-                .createMediaSource(MediaItem.fromUri(TimeShiftDataSource.uri))
+                .createMediaSource(item(TimeShiftDataSource.uri.toString()).build())
         player.setMediaSource(source)
         player.playWhenReady = !_pause.value.paused
         player.prepare()
@@ -214,6 +233,16 @@ class LivePlayer(
         session.fail(failure)
     }
 
+    private fun item(uri: String) = MediaItem.Builder().setUri(uri).setMediaMetadata(about)
+
     private fun PlaybackException.isUnknownContainer() =
         errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+
+    private companion object {
+        val PAUSED_FROM_OUTSIDE =
+            setOf(
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS,
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY,
+            )
+    }
 }

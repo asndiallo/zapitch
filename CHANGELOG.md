@@ -16,6 +16,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Changing channels quickly no longer says another device may be using your connection: a channel connects only once
   the last one has let go, and asks again if the provider hasn't noticed yet.
 - Changing channels quickly while live TV is kept for pausing no longer closes the app now and then.
+- The remote's play and pause keys, the TV's own media controls and the assistant pause and play what's on, and show
+  its name. Films can be moved through from there too.
+- Zapitch shares the sound: it goes quiet while another app speaks, and pauses when another app plays or headphones
+  are unplugged.
 
 ## [0.7.0] - 2026-12-05
 
