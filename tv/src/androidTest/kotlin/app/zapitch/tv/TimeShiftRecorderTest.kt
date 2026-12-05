@@ -194,6 +194,7 @@ class TimeShiftRecorderTest {
         }
         onMain { player.release() }
         recorder.close()
+        until { !directory.exists() }
         // It plays from the keyframe before, at two seconds, rather than from the start.
         assertTrue("${position.get()}", position.get() in 2_000L..2_600L)
     }
@@ -218,6 +219,8 @@ class TimeShiftRecorderTest {
         }
         onMain { player.release() }
         recorder.close()
+        // The recorder deletes what it kept on its own thread: cleaning up alongside it would race.
+        until { !directory.exists() }
         assertEquals(listOf("en", "fr"), languages.get().map { it.take(2) }.sorted())
     }
 
