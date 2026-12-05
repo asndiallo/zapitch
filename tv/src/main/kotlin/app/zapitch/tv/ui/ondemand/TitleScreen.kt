@@ -1,5 +1,6 @@
 package app.zapitch.tv.ui.ondemand
 
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -10,24 +11,35 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -48,15 +60,17 @@ import app.zapitch.tv.ui.component.RemoveAction
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.shell.rememberFocus
-import app.zapitch.tv.ui.theme.screenMargin
+import app.zapitch.tv.ui.theme.screenEdge
+import app.zapitch.tv.ui.theme.screenTop
 import coil3.compose.AsyncImage
 
 private const val POSTER_RATIO = 2f / 3f
-private const val SHORT_PLOT_LINES = 2
-private const val LONG_PLOT_LINES = 3
+private const val PLOT_LINES = 4
 
 // The text keeps to the left, over the darkest part of the backdrop.
 private val textWidth = 560.dp
+private val gap = 20.dp
+private val focusRoom = 8.dp
 
 @Composable
 fun TitleScreen(
@@ -72,30 +86,54 @@ fun TitleScreen(
         val backdrop =
             rememberBackdrop(state.details?.backdropUrl, state.details != null || state.loading is Operation.Failed)
         TitleBackdrop(backdrop)
-        // Down scrolls the episodes into view; the page stays one piece, so Up always finds the buttons again.
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenMargin(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.width(textWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        title.name,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.displayMedium,
-                    )
-                    SoftText(facts(title, state.details))
-                    Plot(state.details, short = title.key.kind == TitleKind.Show)
-                    Actions(state, onPlay, onToggleMyList, onForget, onRetry)
-                    OperationMessage(state.loading, running = stringResource(R.string.loading_titles))
-                    Credits(state.details)
+        var episodesFocused by remember { mutableStateOf(false) }
+        var aboutHeight by remember { mutableIntStateOf(0) }
+        var cut by remember { mutableStateOf(false) }
+        var reading by remember { mutableStateOf(false) }
+        val gapPx = with(LocalDensity.current) { gap.roundToPx() }
+        // Two places only, so nothing moves the page but going between the buttons and the episodes. The name stays.
+        val shift by animateIntAsState(if (episodesFocused) aboutHeight else 0, label = "shift")
+        // Margins inside the moving part, so focused buttons and cards, which grow, aren't cut at its edges.
+        Column(Modifier.fillMaxSize().padding(top = screenTop), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                title.name,
+                Modifier.padding(horizontal = screenEdge).width(textWidth),
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.displayMedium,
+            )
+            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight(Alignment.Top, unbounded = true)
+                        .offset { IntOffset(0, -shift) }
+                        .padding(start = screenEdge, end = screenEdge, top = focusRoom, bottom = screenTop),
+                    verticalArrangement = Arrangement.spacedBy(gap),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().onSizeChanged { aboutHeight = it.height + gapPx },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(Modifier.width(textWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SoftText(facts(title, state.details))
+                            Plot(state.details) { cut = cut || it }
+                            Actions(state, onPlay, onToggleMyList, onForget, onRetry, onAbout = { reading = true }, cut)
+                            OperationMessage(state.loading, running = stringResource(R.string.loading_titles))
+                            Credits(state.details) { cut = cut || it }
+                        }
+                        if (backdrop.state == Backdrop.Missing) Poster(title.posterUrl)
+                    }
+                    Column(
+                        Modifier.onFocusChanged { episodesFocused = it.hasFocus },
+                        verticalArrangement = Arrangement.spacedBy(gap),
+                    ) { Episodes(state, onSeason, onPlay) }
                 }
-                if (backdrop.state == Backdrop.Missing) Poster(title.posterUrl)
             }
-            Episodes(state, onSeason, onPlay)
         }
+        val details = state.details
+        if (reading && details != null) AboutTitle(title.name, details, onClose = { reading = false })
     }
 }
 
@@ -114,36 +152,45 @@ private fun Poster(url: String?) {
     )
 }
 
+/** [onCut] says whether the plot was too long to show whole. */
 @Composable
 private fun Plot(
     details: TitleDetails?,
-    short: Boolean,
+    onCut: (Boolean) -> Unit,
 ) {
     details?.plot?.let {
         Text(
             it,
-            maxLines = if (short) SHORT_PLOT_LINES else LONG_PLOT_LINES,
+            maxLines = PLOT_LINES,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyLarge,
+            onTextLayout = { layout -> onCut(layout.hasVisualOverflow) },
         )
     }
 }
 
 /** Who made it and who's in it, each on one line, as cast lists run long. */
 @Composable
-private fun Credits(details: TitleDetails?) {
-    details?.director?.let { Credit(stringResource(R.string.directed_by, it)) }
-    details?.cast?.let { Credit(stringResource(R.string.starring, it)) }
+private fun Credits(
+    details: TitleDetails?,
+    onCut: (Boolean) -> Unit,
+) {
+    details?.director?.let { Credit(stringResource(R.string.directed_by, it), onCut) }
+    details?.cast?.let { Credit(stringResource(R.string.starring, it), onCut) }
 }
 
 @Composable
-private fun Credit(text: String) {
+private fun Credit(
+    text: String,
+    onCut: (Boolean) -> Unit,
+) {
     Text(
         text,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         style = MaterialTheme.typography.bodyMedium,
+        onTextLayout = { onCut(it.hasVisualOverflow) },
     )
 }
 
@@ -154,6 +201,8 @@ private fun Actions(
     onToggleMyList: () -> Unit,
     onForget: () -> Unit,
     onRetry: () -> Unit,
+    onAbout: () -> Unit,
+    cut: Boolean,
 ) {
     val first = remember { FocusRequester() }
     val target = state.target
@@ -188,6 +237,8 @@ private fun Actions(
             stringResource(if (state.inMyList) R.string.in_my_list else R.string.add_to_list),
             onToggleMyList,
         )
+        // Only when the page couldn't show it all; removing stays last, out of the way.
+        if (cut) IconAction(R.drawable.ic_info, stringResource(R.string.more_info), onAbout)
         if (state.inHistory) RemoveAction(stringResource(R.string.remove_from_history), onForget)
     }
     // How far into a movie; an episode shows its own on its card.

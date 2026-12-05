@@ -18,6 +18,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.zapitch.domain.model.CategoryGroup
@@ -341,6 +342,31 @@ class ScreensTest : RemoteTest() {
         // Back up to the buttons, and down again to the episode left.
         press(listOf(up, up, down, down, ok))
         assertEquals("3 false", events.last())
+    }
+
+    @Test
+    fun aLongNameStaysOnScreenAndMoreInfoShowsTheWholePlot() {
+        val plot = (1..80).joinToString(" ") { "Word$it" }
+        val long = show.copy(name = "The Countess Of Monte Cristo (FRENCH MULTI SUBTITLES)")
+        val details = showState().details!!.copy(plot = plot, director = "A Director")
+        showTitle(showState().copy(title = long, details = details))
+        assertFocused("S1 E2")
+        assertTrue(compose.onNodeWithText(long.name).getUnclippedBoundsInRoot().top >= 0.dp)
+        press(listOf(right, right))
+        assertFocused("More info")
+        press(listOf(ok))
+        // The card has all of it, with the credits; the page keeps its own copy, cut short.
+        compose.onNodeWithText("$plot\n\nDirected by A Director", substring = true).assertExists()
+        pressBackInWindow()
+        assertFocused("More info")
+        // Down to the episodes and back: the name stays where it was.
+        val top = compose.onNodeWithText(long.name).getUnclippedBoundsInRoot().top
+        press(listOf(down, down))
+        assertEquals(top, compose.onNodeWithText(long.name).getUnclippedBoundsInRoot().top)
+        press(listOf(up, up))
+        // Back on the button the user left.
+        assertFocused("More info")
+        assertEquals(top, compose.onNodeWithText(long.name).getUnclippedBoundsInRoot().top)
     }
 
     @Test

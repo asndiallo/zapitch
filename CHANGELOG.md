@@ -8,7 +8,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Movies and shows
 
 - Film and show pages fill the screen with a still from the title, when the provider has one, and show who directed it
-  and who's in it. Episodes are a row of pictures with their length and how far you got.
+  and who's in it. Episodes are a row of pictures with their length and how far you got. When the plot or cast is too
+  long for the page, More info shows all of it.
 
 ### Fixed
 
