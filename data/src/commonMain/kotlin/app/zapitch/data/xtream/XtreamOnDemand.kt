@@ -103,12 +103,25 @@ internal class XtreamOnDemand(
         }
 
     private fun MovieDto.toTitle() =
-        title(id, name, poster, rating, categories(categoryId, categoryIds))?.copy(extension = extension)
+        title(id, name, poster, rating, categories(categoryId, categoryIds))
+            ?.copy(extension = extension, addedAtMillis = epochMillis(added))
 
     private fun ShowDto.toTitle(): CatalogTitle? {
         val title = title(id, name, poster, rating, categories(categoryId, categoryIds))
-        return title?.copy(year = title.year ?: releaseDate.take(YEAR_LENGTH).toIntOrNull())
+        return title?.copy(
+            year = title.year ?: releaseDate.take(YEAR_LENGTH).toIntOrNull(),
+            genre = genre.takeIf { it.isNotBlank() },
+            addedAtMillis = epochMillis(lastModified),
+        )
     }
+
+    /** From epoch seconds, as Xtream writes times. Zero and nonsense mean the provider doesn't say. */
+    private fun epochMillis(seconds: String): Long? =
+        seconds
+            .trim()
+            .toLongOrNull()
+            ?.takeIf { it > 0 }
+            ?.times(MILLIS_PER_SECOND)
 
     private fun title(
         id: String,
@@ -192,6 +205,7 @@ internal class XtreamOnDemand(
     private companion object {
         const val BATCH_SIZE = 500
         const val YEAR_LENGTH = 4
+        const val MILLIS_PER_SECOND = 1_000L
         const val DEFAULT_EXTENSION = "mp4"
     }
 }

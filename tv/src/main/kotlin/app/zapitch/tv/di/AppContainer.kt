@@ -114,7 +114,8 @@ class AppContainer(
     val refreshSource = RefreshSource(providers, SqlCatalogWriter(db, io), vault, clock, work)
     val refreshStaleSources = RefreshStaleSources(sources, refreshSource, clock)
     val addSource = AddSource(providers, sources, profiles, vault, refreshSource)
-    val loadTitles = LoadTitles(providers, SqlTitleWriter(db, io), vault, clock, work)
+    private val titleWriter = SqlTitleWriter(db, io)
+    val loadTitles = LoadTitles(providers, titleWriter, vault, clock, work)
     val titleDownloads = TitleDownloads(loadTitles, scope)
     val guideDownloads =
         GuideDownloads(
@@ -122,7 +123,7 @@ class AppContainer(
             playbackSettings,
             scope,
         )
-    val titleDetails = GetTitleDetails(providers, vault)
+    val titleDetails = GetTitleDetails(providers, vault, titleWriter)
     val editSource = EditSource(providers, sources, vault, refreshSource)
     val catchUp =
         CatchUp(providers, SqlProgrammeReader(db, io), SqlRecordingAddresses(db, io), vault, playbackSettings, clock)

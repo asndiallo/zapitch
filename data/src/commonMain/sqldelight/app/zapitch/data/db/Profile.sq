@@ -8,7 +8,11 @@ CREATE TABLE profile (
   -- A kids profile always has a PIN, which it asks for to leave it or open settings.
   kids INTEGER NOT NULL DEFAULT 0,
   pinFailures INTEGER NOT NULL DEFAULT 0,
-  pinBlockedUntil INTEGER NOT NULL DEFAULT 0
+  pinBlockedUntil INTEGER NOT NULL DEFAULT 0,
+  -- The name of a MyListOrder.
+  myListOrder TEXT NOT NULL DEFAULT 'Added',
+  -- The name of a ChannelView.
+  channelView TEXT NOT NULL DEFAULT 'List'
 );
 
 CREATE TABLE profileSource (
@@ -123,6 +127,18 @@ DELETE FROM profileSource WHERE profileId = ?;
 
 deleteProfile:
 DELETE FROM profile WHERE id = ?;
+
+myListOrder:
+SELECT myListOrder FROM profile WHERE id = ?;
+
+setMyListOrder:
+UPDATE profile SET myListOrder = ? WHERE id = ?;
+
+channelView:
+SELECT channelView FROM profile WHERE id = ?;
+
+setChannelView:
+UPDATE profile SET channelView = ? WHERE id = ?;
 
 deleteSelectionsOfProfile:
 DELETE FROM selectedGroup WHERE profileId = ?;

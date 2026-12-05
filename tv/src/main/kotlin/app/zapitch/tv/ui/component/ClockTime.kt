@@ -21,6 +21,11 @@ private const val DATE_FLAGS =
 internal fun dayDate(epochMillis: Long): String =
     DateUtils.formatDateTime(LocalContext.current, epochMillis, DATE_FLAGS)
 
+/** Such as Sunday, in the TV's own language. */
+@Composable
+internal fun weekday(epochMillis: Long): String =
+    DateUtils.formatDateTime(LocalContext.current, epochMillis, DateUtils.FORMAT_SHOW_WEEKDAY)
+
 @Composable
 internal fun timeRange(programme: Programme): String =
     "${clockTime(programme.startMillis)} – ${clockTime(programme.endMillis)}"

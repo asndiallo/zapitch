@@ -45,6 +45,10 @@ public data class CatalogTitle(
     val rating: Double? = null,
     val quality: String = "",
     val extension: String = "",
+    /** As the provider writes it. Lists of shows usually say; lists of movies don't. */
+    val genre: String? = null,
+    /** When the provider added it, or for a show last added an episode, if it says. */
+    val addedAtMillis: Long? = null,
 )
 
 public data class TitleDetails(

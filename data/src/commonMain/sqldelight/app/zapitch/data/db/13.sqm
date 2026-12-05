@@ -1,0 +1,3 @@
+ALTER TABLE title ADD COLUMN addedAt INTEGER;
+
+CREATE INDEX newestTitle ON title(addedAt) WHERE addedAt IS NOT NULL;

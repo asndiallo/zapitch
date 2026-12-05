@@ -14,6 +14,7 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 ## Live TV
 
 - One row per channel, with its qualities together and automatic fallback when one fails.
+- Channels as a list, or as tiles with what's on and how far through it is. Each profile keeps its choice.
 - Channel up and down, automatic reconnect, and a choice of fast or stable start.
 - A channel list inside the player, with what's on each channel, so changing channel doesn't stop the picture.
 - Back to the last channel from More, or with the remote's last-channel key.
@@ -25,6 +26,7 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 ## Guide
 
 - What's on now and later, by favorites or country, and what's on now in lists and the player.
+- A line at the time now, and days to jump to: today, tomorrow and the day after, at the same time of day.
 - Reminders: pick a later programme, and a card offers its channel when it starts, over whatever is on screen.
 - Search finds programmes by title: OK plays what's on now, or sets a reminder for what's later.
 - More guides per source, by XMLTV address, to fill in channels the provider's guide lacks.
@@ -46,6 +48,10 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - For Xtream: browse, search, resume, go on to the next episode, and choose audio and subtitles.
 - Full-screen pages with a still from the title, its director and cast, and episodes as pictures with how far you
   got. Without a still, the poster shows instead. More info shows a plot or cast too long for the page.
+- More like this on each page: titles sharing the most genres, then the best rated, or from the same category when
+  the provider gives no genre. A film gets its genre once its page is opened; shows get theirs with their list.
+- My list, in Library: all, only movies or only shows, sorted by when you added them, name, year or rating. Each
+  profile keeps its order.
 
 ## Sports
 
@@ -56,6 +62,6 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - A slim menu of places: Search, Home, Live TV, Guide, Sports, Movies, Shows, Library and Settings. Icons only while
   browsing; Left opens it with names.
 - Home: your teams' matches on now, what to continue with the time left, your list, reminders, and recent and favorite
-  channels with how far through their programme is.
+  channels with how far through their programme is, then what the provider added in the last 90 days.
 - Updates: a new release is offered on Home, checked, and installed once you confirm. It can be turned off in About.
 - Search, favorites and recently watched.

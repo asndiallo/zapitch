@@ -141,7 +141,17 @@ PLOTS = {
     "Caminandes": "Koro the llama will do anything to reach the grass on the other side, in three short episodes.",
 }
 OPEN_SHOWS = {"Caminandes"}
-GENRES = {"Caminandes": "Comedy"}
+# As providers write them in their show lists: "/" and "&" between genres, in the show's language. One has none,
+# as about a tenth don't, so its page falls back to its category.
+GENRES = {
+    "Caminandes": "Animation & Comedy",
+    "Winter Signal": "Drama / Mystery",
+    "Northern Lines": "Drama",
+    "Ferry Tales": "Comedy",
+    "Kitchen Hours": "Comedy / Drama",
+    "Les Voisins": "Comédie / Drame",
+    "Calle Norte": "Drama / Crime",
+}
 MOTIFS = ("mountains", "circles", "bars", "sun")
 
 
@@ -203,6 +213,11 @@ def event_channels(now):
     return channels
 
 
+def added(name, now):
+    """When a provider added a title, in epoch seconds as text: within the last 200 days, the same on every run."""
+    return str(int(now) - zlib.crc32(name.encode()) % 200 * DAY)
+
+
 def catalogue(host, now):
     art = host + "/art/"
     live = channel_list() + event_channels(now)
@@ -214,7 +229,7 @@ def catalogue(host, now):
         movie_categories.append({"category_id": str(100 + index), "category_name": f"{language}| {category}"})
         for title in titles:
             movies.append({"stream_id": 1000 + len(movies), "name": title,
-                           "category_id": str(100 + index), "container_extension": "mp4",
+                           "category_id": str(100 + index), "container_extension": "mp4", "added": added(title, now),
                            "stream_icon": art + f"poster-{slug(title_name(title))}.jpg",
                            # Providers leave out what they don't know, and the open movies' ratings aren't invented.
                            "rating": "" if open_movie(title) else f"{5.5 + zlib.crc32(title.encode()) % 30 / 10:.1f}"})
@@ -225,7 +240,8 @@ def catalogue(host, now):
         for name, year, rating in titles:
             shows.append({"series_id": 2000 + len(shows), "name": name, "category_id": str(200 + index),
                           "cover": art + f"poster-{slug(name)}.jpg", "rating": "" if rating is None else str(rating),
-                          "releaseDate": f"{year}-09-01"})
+                          "last_modified": added(name, now),
+                          "releaseDate": f"{year}-09-01", **({"genre": GENRES[name]} if name in GENRES else {})})
 
     return {
         None: {"user_info": {"auth": 1, "status": "Active"}, "server_info": {"timezone": "UTC"}},

@@ -2,10 +2,12 @@ package app.zapitch.presentation
 
 import app.zapitch.domain.model.Category
 import app.zapitch.domain.model.CategoryKey
+import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.EventTime
 import app.zapitch.domain.model.Fixture
 import app.zapitch.domain.model.Follows
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
@@ -18,6 +20,7 @@ import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Section
 import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.TimePrecision
+import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.usecase.LoadTitles
 import app.zapitch.domain.usecase.ToggleFavorite
@@ -95,6 +98,7 @@ internal class PlacesTest : ViewModelTest() {
             profile,
             world.guideNow,
             world.reminders,
+            titles,
         )
 
     private suspend fun addSource(refreshedAt: Long) {
@@ -145,6 +149,20 @@ internal class PlacesTest : ViewModelTest() {
             assertEquals(
                 listOf(1L),
                 viewModel.state.value.myList
+                    .map { it.key.id },
+            )
+            assertEquals(false, viewModel.state.value.isEmpty)
+        }
+
+    @Test
+    fun homeListsWhatWasAddedLately() =
+        test {
+            titles.newest.value = (1L..25L).map { testTitle(it) }
+            val viewModel = home()
+            watch(viewModel.state)
+            assertEquals(
+                (1L..20L).toList(),
+                viewModel.state.value.newest
                     .map { it.key.id },
             )
             assertEquals(false, viewModel.state.value.isEmpty)
@@ -231,6 +249,34 @@ internal class PlacesTest : ViewModelTest() {
             )
             runCurrent()
             assertEquals(listOf(1 to 1L, 2 to 3L), numbered())
+        }
+
+    @Test
+    fun myListShowsOneKindAndStepsThroughOrdersKeptForTheProfile() =
+        test {
+            val film = testTitle(1).let { it.copy(key = it.key.copy(kind = TitleKind.Movie), name = "B film") }
+            val show = testTitle(2).let { it.copy(key = it.key.copy(kind = TitleKind.Show), name = "A show") }
+            titles.kept.value = listOf(film, show)
+            val viewModel = LibraryViewModel(world.observeStations, catalog, titles, toggle, world.guideNow)
+            watch(viewModel.state)
+            viewModel.open(LibraryShelf.MyList)
+            runCurrent()
+            assertEquals(listOf(film, show), viewModel.state.value.titles)
+            viewModel.showOnly(TitleKind.Show)
+            runCurrent()
+            assertEquals(listOf(show), viewModel.state.value.titles)
+            assertEquals(TitleKind.Show, viewModel.state.value.kind)
+            viewModel.showOnly(null)
+            viewModel.nextOrder()
+            runCurrent()
+            assertEquals(MyListOrder.Name, titles.order.value)
+            assertEquals(listOf(show, film), viewModel.state.value.titles)
+            repeat(3) {
+                viewModel.nextOrder()
+                runCurrent()
+            }
+            // Round to the first again.
+            assertEquals(MyListOrder.Added, viewModel.state.value.order)
         }
 
     @Test
@@ -337,6 +383,26 @@ internal class PlacesTest : ViewModelTest() {
                 viewModel.state.value.category
                     ?.id,
             )
+        }
+
+    @Test
+    fun channelsSwitchBetweenAListAndTilesForTheProfile() =
+        test {
+            catalog.categories.value = listOf(category("10", "US"))
+            val viewModel = browser()
+            watch(viewModel.state)
+            assertEquals(ChannelView.List, viewModel.state.value.view)
+            viewModel.switchView()
+            runCurrent()
+            assertEquals(ChannelView.Tiles, viewModel.state.value.view)
+            // Kept for the profile, so another visit opens as tiles.
+            val again = browser()
+            watch(again.state)
+            assertEquals(ChannelView.Tiles, again.state.value.view)
+            assertEquals(3, again.state.value.stations.size)
+            again.switchView()
+            runCurrent()
+            assertEquals(ChannelView.List, viewModel.state.value.view)
         }
 
     @Test

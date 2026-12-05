@@ -1,0 +1,2 @@
+-- How each profile sorts its list. Everyone starts with the order the list always had: most recently added first.
+ALTER TABLE profile ADD COLUMN myListOrder TEXT NOT NULL DEFAULT 'Added';

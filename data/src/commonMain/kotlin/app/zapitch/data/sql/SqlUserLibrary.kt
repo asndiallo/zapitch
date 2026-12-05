@@ -2,9 +2,11 @@ package app.zapitch.data.sql
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.domain.model.Channel
 import app.zapitch.domain.model.ChannelKey
+import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.port.UserLibrary
@@ -92,4 +94,15 @@ public class SqlUserLibrary(
         /** More than is ever shown, so it can't grow forever. */
         const val MAX_WATCHED = 200L
     }
+
+    override fun channelView(): Flow<ChannelView> =
+        queries
+            .channelView(profile.value)
+            .asFlow()
+            .mapToOneOrNull(ioDispatcher)
+            // A name this version doesn't know, from a newer one, keeps the list.
+            .map { name -> ChannelView.entries.firstOrNull { it.name == name } ?: ChannelView.List }
+
+    override suspend fun setChannelView(view: ChannelView): Unit =
+        withContext(ioDispatcher) { queries.setChannelView(view.name, profile.value) }
 }

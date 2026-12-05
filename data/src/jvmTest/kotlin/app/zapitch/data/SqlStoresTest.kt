@@ -21,6 +21,7 @@ import app.zapitch.domain.model.CatalogProgramme
 import app.zapitch.domain.model.CategoryKey
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.EventTime
 import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.HashedPin
@@ -86,6 +87,18 @@ class SqlStoresTest {
 
     @AfterTest
     fun close() = driver.close()
+
+    @Test
+    fun eachProfileKeepsItsOwnChannelView() =
+        runTest {
+            val source = newSource()
+            val one = library(newProfile(setOf(source)))
+            val two = library(newProfile(setOf(source)))
+            assertEquals(ChannelView.List, one.channelView().first())
+            one.setChannelView(ChannelView.Tiles)
+            assertEquals(ChannelView.Tiles, one.channelView().first())
+            assertEquals(ChannelView.List, two.channelView().first())
+        }
 
     @Test
     fun favoritesKeepTheirOrderAndANewOneComesLast() =

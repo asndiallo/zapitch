@@ -51,14 +51,7 @@ fun StationList(
 ) {
     val state = rememberLazyListState()
     val memory = LocalFocusMemory.current
-    // Coming back from the player, the channel zapped to may not be the one that was opened. Decided before the rows
-    // are shown, so the old one doesn't take focus first.
-    val returnIndex =
-        remember(stations.isNotEmpty()) {
-            stations
-                .indexOfFirst { item -> memory.restoring && lastPlayed != null && lastPlayed in item.station }
-                .also { if (it >= 0) memory.redirect(stationRowId(stations[it].station)) }
-        }
+    val returnIndex = rememberReturnIndex(stations, lastPlayed)
     LaunchedEffect(returnIndex) { if (returnIndex >= 0) state.scrollToItem(returnIndex) }
     LaunchedEffect(listKey) { if (!memory.restoring) state.scrollToItem(0) }
     LazyColumn(
@@ -68,6 +61,23 @@ fun StationList(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         stationRows(stations, onPlay, onToggleFavorite, group, move)
+    }
+}
+
+/**
+ * Coming back from the player, the channel zapped to may not be the one that was opened: where it is, or -1. Decided
+ * before the stations are shown, so the old one doesn't take focus first.
+ */
+@Composable
+internal fun rememberReturnIndex(
+    stations: List<StationItem>,
+    lastPlayed: ChannelKey?,
+): Int {
+    val memory = LocalFocusMemory.current
+    return remember(stations.isNotEmpty()) {
+        stations
+            .indexOfFirst { item -> memory.restoring && lastPlayed != null && lastPlayed in item.station }
+            .also { if (it >= 0) memory.redirect(stationRowId(stations[it].station)) }
     }
 }
 

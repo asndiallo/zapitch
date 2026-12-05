@@ -12,6 +12,7 @@ import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.GuideReader
 import app.zapitch.domain.port.ReminderStore
 import app.zapitch.domain.usecase.ObserveStations
+import app.zapitch.domain.usecase.RefreshGuide
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.minuteTicks
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,6 +29,14 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /** Favorites, or a country when there's a [group]. */
 public data class GuideTab(
@@ -38,6 +47,13 @@ public data class GuideRow(
     val station: Station,
     /** Empty until someone gets near it. */
     val programmes: List<Programme> = emptyList(),
+)
+
+/** A day to jump to, counted from today: 0 is today. */
+public data class GuideDay(
+    val offset: Int,
+    /** Where choosing it goes: the same time of day as now, which makes its weekday too. */
+    val atMillis: Long,
 )
 
 public data class GuideUiState(
@@ -51,6 +67,10 @@ public data class GuideUiState(
     /** The list the player zaps through. */
     val query: ChannelQuery = ChannelQuery.Favorites,
     val reminders: List<Reminder> = emptyList(),
+    /** The days the guide reaches. */
+    val days: List<GuideDay> = emptyList(),
+    /** The day the cursor is on, counted from today. */
+    val day: Int = 0,
 ) {
     val row: GuideRow? get() = rows.getOrNull(cursor.row)
     val selected: Programme? get() = row?.programmes?.firstOrNull { it.isOn(cursor.timeMillis) }
@@ -83,6 +103,7 @@ public class GuideViewModel(
     private val downloads: GuideDownloads,
     private val clock: Clock,
     private val reminders: ReminderStore,
+    private val zone: () -> TimeZone = TimeZone::currentSystemDefault,
 ) : ViewModel() {
     private class Place(
         val tabs: List<GuideTab> = emptyList(),
@@ -97,9 +118,18 @@ public class GuideViewModel(
     private val place: Flow<Place> =
         combine(reader.changes(), chosenTab) { _, chosen -> chosen }.flatMapLatest(::placeOf)
 
+    /** Rows near the cursor, around its moment: it reloads only on moving half a day away. */
+    private data class Slice(
+        val page: Int,
+        val halfDay: Long,
+    )
+
     private val rows: Flow<Pair<Place, List<GuideRow>>> =
-        combine(place, cursor.map { it.row / PAGE }.distinctUntilChanged(), ::Pair)
-            .mapLatest { (place, page) -> place to rowsNear(place.stations, page) }
+        combine(
+            place,
+            cursor.map { Slice(it.row / PAGE, it.timeMillis.floorDiv(HALF_DAY_MILLIS)) }.distinctUntilChanged(),
+            ::Pair,
+        ).mapLatest { (place, slice) -> place to rowsNear(place.stations, slice) }
 
     public val state: StateFlow<GuideUiState> =
         combine(
@@ -109,16 +139,19 @@ public class GuideViewModel(
             downloads.operation,
             reminders.reminders(),
         ) { (place, rows), cursor, now, download, reminders ->
+            val shown = cursor.notBefore(now)
             GuideUiState(
                 loaded = true,
                 tabs = place.tabs,
                 tab = place.tab,
                 rows = rows,
-                cursor = cursor.notBefore(now).copy(row = cursor.row.coerceIn(0, maxOf(rows.lastIndex, 0))),
+                cursor = shown.copy(row = cursor.row.coerceIn(0, maxOf(rows.lastIndex, 0))),
                 nowMillis = now,
                 download = download,
                 query = place.query,
                 reminders = reminders,
+                days = daysFrom(now),
+                day = dayOf(shown.timeMillis, now),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MILLIS), GuideUiState())
 
@@ -137,6 +170,40 @@ public class GuideViewModel(
     public fun left(): Boolean = move { it.left(programmes(), clock.epochMillis()) }
 
     public fun refresh(): Unit = downloads.start(sources)
+
+    /** Keeps the row, and the time of day. */
+    public fun showDay(offset: Int) {
+        val now = clock.epochMillis()
+        val day = daysFrom(now).firstOrNull { it.offset == offset } ?: return
+        cursor.update { it.jumpTo(day.atMillis) }
+    }
+
+    private fun daysFrom(now: Long): List<GuideDay> {
+        val zone = zone()
+        val here = Instant.fromEpochMilliseconds(now).toLocalDateTime(zone)
+        val last = now + RefreshGuide.KEPT_AHEAD_MILLIS
+        return generateSequence(0) { it + 1 }
+            .map { offset ->
+                val at = if (offset == 0) now else sameTimeAfter(here, offset, zone)
+                GuideDay(offset, at)
+            }.takeWhile { it.atMillis < last }
+            .toList()
+    }
+
+    private fun sameTimeAfter(
+        here: LocalDateTime,
+        days: Int,
+        zone: TimeZone,
+    ): Long = LocalDateTime(here.date.plus(days, DateTimeUnit.DAY), here.time).toInstant(zone).toEpochMilliseconds()
+
+    private fun dayOf(
+        time: Long,
+        now: Long,
+    ): Int {
+        val zone = zone()
+        val today = Instant.fromEpochMilliseconds(now).toLocalDateTime(zone).date
+        return today.daysUntil(Instant.fromEpochMilliseconds(time).toLocalDateTime(zone).date)
+    }
 
     /** For the selected programme, if it's still to come. */
     public fun toggleReminder() {
@@ -191,22 +258,26 @@ public class GuideViewModel(
         }
     }
 
-    /** Only the rows someone may soon see, since a country can have thousands. */
+    /**
+     * Only the rows someone may soon see, since a country can have thousands, and only half a day either side of the
+     * cursor's moment, since a guide holds three days.
+     */
     private suspend fun rowsNear(
         stations: List<Station>,
-        page: Int,
+        slice: Slice,
     ): List<GuideRow> {
-        val from = clock.epochMillis()
-        val near = ((page - 1) * PAGE).coerceAtLeast(0) until (page + 2) * PAGE
+        val start = slice.halfDay * HALF_DAY_MILLIS
+        val from = maxOf(clock.epochMillis(), start - HALF_DAY_MILLIS)
+        val near = ((slice.page - 1) * PAGE).coerceAtLeast(0) until (slice.page + 2) * PAGE
         val keys = stations.filterIndexed { index, _ -> index in near }.mapNotNull { it.guideKey }.toSet()
-        val found = reader.programmes(keys, from, from + SHOWN_MILLIS)
+        val found = reader.programmes(keys, from, start + 2 * HALF_DAY_MILLIS)
         return stations.map { GuideRow(it, it.guideKey?.let(found::get).orEmpty()) }
     }
 
     private companion object {
         const val HOUR_MILLIS = 60L * 60 * 1000
         const val COVERED_MILLIS = 12 * HOUR_MILLIS
-        const val SHOWN_MILLIS = 48 * HOUR_MILLIS
+        const val HALF_DAY_MILLIS = 12 * HOUR_MILLIS
         const val PAGE = 30
         const val KEEP_MILLIS = 5_000L
     }

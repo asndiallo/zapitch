@@ -6,6 +6,7 @@ import app.zapitch.domain.model.Category
 import app.zapitch.domain.model.CategoryKey
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.Section
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.port.CatalogReader
@@ -36,6 +37,7 @@ public data class ChannelBrowserUiState(
     val categories: List<Category> = emptyList(),
     val category: CategoryKey? = null,
     val stations: List<StationItem> = emptyList(),
+    val view: ChannelView = ChannelView.List,
 )
 
 /** Country, then category, then channel: three short lists in place of one very long one. */
@@ -43,7 +45,7 @@ public class ChannelBrowserViewModel(
     section: Section,
     catalog: CatalogReader,
     observeStations: ObserveStations,
-    library: UserLibrary,
+    private val library: UserLibrary,
     private val toggleFavorite: ToggleFavorite,
     guide: GuideNow,
 ) : ViewModel() {
@@ -87,13 +89,22 @@ public class ChannelBrowserViewModel(
 
     public val state: StateFlow<ChannelBrowserUiState> =
         guide
-            .fill(combine(place, stations, library.favorites(), ::uiState), { it.stations }) { state, stations ->
+            .fill(
+                combine(place, stations, library.favorites(), library.channelView(), ::uiState),
+                { it.stations },
+            ) { state, stations ->
                 state.copy(stations = stations)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MILLIS), ChannelBrowserUiState())
 
     public fun openGroup(group: String): Unit = choice.update { Choice(group = group) }
 
     public fun openCategory(category: Category): Unit = choice.update { Choice(category.group, category.key) }
+
+    /** Between a list and tiles, kept for the profile. */
+    public fun switchView() {
+        val next = if (state.value.view == ChannelView.List) ChannelView.Tiles else ChannelView.List
+        viewModelScope.launch { library.setChannelView(next) }
+    }
 
     public fun toggle(station: Station) {
         viewModelScope.launch { toggleFavorite(station) }
@@ -103,6 +114,7 @@ public class ChannelBrowserViewModel(
         place: Place,
         stations: Pair<CategoryKey?, List<Station>>,
         favorites: Set<ChannelKey>,
+        view: ChannelView,
     ) = ChannelBrowserUiState(
         loaded = true,
         groups = place.groups,
@@ -111,6 +123,7 @@ public class ChannelBrowserViewModel(
         category = place.category,
         // Never shows one category's channels under another's name while the next ones load.
         stations = if (stations.first == place.category) stations.second.marked(favorites) else emptyList(),
+        view = view,
     )
 
     private companion object {

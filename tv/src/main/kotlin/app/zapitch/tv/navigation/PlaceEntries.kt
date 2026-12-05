@@ -33,6 +33,7 @@ import app.zapitch.tv.ui.guide.GuidePlace
 import app.zapitch.tv.ui.home.HomePlace
 import app.zapitch.tv.ui.library.HistoryActions
 import app.zapitch.tv.ui.library.LibraryPlace
+import app.zapitch.tv.ui.library.MyListActions
 import app.zapitch.tv.ui.live.ChannelBrowser
 import app.zapitch.tv.ui.search.SearchPlace
 import app.zapitch.tv.ui.sports.SportsPlace
@@ -72,6 +73,7 @@ internal fun HomeEntry(
                 profile,
                 services.guideNow,
                 services.reminders,
+                services.titles,
             )
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -125,6 +127,7 @@ private fun Browser(
         onCategory = viewModel::openCategory,
         onPlay = { query, station -> onGo(player(query, station)) },
         onToggleFavorite = viewModel::toggle,
+        onSwitchView = viewModel::switchView,
     )
 }
 
@@ -154,6 +157,7 @@ internal fun GuideEntry(
         onRefresh = viewModel::refresh,
         onPlay = { onGo(player(state.query, it)) },
         onToggleReminder = viewModel::toggleReminder,
+        onDay = viewModel::showDay,
     )
 }
 
@@ -257,5 +261,6 @@ internal fun LibraryEntry(
         onTitle = { onGo(Route.TitlePage(it)) },
         history = HistoryActions(viewModel::forget, viewModel::forget, viewModel::clearHistory),
         onMoveFavorite = viewModel::move,
+        myList = MyListActions(viewModel::showOnly, viewModel::nextOrder),
     )
 }

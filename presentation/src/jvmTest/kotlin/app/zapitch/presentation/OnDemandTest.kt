@@ -9,6 +9,7 @@ import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleCategoryKey
 import app.zapitch.domain.model.TitleDetails
 import app.zapitch.domain.model.TitleKind
+import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.domain.usecase.GetTitleDetails
 import app.zapitch.domain.usecase.LoadTitles
 import app.zapitch.presentation.common.Operation
@@ -76,6 +77,13 @@ internal class OnDemandTest : ViewModelTest() {
         }
 
     @Test
+    fun onlyDatesOfTheLast90DaysAreKept() =
+        test {
+            watch(browser().state)
+            assertEquals(listOf(world.now - 90L * 24 * 60 * 60 * 1000), titles.datedAfter)
+        }
+
+    @Test
     fun browsingExplainsFailuresAndKeepsWhatItHas() =
         test {
             watch(browser().state)
@@ -102,7 +110,14 @@ internal class OnDemandTest : ViewModelTest() {
         world.vault.save(testSource, testAccount)
         titles.titles.value = mapOf("A" to listOf(show, movie))
         titles.details = TitleDetails("Plot", seasons = if (title == show) testSeasons else emptyList())
-        return TitleViewModel(title.key, titles, GetTitleDetails(titles, world.vault), titles, world.clock)
+        return TitleViewModel(
+            title.key,
+            titles,
+            GetTitleDetails(titles, world.vault, titles),
+            FindSimilarTitles(titles),
+            titles,
+            world.clock,
+        )
     }
 
     @Test
@@ -195,6 +210,38 @@ internal class OnDemandTest : ViewModelTest() {
         }
 
     @Test
+    fun similarTitlesShareTheGenreTheDetailsGaveOrElseTheCategory() =
+        test {
+            titles.sameGenre = listOf(testTitle(7))
+            titles.sameCategory = listOf(testTitle(8))
+            val noGenre = details(movie)
+            watch(noGenre.state)
+            assertEquals(
+                listOf(8L),
+                noGenre.state.value.similar
+                    .map { it.key.id },
+            )
+
+            titles.details = TitleDetails("Plot", genre = "Drama, Thriller")
+            val viewModel =
+                TitleViewModel(
+                    movie.key,
+                    titles,
+                    GetTitleDetails(titles, world.vault, titles),
+                    FindSimilarTitles(titles),
+                    titles,
+                    world.clock,
+                )
+            watch(viewModel.state)
+            assertEquals("Drama, Thriller", titles.genres[movie.key])
+            assertEquals(
+                listOf(7L),
+                viewModel.state.value.similar
+                    .map { it.key.id },
+            )
+        }
+
+    @Test
     fun failedDetailsCanBeLoadedAgain() =
         test {
             titles.failure = ProviderException.Unreachable()
@@ -221,7 +268,7 @@ internal class OnDemandTest : ViewModelTest() {
             playable,
             fromBeginning,
             titles,
-            GetTitleDetails(titles, world.vault),
+            GetTitleDetails(titles, world.vault, titles),
             titles,
             world.vault,
             titles,

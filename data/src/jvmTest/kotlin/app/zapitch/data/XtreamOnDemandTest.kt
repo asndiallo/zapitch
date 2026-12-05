@@ -77,6 +77,43 @@ class XtreamOnDemandTest {
         }
 
     @Test
+    fun readsAShowsGenreFromTheList() =
+        runTest {
+            val shows =
+                titles(
+                    TitleKind.Show,
+                    """[{"series_id":4,"name":"A","category_id":5,"genre":"Action & Adventure / Sci-Fi & Fantasy"},
+                    {"series_id":5,"name":"B","category_id":5,"genre":""},{"series_id":6,"name":"C","category_id":5}]""",
+                    category = null,
+                )
+            assertEquals(listOf("Action & Adventure / Sci-Fi & Fantasy", null, null), shows.map { it.genre })
+        }
+
+    @Test
+    fun readsWhenTitlesWereAddedAsProvidersWriteIt() =
+        runTest {
+            // Seconds as text or a number, as a real provider sends them; zero, empty or nonsense says nothing.
+            val movies =
+                titles(
+                    TitleKind.Movie,
+                    """[{"stream_id":1,"name":"A","category_id":5,"added":"1764900000"},
+                    {"stream_id":2,"name":"B","category_id":5,"added":1764900001},
+                    {"stream_id":3,"name":"C","category_id":5,"added":"0"},{"stream_id":4,"name":"D","category_id":5,"added":""},
+                    {"stream_id":5,"name":"E","category_id":5,"added":"soon"},{"stream_id":6,"name":"F","category_id":5}]""",
+                )
+            assertEquals(
+                listOf(1_764_900_000_000, 1_764_900_001_000, null, null, null, null),
+                movies.map { it.addedAtMillis },
+            )
+            val show =
+                titles(
+                    TitleKind.Show,
+                    """[{"series_id":4,"name":"S","category_id":5,"last_modified":"1764900000"}]""",
+                ).single()
+            assertEquals(1_764_900_000_000, show.addedAtMillis)
+        }
+
+    @Test
     fun readsMovieDetails() =
         runTest {
             val body =

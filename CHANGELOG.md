@@ -5,6 +5,24 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Movies and shows
+
+- Film and show pages end with More like this: titles sharing its genres, or from its category when the provider
+  gives none. It suggests from the categories you've opened, or from everything once it's downloaded for search.
+- Back from a title opened there, or from playing, returns to where you were on the page.
+- My list in Library shows all, only movies or only shows, and sorts by when you added them, name, year or rating.
+  Each profile keeps its order.
+- Home ends with Recently added: the newest movies and shows of the last 90 days, from the categories you've opened, or
+  from everything once it's downloaded for search.
+
+### Live TV
+
+- Channels show as a list or as tiles, with what's on and how far through it is. Each profile keeps its choice.
+
+### Guide
+
+- A line marks the time now, and Today, Tomorrow and the day after jump to the same time on that day.
+
 ## [0.6.0] - 2026-12-05
 
 Full-screen movie and show pages, a slim menu, a fuller Home, and a fix for large channel lists.

@@ -11,16 +11,22 @@ import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlReminderStore
 import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlTitleReader
+import app.zapitch.data.sql.SqlTitleWriter
 import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.data.sql.SqlWatchStore
+import app.zapitch.domain.model.CatalogTitle
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ChannelView
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PinTries
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.StreamHeaders
 import app.zapitch.domain.model.StreamSpec
+import app.zapitch.domain.model.TitleCategoryKey
+import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -263,6 +269,90 @@ class MigrationTest {
             // Someone who chose nothing still sees everything, and gets no choice made for them.
             assertEquals(listOf("A", "B"), movies(7))
             assertEquals(false, SqlGroupSelection(db, ProfileId(7), io).groups().first().any { it.selected })
+        }
+
+    @Test
+    fun version13KeepsTitlesUndatedUntilTheirListsComeAgain() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky', NULL, NULL, 0, 0, 0, 'Added', 'List')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO titleCategory VALUES (4, 'Movie', 'A', 'EN| A', 'EN', 0, 0)",
+                    "INSERT INTO title VALUES (4, 'Movie', 1, 'Night One', NULL, NULL, NULL, '', 'mkv', NULL)",
+                    "INSERT INTO titleInCategory VALUES (4, 'Movie', 'A', 1, 0)",
+                    from = 13,
+                )
+            val reader = SqlTitleReader(db, ProfileId(6), io)
+            assertEquals(emptyList(), reader.newest(20).first())
+            assertEquals(
+                listOf(
+                    "Night One",
+                ),
+                reader.titles(TitleCategoryKey(SourceId(4), TitleKind.Movie, "A")).first().map {
+                    it.name
+                },
+            )
+            SqlTitleWriter(db, io).addTitles(
+                SourceId(4),
+                TitleKind.Movie,
+                listOf(CatalogTitle(1, listOf("A"), "Night One", addedAtMillis = 5)),
+            )
+            assertEquals(listOf("Night One"), reader.newest(20).first().map { it.name })
+        }
+
+    @Test
+    fun version12ShowsChannelsAsTheyWere() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky', NULL, NULL, 0, 0, 0, 'Name')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    from = 12,
+                )
+            assertEquals(ChannelView.List, SqlUserLibrary(db, ProfileId(6), io).channelView().first())
+            assertEquals(MyListOrder.Name, SqlWatchStore(db, ProfileId(6), io).myListOrder().first())
+        }
+
+    @Test
+    fun version11KeepsMyListInTheOrderItHad() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky', NULL, NULL, 0, 0, 0)",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO myList VALUES (6, 4, 'Movie', 1, 'Old', NULL, 2001, NULL, '', 'mkv', 1)",
+                    "INSERT INTO myList VALUES (6, 4, 'Show', 2, 'New', NULL, 2020, NULL, '', 'mkv', 2)",
+                    from = 11,
+                )
+            val list = SqlWatchStore(db, ProfileId(6), io)
+            assertEquals(MyListOrder.Added, list.myListOrder().first())
+            assertEquals(listOf("New", "Old"), list.myList().first().map { it.name })
+        }
+
+    @Test
+    fun version10KeepsMoviesFindableAndStartsWithoutGenres() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky', NULL, NULL, 0, 0, 0)",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO titleCategory VALUES (4, 'Movie', 'A', 'EN| A', 'EN', 0, 0)",
+                    "INSERT INTO title VALUES (4, 'Movie', 1, 'Night One', NULL, NULL, NULL, '', 'mkv')",
+                    "INSERT INTO title VALUES (4, 'Movie', 2, 'Night Two', NULL, NULL, NULL, '', 'mkv')",
+                    "INSERT INTO titleInCategory VALUES (4, 'Movie', 'A', 1, 0)",
+                    "INSERT INTO titleInCategory VALUES (4, 'Movie', 'A', 2, 1)",
+                    from = 10,
+                )
+            val reader = SqlTitleReader(db, ProfileId(6), io)
+            val one = TitleKey(SourceId(4), TitleKind.Movie, 1)
+            assertEquals(2, reader.search("night", setOf(TitleKind.Movie)).first().size)
+            assertEquals(emptyList(), reader.sameGenre(one, max = 10))
+            assertEquals(listOf(2L), reader.sameCategory(one, max = 10).map { it.key.id })
         }
 
     @Test

@@ -41,7 +41,15 @@
     <string name="movies">Movies</string>
     <string name="shows">Shows</string>
     <string name="my_list">My list</string>
+    <string name="recently_added">Recently added</string>
     <string name="my_list_empty">Movies and shows you add to your list show up here.</string>
+    <string name="my_list_all">All</string>
+    <string name="my_list_no_movies">No movies in your list.</string>
+    <string name="my_list_no_shows">No shows in your list.</string>
+    <string name="sorted_added">Recently added first</string>
+    <string name="sorted_name">A to Z</string>
+    <string name="sorted_year">Newest first</string>
+    <string name="sorted_rating">Best rated first</string>
     <string name="continue_watching">Continue watching</string>
     <string name="no_titles">None here. Only Xtream sources have them for now, and Countries and themes in Settings can hide them.</string>
     <string name="loading_titles">Loading…</string>
@@ -82,6 +90,7 @@
     <string name="directed_by">Directed by %s</string>
     <string name="starring">With %s</string>
     <string name="more_info">More info</string>
+    <string name="more_like_this">More like this</string>
     <string name="close">Close</string>
     <string name="audio">Audio</string>
     <string name="subtitles">Subtitles</string>
@@ -143,6 +152,9 @@
     <string name="section_sports">Sports</string>
     <string name="live_now">Live now</string>
     <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="show_as_tiles">Show as tiles</string>
+    <string name="show_as_list">Show as a list</string>
     <string name="upcoming">Upcoming</string>
     <string name="window_count">%1$s (%2$d)</string>
     <string name="teams_and_sports">Teams and sports</string>

@@ -9,11 +9,13 @@ import app.zapitch.domain.model.CategoryKey
 import app.zapitch.domain.model.Channel
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.GuideKey
 import app.zapitch.domain.model.HashedPin
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PinTries
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.PlaybackSettings
@@ -390,6 +392,14 @@ internal class FakeCatalog(
         recent.update { all -> all - channels.map { it.id }.toSet() }
 
     override suspend fun forgetEverythingWatched() = recent.update { emptyList() }
+
+    private val view = MutableStateFlow(ChannelView.List)
+
+    override fun channelView(): Flow<ChannelView> = view
+
+    override suspend fun setChannelView(view: ChannelView) {
+        this.view.value = view
+    }
 }
 
 internal class FakeSettings : PlaybackSettingsStore {
@@ -456,6 +466,10 @@ internal class FakeTitles :
     var details = TitleDetails("Plot")
     val watched = MutableStateFlow(emptyList<ContinueItem>())
     val kept = MutableStateFlow(emptyList<Title>())
+    val newest = MutableStateFlow(emptyList<Title>())
+    val datedAfter = mutableListOf<Long>()
+
+    override fun newest(max: Int): Flow<List<Title>> = newest.map { it.take(max) }
 
     override fun categories(kind: TitleKind): Flow<List<TitleCategory>> = categories
 
@@ -472,6 +486,28 @@ internal class FakeTitles :
             .firstOrNull { it.key == key }
 
     override fun isComplete(kind: TitleKind): Flow<Boolean> = complete
+
+    /** Genres given by details, and what each similar-titles query answers. */
+    val genres = mutableMapOf<TitleKey, String>()
+    var sameGenre = emptyList<Title>()
+    var sameCategory = emptyList<Title>()
+
+    override suspend fun sameGenre(
+        key: TitleKey,
+        max: Int,
+    ): List<Title> = if (key in genres) sameGenre.take(max) else emptyList()
+
+    override suspend fun sameCategory(
+        key: TitleKey,
+        max: Int,
+    ): List<Title> = sameCategory.take(max)
+
+    override suspend fun setGenre(
+        key: TitleKey,
+        genre: String,
+    ) {
+        genres[key] = genre
+    }
 
     override suspend fun loadedAt(
         source: SourceId,
@@ -494,7 +530,9 @@ internal class FakeTitles :
         category: TitleCategoryKey,
         titles: List<CatalogTitle>,
         atEpochMillis: Long,
+        datedAfterMillis: Long,
     ) {
+        datedAfter += datedAfterMillis
         this.titles.update { all -> all + (category.id to titles.map { testTitle(it.id, category.kind) }) }
         loadedAt[category.id] = atEpochMillis
     }
@@ -503,6 +541,7 @@ internal class FakeTitles :
         source: SourceId,
         kind: TitleKind,
         titles: List<CatalogTitle>,
+        datedAfterMillis: Long,
     ) = this.titles.update { all -> all + ("$kind" to titles.map { testTitle(it.id, kind) }) }
 
     override suspend fun markComplete(
@@ -571,7 +610,23 @@ internal class FakeTitles :
         atEpochMillis: Long,
     ) = watched.update { all -> listOf(item) + all.filter { it.playable != item.playable } }
 
-    override fun myList(): Flow<List<Title>> = kept
+    val order = MutableStateFlow(MyListOrder.Added)
+
+    /** Kept in the order added; the database sorts, so this only filters and sorts by name. */
+    override fun myList(
+        kind: TitleKind?,
+        order: MyListOrder,
+    ): Flow<List<Title>> =
+        kept.map { titles ->
+            val shown = titles.filter { kind == null || it.key.kind == kind }
+            if (order == MyListOrder.Name) shown.sortedBy { it.name } else shown
+        }
+
+    override fun myListOrder(): Flow<MyListOrder> = order
+
+    override suspend fun setMyListOrder(order: MyListOrder) {
+        this.order.value = order
+    }
 
     override suspend fun setInMyList(
         title: Title,
