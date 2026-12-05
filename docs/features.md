@@ -44,6 +44,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 ## Movies and shows
 
 - For Xtream: browse, search, resume, go on to the next episode, and choose audio and subtitles.
+- Full-screen pages with a still from the title, its director and cast, and episodes as pictures with how far you
+  got. Without a still, the poster shows instead.
 
 ## Sports
 

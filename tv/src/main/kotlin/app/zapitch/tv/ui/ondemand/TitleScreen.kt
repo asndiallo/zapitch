@@ -3,15 +3,19 @@ package app.zapitch.tv.ui.ondemand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -36,18 +40,23 @@ import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.ondemand.PlayTarget
 import app.zapitch.presentation.ondemand.TitleUiState
 import app.zapitch.tv.R
+import app.zapitch.tv.player.ondemand.ProgressLine
 import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.component.MainAction
 import app.zapitch.tv.ui.component.OperationMessage
 import app.zapitch.tv.ui.component.RemoveAction
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.SoftText
-import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.shell.rememberFocus
-import app.zapitch.tv.ui.theme.ScreenFrame
+import app.zapitch.tv.ui.theme.screenMargin
 import coil3.compose.AsyncImage
 
 private const val POSTER_RATIO = 2f / 3f
+private const val SHORT_PLOT_LINES = 2
+private const val LONG_PLOT_LINES = 3
+
+// The text keeps to the left, over the darkest part of the backdrop.
+private val textWidth = 560.dp
 
 @Composable
 fun TitleScreen(
@@ -58,38 +67,51 @@ fun TitleScreen(
     onSeason: (Int) -> Unit,
     onRetry: () -> Unit,
 ) {
-    ScreenFrame {
-        val title = state.title ?: return@ScreenFrame
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            AsyncImage(
-                title.posterUrl,
-                contentDescription = null,
-                modifier =
-                    Modifier
-                        .width(
-                            210.dp,
-                        ).aspectRatio(
-                            POSTER_RATIO,
-                        ).clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentScale = ContentScale.Crop,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    title.name,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                SoftText(facts(title, state.details))
-                Plot(state.details, short = title.key.kind == TitleKind.Show)
-                Actions(state, onPlay, onToggleMyList, onForget, onRetry)
-                OperationMessage(state.loading, running = stringResource(R.string.loading_titles))
-                Episodes(state, onSeason, onPlay)
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val title = state.title ?: return@Box
+        val backdrop =
+            rememberBackdrop(state.details?.backdropUrl, state.details != null || state.loading is Operation.Failed)
+        TitleBackdrop(backdrop)
+        // Down scrolls the episodes into view; the page stays one piece, so Up always finds the buttons again.
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenMargin(),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.width(textWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        title.name,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.displayMedium,
+                    )
+                    SoftText(facts(title, state.details))
+                    Plot(state.details, short = title.key.kind == TitleKind.Show)
+                    Actions(state, onPlay, onToggleMyList, onForget, onRetry)
+                    OperationMessage(state.loading, running = stringResource(R.string.loading_titles))
+                    Credits(state.details)
+                }
+                if (backdrop.state == Backdrop.Missing) Poster(title.posterUrl)
             }
+            Episodes(state, onSeason, onPlay)
         }
     }
+}
+
+@Composable
+private fun Poster(url: String?) {
+    AsyncImage(
+        url,
+        contentDescription = null,
+        modifier =
+            Modifier
+                .width(210.dp)
+                .aspectRatio(POSTER_RATIO)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentScale = ContentScale.Crop,
+    )
 }
 
 @Composable
@@ -100,12 +122,29 @@ private fun Plot(
     details?.plot?.let {
         Text(
             it,
-            maxLines = if (short) 2 else 6,
+            maxLines = if (short) SHORT_PLOT_LINES else LONG_PLOT_LINES,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyLarge,
         )
     }
-    if (!short) details?.cast?.let { SoftText(it) }
+}
+
+/** Who made it and who's in it, each on one line, as cast lists run long. */
+@Composable
+private fun Credits(details: TitleDetails?) {
+    details?.director?.let { Credit(stringResource(R.string.directed_by, it)) }
+    details?.cast?.let { Credit(stringResource(R.string.starring, it)) }
+}
+
+@Composable
+private fun Credit(text: String) {
+    Text(
+        text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 @Composable
@@ -151,7 +190,13 @@ private fun Actions(
         )
         if (state.inHistory) RemoveAction(stringResource(R.string.remove_from_history), onForget)
     }
+    // How far into a movie; an episode shows its own on its card.
+    target?.resumes?.takeIf { target.episode == null }?.let {
+        ProgressLine(it.fraction, Modifier.width(resumeWidth), color = MaterialTheme.colorScheme.primary)
+    }
 }
+
+private val resumeWidth = 220.dp
 
 /** What will play, next to a play icon that says the rest. */
 @Composable
@@ -175,17 +220,18 @@ private fun Episodes(
     if (seasons.size > 1) {
         Segments("season", seasons, state.season, label = { stringResource(R.string.season, it) }, onSelect = onSeason)
     }
-    LazyColumn(
-        Modifier.fillMaxSize().focusRestorer(),
-        contentPadding = PaddingValues(bottom = 27.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+    LazyRow(
+        Modifier.fillMaxWidth().focusRestorer(),
+        // Room for a focused card, which grows.
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         items(state.episodes, key = { it.episode.id }) { item ->
-            TvRow(
-                title = episodeTitle(item.episode),
+            EpisodeCard(
+                item.episode,
+                item.progress,
                 onClick = { onPlay(item.episode, false) },
                 modifier = Modifier.rememberFocus("episode/${item.episode.id}"),
-                detail = episodeDetail(item.episode, item.progress),
             )
         }
     }

@@ -331,6 +331,19 @@ class ScreensTest : RemoteTest() {
     }
 
     @Test
+    fun episodesAreARowAndCreditsShowWhenKnown() {
+        val details = showState().details!!.copy(director = "A Director", cast = "One, Two")
+        showTitle(showState().copy(details = details))
+        compose.onNodeWithText("Directed by A Director").assertExists()
+        compose.onNodeWithText("With One, Two").assertExists()
+        press(listOf(down, down, right, right, ok))
+        assertEquals(listOf("3 false"), events)
+        // Back up to the buttons, and down again to the episode left.
+        press(listOf(up, up, down, down, ok))
+        assertEquals("3 false", events.last())
+    }
+
+    @Test
     fun aWatchedTitleCanBeRemovedFromHistory() {
         showTitle(showState().copy(inHistory = true))
         press(listOf(right, right))
