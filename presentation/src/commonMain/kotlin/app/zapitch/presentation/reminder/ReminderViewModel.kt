@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The reminder to show now: from shortly before its programme starts until it ends or someone answers it. One that
@@ -47,7 +48,7 @@ public class ReminderViewModel(
                         .flatMap { listOf(it.startMillis - LEAD_MILLIS, it.endMillis) }
                         .filter { it > now }
                         .minOrNull() ?: break
-                delay(next - now)
+                delay((next - now).milliseconds)
             }
         }
 

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.minutes
 
 /** Listens only between [start] and [stop], for one submission and a limited time. */
 public class PairingViewModel(
@@ -26,7 +27,7 @@ public class PairingViewModel(
             viewModelScope.launch {
                 try {
                     val submission =
-                        withTimeout(LIFETIME_MILLIS) { host.receive { _state.value = PairingState.Ready(it) } }
+                        withTimeout(LIFETIME) { host.receive { _state.value = PairingState.Ready(it) } }
                     _state.value = PairingState.Received
                     onSubmission(submission)
                 } catch (_: TimeoutCancellationException) {
@@ -46,6 +47,6 @@ public class PairingViewModel(
     }
 
     private companion object {
-        const val LIFETIME_MILLIS = 5L * 60 * 1000
+        val LIFETIME = 5.minutes
     }
 }

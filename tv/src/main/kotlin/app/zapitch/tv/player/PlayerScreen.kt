@@ -44,20 +44,22 @@ import app.zapitch.tv.ui.component.digitKeys
 import app.zapitch.tv.ui.theme.screenMargin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
-private const val INFO_MILLIS = 4_000L
+private val INFO = 4.seconds
 
 /** Someone choosing a button needs longer than someone reading a name. */
-private const val CHOOSING_MILLIS = 8_000L
+private val CHOOSING = 8.seconds
 
 /** Of the screen's width: names and what's on stay readable, and the picture stays in view beside it. */
 private const val LIST_WIDTH = 0.45f
 
 /** How long a number waits for another digit, as on a TV. */
-private const val TYPING_MILLIS = 2_000L
+private val TYPING = 2.seconds
 
 /** How often the time behind live is read, which is what a clock showing seconds needs. */
-private const val BEHIND_TICK_MILLIS = 500L
+private val BEHIND_TICK = 500.milliseconds
 
 private val pauseKeys =
     setOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE)
@@ -134,12 +136,12 @@ fun PlayerScreen(
         // Only the controls show it.
         while (visible) {
             behind = player?.behindMillis() ?: 0
-            delay(BEHIND_TICK_MILLIS)
+            delay(BEHIND_TICK)
         }
     }
     LaunchedEffect(state.channel?.key, keyPresses, visible, inControls, pause.paused) {
         if (pause.paused) return@LaunchedEffect
-        delay(if (inControls) CHOOSING_MILLIS else INFO_MILLIS)
+        delay(if (inControls) CHOOSING else INFO)
         visible = false
         inControls = false
     }
@@ -167,12 +169,12 @@ fun PlayerScreen(
     // The pad waits for Go, since moving to each digit takes longer than pressing it.
     LaunchedEffect(typed, aside == Aside.Numbers) {
         if (typed.isEmpty() || aside == Aside.Numbers) return@LaunchedEffect
-        if (!ChannelNumber.complete(typed, state.favoriteCount)) delay(TYPING_MILLIS)
+        if (!ChannelNumber.complete(typed, state.favoriteCount)) delay(TYPING)
         tune()
     }
     LaunchedEffect(missing) {
         if (missing == null) return@LaunchedEffect
-        delay(TYPING_MILLIS)
+        delay(TYPING)
         missing = null
     }
     BackHandler(enabled = inControls) {

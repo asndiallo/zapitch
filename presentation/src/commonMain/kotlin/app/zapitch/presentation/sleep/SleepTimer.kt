@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /** What the timer is set to. */
 public enum class SleepChoice { Off, Minutes30, Minutes60, Minutes90, Minutes120, EndOfPlaying }
@@ -65,9 +66,9 @@ public class SleepTimer(
         if (endsAt == null) return
         countdown =
             scope.launch {
-                delay(endsAt - WARNING_MILLIS - clock.epochMillis())
+                delay((endsAt - WARNING_MILLIS - clock.epochMillis()).milliseconds)
                 _state.value = _state.value.copy(warning = true)
-                delay(endsAt - clock.epochMillis())
+                delay((endsAt - clock.epochMillis()).milliseconds)
                 _state.value = SleepState()
                 _expired.emit(Unit)
             }

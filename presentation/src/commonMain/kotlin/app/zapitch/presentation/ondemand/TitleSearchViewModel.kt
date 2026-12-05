@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlin.time.Duration.Companion.milliseconds
 
 public enum class TitleSearchScope { Category, All }
 
@@ -55,7 +56,7 @@ public class TitleSearchViewModel(
             if (current.text.isBlank()) {
                 emit(TitleSearchUiState(current.text, current.scope))
             } else {
-                delay(TYPING_PAUSE_MILLIS)
+                delay(TYPING_PAUSE)
                 emitAll(
                     titles(current).map { TitleSearchUiState(current.text, current.scope, it, searched = true) },
                 )
@@ -90,7 +91,7 @@ public class TitleSearchViewModel(
         }
 
     private companion object {
-        const val TYPING_PAUSE_MILLIS = 250L
+        val TYPING_PAUSE = 250.milliseconds
         const val KEEP_MILLIS = 5_000L
     }
 }

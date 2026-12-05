@@ -6,6 +6,7 @@ import androidx.compose.runtime.produceState
 import app.zapitch.domain.model.Station
 import app.zapitch.presentation.common.StationItem
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val MILLIS_PER_MINUTE = 60_000L
 
@@ -14,7 +15,7 @@ private const val MILLIS_PER_MINUTE = 60_000L
 internal fun minuteClock(): Long {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
-            delay(MILLIS_PER_MINUTE - value % MILLIS_PER_MINUTE)
+            delay((MILLIS_PER_MINUTE - value % MILLIS_PER_MINUTE).milliseconds)
             value = System.currentTimeMillis()
         }
     }

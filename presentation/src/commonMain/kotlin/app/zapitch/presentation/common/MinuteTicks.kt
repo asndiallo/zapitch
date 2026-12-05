@@ -4,6 +4,7 @@ import app.zapitch.domain.port.Clock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val MINUTE_MILLIS = 60_000L
 
@@ -12,6 +13,6 @@ internal fun minuteTicks(clock: Clock): Flow<Long> =
     flow {
         while (true) {
             emit(clock.epochMillis())
-            delay(MINUTE_MILLIS)
+            delay(MINUTE_MILLIS.milliseconds)
         }
     }

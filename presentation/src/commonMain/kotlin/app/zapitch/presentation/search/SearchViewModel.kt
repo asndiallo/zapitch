@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 public data class SearchUiState(
     val text: String = "",
@@ -85,7 +86,7 @@ public class SearchViewModel(
             if (current.isBlank()) {
                 emit(Found(current))
             } else {
-                delay(TYPING_PAUSE_MILLIS)
+                delay(TYPING_PAUSE)
                 emitAll(
                     combine(
                         titles.search(current, TitleKind.entries.toSet()),
@@ -210,7 +211,7 @@ public class SearchViewModel(
     }
 
     private companion object {
-        const val TYPING_PAUSE_MILLIS = 250L
+        val TYPING_PAUSE = 250.milliseconds
         const val MAX_EVENTS = 20
         const val KEEP_MILLIS = 5_000L
     }
