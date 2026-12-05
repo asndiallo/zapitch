@@ -9,6 +9,7 @@ import app.zapitch.domain.model.CategoryKey
 import app.zapitch.domain.model.Channel
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.Follows
@@ -391,6 +392,14 @@ internal class FakeCatalog(
         recent.update { all -> all - channels.map { it.id }.toSet() }
 
     override suspend fun forgetEverythingWatched() = recent.update { emptyList() }
+
+    private val view = MutableStateFlow(ChannelView.List)
+
+    override fun channelView(): Flow<ChannelView> = view
+
+    override suspend fun setChannelView(view: ChannelView) {
+        this.view.value = view
+    }
 }
 
 internal class FakeSettings : PlaybackSettingsStore {

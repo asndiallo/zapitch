@@ -2,6 +2,7 @@ package app.zapitch.presentation
 
 import app.zapitch.domain.model.Category
 import app.zapitch.domain.model.CategoryKey
+import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.EventTime
 import app.zapitch.domain.model.Fixture
@@ -367,6 +368,26 @@ internal class PlacesTest : ViewModelTest() {
                 viewModel.state.value.category
                     ?.id,
             )
+        }
+
+    @Test
+    fun channelsSwitchBetweenAListAndTilesForTheProfile() =
+        test {
+            catalog.categories.value = listOf(category("10", "US"))
+            val viewModel = browser()
+            watch(viewModel.state)
+            assertEquals(ChannelView.List, viewModel.state.value.view)
+            viewModel.switchView()
+            runCurrent()
+            assertEquals(ChannelView.Tiles, viewModel.state.value.view)
+            // Kept for the profile, so another visit opens as tiles.
+            val again = browser()
+            watch(again.state)
+            assertEquals(ChannelView.Tiles, again.state.value.view)
+            assertEquals(3, again.state.value.stations.size)
+            again.switchView()
+            runCurrent()
+            assertEquals(ChannelView.List, viewModel.state.value.view)
         }
 
     @Test

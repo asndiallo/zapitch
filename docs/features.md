@@ -14,6 +14,7 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 ## Live TV
 
 - One row per channel, with its qualities together and automatic fallback when one fails.
+- Channels as a list, or as tiles with what's on and how far through it is. Each profile keeps its choice.
 - Channel up and down, automatic reconnect, and a choice of fast or stable start.
 - A channel list inside the player, with what's on each channel, so changing channel doesn't stop the picture.
 - Back to the last channel from More, or with the remote's last-channel key.
