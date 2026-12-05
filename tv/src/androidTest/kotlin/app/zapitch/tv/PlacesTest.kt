@@ -19,6 +19,7 @@ import app.zapitch.domain.model.CategoryKey
 import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.Fixture
 import app.zapitch.domain.model.Follows
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.Profile
@@ -63,6 +64,7 @@ import app.zapitch.tv.ui.guide.GuidePlace
 import app.zapitch.tv.ui.home.HomePlace
 import app.zapitch.tv.ui.library.HistoryActions
 import app.zapitch.tv.ui.library.LibraryPlace
+import app.zapitch.tv.ui.library.MyListActions
 import app.zapitch.tv.ui.live.ChannelBrowser
 import app.zapitch.tv.ui.ondemand.TitleBrowser
 import app.zapitch.tv.ui.profile.ProfilesPane
@@ -508,6 +510,71 @@ class PlacesTest : RemoteTest() {
         pressBack()
         press(listOf(ok))
         assertEquals("play Channel 3", events.last())
+    }
+
+    @Test
+    fun myListShowsOneKindAndChangesOrderWithOneButton() {
+        val movie = titles(1).single().let { it.copy(key = it.key.copy(kind = TitleKind.Movie), name = "A movie") }
+        val show = titles(2).last().let { it.copy(key = it.key.copy(kind = TitleKind.Show), name = "A show") }
+        val all = listOf(movie, show)
+        var list by mutableStateOf(LibraryUiState(true, LibraryShelf.MyList, titles = all))
+        showIn(Place.Library) {
+            LibraryPlace(
+                list,
+                lastPlayed = null,
+                onShelf = {},
+                onPlay = {},
+                onToggleFavorite = {},
+                onTitle = { events += "title ${it.id}" },
+                history = HistoryActions({}, {}, {}),
+                myList =
+                    MyListActions(
+                        onKind = { kind ->
+                            events += "only $kind"
+                            list = list.copy(kind = kind, titles = all.filter { kind == null || it.key.kind == kind })
+                        },
+                        onNextOrder = {
+                            events += "next"
+                            list = list.copy(order = MyListOrder.Name)
+                        },
+                    ),
+            )
+        }
+        assertFocused("Favorites")
+        press(listOf(right, right, right))
+        assertFocused("Recently added first")
+        press(listOf(ok))
+        // The button stays focused and says the new order.
+        assertFocused("A to Z")
+        // Down from My list lands on the filter just below it.
+        press(listOf(left, left, down))
+        assertFocused("Movies")
+        press(listOf(right, ok))
+        assertEquals(listOf("next", "only Show"), events)
+        compose.onNodeWithText("A movie").assertDoesNotExist()
+        press(listOf(down, ok))
+        assertEquals("title ${show.key.id}", events.last())
+    }
+
+    @Test
+    fun aKindMissingFromMyListSaysSoAndKeepsTheFilter() {
+        showIn(Place.Library) {
+            LibraryPlace(
+                LibraryUiState(true, LibraryShelf.MyList, kind = TitleKind.Movie),
+                lastPlayed = null,
+                onShelf = {},
+                onPlay = {},
+                onToggleFavorite = {},
+                onTitle = {},
+                history = HistoryActions({}, {}, {}),
+            )
+        }
+        compose.onNodeWithText("No movies in your list.").assertExists()
+        press(listOf(down))
+        assertFocused("All")
+        // The sort button stays, so the shelves keep their place.
+        press(listOf(up, right, right, right))
+        assertFocused("Recently added first")
     }
 
     private var history by mutableStateOf(LibraryUiState())

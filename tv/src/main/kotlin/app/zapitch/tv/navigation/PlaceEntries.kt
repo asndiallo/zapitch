@@ -33,6 +33,7 @@ import app.zapitch.tv.ui.guide.GuidePlace
 import app.zapitch.tv.ui.home.HomePlace
 import app.zapitch.tv.ui.library.HistoryActions
 import app.zapitch.tv.ui.library.LibraryPlace
+import app.zapitch.tv.ui.library.MyListActions
 import app.zapitch.tv.ui.live.ChannelBrowser
 import app.zapitch.tv.ui.search.SearchPlace
 import app.zapitch.tv.ui.sports.SportsPlace
@@ -257,5 +258,6 @@ internal fun LibraryEntry(
         onTitle = { onGo(Route.TitlePage(it)) },
         history = HistoryActions(viewModel::forget, viewModel::forget, viewModel::clearHistory),
         onMoveFavorite = viewModel::move,
+        myList = MyListActions(viewModel::showOnly, viewModel::nextOrder),
     )
 }

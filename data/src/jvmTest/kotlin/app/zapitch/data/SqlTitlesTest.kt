@@ -11,6 +11,7 @@ import app.zapitch.data.sql.SqlWatchStore
 import app.zapitch.domain.model.CatalogCategory
 import app.zapitch.domain.model.CatalogTitle
 import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.ProfileId
@@ -353,5 +354,50 @@ class SqlTitlesTest {
             sources.remove(source)
             assertEquals(0, one.myList().first().size + one.continueWatching().first().size)
             assertEquals(null, one.progress(PlayableKey(title.key)))
+        }
+
+    @Test
+    fun myListSortsFourWaysAndShowsOneKind() =
+        runTest {
+            val source = source()
+            val list = watch(profile(source))
+
+            fun kept(
+                kind: TitleKind,
+                id: Long,
+                name: String,
+                year: Int?,
+                rating: Double?,
+            ) = Title(TitleKey(source, kind, id), name, null, year, rating, "", "mkv")
+            // Added in this order; equals keep the most recently added first.
+            listOf(
+                kept(movie, 1, "beta", 2020, 7.0),
+                kept(show, 2, "Alpha", null, 8.0),
+                kept(movie, 3, "gamma", 2024, null),
+                kept(show, 4, "Delta", 2020, 7.0),
+            ).forEachIndexed { at, title -> list.setInMyList(title, true, at.toLong()) }
+
+            suspend fun ids(
+                order: MyListOrder,
+                kind: TitleKind? = null,
+            ) = list.myList(kind, order).first().map { it.key.id }
+            assertEquals(listOf(4L, 3L, 2L, 1L), ids(MyListOrder.Added))
+            assertEquals(listOf(2L, 1L, 4L, 3L), ids(MyListOrder.Name))
+            assertEquals(listOf(3L, 4L, 1L, 2L), ids(MyListOrder.Year))
+            assertEquals(listOf(2L, 4L, 1L, 3L), ids(MyListOrder.Rating))
+            assertEquals(listOf(3L, 1L), ids(MyListOrder.Added, movie))
+            assertEquals(listOf(2L, 4L), ids(MyListOrder.Name, show))
+        }
+
+    @Test
+    fun eachProfileKeepsItsOwnOrder() =
+        runTest {
+            val source = source()
+            val one = watch(profile(source))
+            val two = watch(profile(source))
+            assertEquals(MyListOrder.Added, one.myListOrder().first())
+            one.setMyListOrder(MyListOrder.Rating)
+            assertEquals(MyListOrder.Rating, one.myListOrder().first())
+            assertEquals(MyListOrder.Added, two.myListOrder().first())
         }
 }

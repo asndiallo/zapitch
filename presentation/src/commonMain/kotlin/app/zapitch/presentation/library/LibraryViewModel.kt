@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import app.zapitch.domain.model.Channel
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleKey
+import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.port.WatchStore
 import app.zapitch.domain.usecase.ObserveStations
@@ -34,6 +36,9 @@ public data class LibraryUiState(
     val stations: List<StationItem> = emptyList(),
     val titles: List<Title> = emptyList(),
     val watched: List<ContinueItem> = emptyList(),
+    /** My list shows only this kind, or both when null. */
+    val kind: TitleKind? = null,
+    val order: MyListOrder = MyListOrder.Added,
 ) {
     val isEmpty: Boolean get() = stations.isEmpty() && titles.isEmpty() && watched.isEmpty()
 }
@@ -46,6 +51,7 @@ public class LibraryViewModel(
     guide: GuideNow,
 ) : ViewModel() {
     private val shelf = MutableStateFlow(LibraryShelf.Favorites)
+    private val kind = MutableStateFlow<TitleKind?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     public val state: StateFlow<LibraryUiState> =
@@ -60,8 +66,28 @@ public class LibraryViewModel(
         when (shelf) {
             LibraryShelf.Favorites -> numbered(channels(shelf, ChannelQuery.Favorites))
             LibraryShelf.History -> history()
-            LibraryShelf.MyList -> watch.myList().map { LibraryUiState(loaded = true, shelf, titles = it) }
+            LibraryShelf.MyList -> myList()
         }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun myList() =
+        combine(kind, watch.myListOrder()) { kind, order -> kind to order }.flatMapLatest { (kind, order) ->
+            watch.myList(kind, order).map { titles ->
+                LibraryUiState(loaded = true, LibraryShelf.MyList, titles = titles, kind = kind, order = order)
+            }
+        }
+
+    /** Only movies, only shows, or both when null. */
+    public fun showOnly(kind: TitleKind?) {
+        this.kind.value = kind
+    }
+
+    /** The next of the orders, after the last the first; kept for the profile. */
+    public fun nextOrder() {
+        val orders = MyListOrder.entries
+        val next = orders[(orders.indexOf(state.value.order) + 1) % orders.size]
+        viewModelScope.launch { watch.setMyListOrder(next) }
+    }
 
     private fun channels(
         shelf: LibraryShelf,

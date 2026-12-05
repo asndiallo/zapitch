@@ -15,6 +15,7 @@ import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.data.sql.SqlWatchStore
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PinTries
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.Reminder
@@ -264,6 +265,23 @@ class MigrationTest {
             // Someone who chose nothing still sees everything, and gets no choice made for them.
             assertEquals(listOf("A", "B"), movies(7))
             assertEquals(false, SqlGroupSelection(db, ProfileId(7), io).groups().first().any { it.selected })
+        }
+
+    @Test
+    fun version11KeepsMyListInTheOrderItHad() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky', NULL, NULL, 0, 0, 0)",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO myList VALUES (6, 4, 'Movie', 1, 'Old', NULL, 2001, NULL, '', 'mkv', 1)",
+                    "INSERT INTO myList VALUES (6, 4, 'Show', 2, 'New', NULL, 2020, NULL, '', 'mkv', 2)",
+                    from = 11,
+                )
+            val list = SqlWatchStore(db, ProfileId(6), io)
+            assertEquals(MyListOrder.Added, list.myListOrder().first())
+            assertEquals(listOf("New", "Old"), list.myList().first().map { it.name })
         }
 
     @Test
