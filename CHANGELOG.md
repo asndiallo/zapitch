@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Zapitch no longer stops responding, and gets closed again at every start, while it sorts a large channel list. This
+  happened when the list was over six hours old, on slower TVs.
+
 ## [0.5.0] - 2026-12-03
 
 Pause live TV, quieter players, and profile PINs and kids profiles.
