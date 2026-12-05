@@ -10,10 +10,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -75,6 +77,7 @@ import app.zapitch.tv.player.ondemand.UpNextCard
 import app.zapitch.tv.player.ondemand.WatchScreen
 import app.zapitch.tv.player.ondemand.remainingClock
 import app.zapitch.tv.ui.catchup.CatchUpScreen
+import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.groups.GroupsScreen
 import app.zapitch.tv.ui.lock.PinScreen
 import app.zapitch.tv.ui.ondemand.TitleScreen
@@ -390,6 +393,47 @@ class ScreensTest : RemoteTest() {
         assertTrue(events.single().startsWith("open Like "))
         press(listOf(up, up, up))
         assertFocused("S1 E2")
+        assertEquals(top, compose.onNodeWithText(show.name).getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun comingBackFromASimilarTitleLandsOnItsPoster() {
+        var away by mutableStateOf(false)
+        show {
+            val states = rememberSaveableStateHolder()
+            if (away) {
+                TvRow("Away", {})
+            } else {
+                states.SaveableStateProvider("title") {
+                    TitleScreen(
+                        showState().copy(similar = similar),
+                        onPlay = { _, _ -> },
+                        onToggleMyList = {},
+                        onForget = {},
+                        onSeason = {},
+                        onRetry = {},
+                        onTitle = { away = true },
+                    )
+                }
+            }
+        }
+        assertFocused("S1 E2")
+        val top = compose.onNodeWithText(show.name).getUnclippedBoundsInRoot().top
+        press(listOf(down, down, down, right))
+        val poster = isFocused() and hasText("Like ", substring = true)
+        compose.waitUntil { compose.onAllNodes(poster).fetchSemanticsNodes().size == 1 }
+        val left =
+            compose
+                .onNode(poster)
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .first()
+                .text
+        press(listOf(ok))
+        compose.waitUntil { away }
+        compose.onNodeWithText("Away").assertExists()
+        away = false
+        assertFocused(left)
         assertEquals(top, compose.onNodeWithText(show.name).getUnclippedBoundsInRoot().top)
     }
 

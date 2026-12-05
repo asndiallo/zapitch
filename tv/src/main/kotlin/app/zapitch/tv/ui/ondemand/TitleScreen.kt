@@ -57,8 +57,10 @@ import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.component.MainAction
 import app.zapitch.tv.ui.component.OperationMessage
 import app.zapitch.tv.ui.component.RemoveAction
+import app.zapitch.tv.ui.component.ScreenFocus
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.SoftText
+import app.zapitch.tv.ui.shell.LocalFocusMemory
 import app.zapitch.tv.ui.shell.rememberFocus
 import app.zapitch.tv.ui.theme.screenEdge
 import app.zapitch.tv.ui.theme.screenTop
@@ -75,6 +77,23 @@ private val focusRoom = 8.dp
 @Composable
 fun TitleScreen(
     state: TitleUiState,
+    onPlay: (episode: Episode?, fromBeginning: Boolean) -> Unit,
+    onToggleMyList: () -> Unit,
+    onForget: () -> Unit,
+    onSeason: (Int) -> Unit,
+    onRetry: () -> Unit,
+    onTitle: (Title) -> Unit,
+) {
+    // Coming back from a similar title or from playing, focus returns to where it was.
+    ScreenFocus(ready = state.target != null || state.loading is Operation.Failed) { first ->
+        TitlePage(state, first, onPlay, onToggleMyList, onForget, onSeason, onRetry, onTitle)
+    }
+}
+
+@Composable
+private fun TitlePage(
+    state: TitleUiState,
+    first: FocusRequester,
     onPlay: (episode: Episode?, fromBeginning: Boolean) -> Unit,
     onToggleMyList: () -> Unit,
     onForget: () -> Unit,
@@ -135,7 +154,7 @@ fun TitleScreen(
                         Column(Modifier.width(textWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SoftText(facts(title, state.details))
                             Plot(state.details) { cut = cut || it }
-                            Actions(state, onPlay, onToggleMyList, onForget, onRetry, onAbout = { reading = true }, cut)
+                            Actions(state, first, onPlay, onToggleMyList, onForget, onRetry, { reading = true }, cut)
                             OperationMessage(state.loading, running = stringResource(R.string.loading_titles))
                             Credits(state.details) { cut = cut || it }
                         }
@@ -223,6 +242,7 @@ private fun Credit(
 @Composable
 private fun Actions(
     state: TitleUiState,
+    first: FocusRequester,
     onPlay: (Episode?, Boolean) -> Unit,
     onToggleMyList: () -> Unit,
     onForget: () -> Unit,
@@ -230,10 +250,10 @@ private fun Actions(
     onAbout: () -> Unit,
     cut: Boolean,
 ) {
-    val first = remember { FocusRequester() }
     val target = state.target
-    // The main button appears once it's known what it plays.
-    LaunchedEffect(target != null, state.loading, state.inHistory) { first.requestFocus() }
+    val memory = LocalFocusMemory.current
+    // The main button appears once it's known what it plays, and takes focus unless coming back puts it elsewhere.
+    LaunchedEffect(target != null, state.loading, state.inHistory) { if (!memory.restoring) first.requestFocus() }
     Row(Modifier.focusRestorer(first).focusGroup(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         if (target != null) {
             MainAction(
@@ -241,13 +261,14 @@ private fun Actions(
                 text = playText(target),
                 label = playLabel(target),
                 onClick = { onPlay(target.episode, false) },
-                modifier = Modifier.focusRequester(first),
+                modifier = Modifier.focusRequester(first).rememberFocus("play"),
             )
             if (target.resumes != null) {
                 IconAction(
                     R.drawable.ic_restart,
                     stringResource(R.string.start_over),
                     { onPlay(target.episode, true) },
+                    Modifier.rememberFocus("restart"),
                 )
             }
         } else if (state.loading is Operation.Failed) {
@@ -262,6 +283,7 @@ private fun Actions(
             if (state.inMyList) R.drawable.ic_check else R.drawable.ic_add,
             stringResource(if (state.inMyList) R.string.in_my_list else R.string.add_to_list),
             onToggleMyList,
+            Modifier.rememberFocus("mylist"),
         )
         // Only when the page couldn't show it all; removing stays last, out of the way.
         if (cut) IconAction(R.drawable.ic_info, stringResource(R.string.more_info), onAbout)
