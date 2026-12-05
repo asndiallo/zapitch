@@ -10,6 +10,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Film and show pages fill the screen with a still from the title, when the provider has one, and show who directed it
   and who's in it. Episodes are a row of pictures with their length and how far you got.
 
+### Fixed
+
+- Zapitch no longer stops responding, and gets closed again at every start, while it sorts a large channel list. This
+  happened when the list was over six hours old, on slower TVs.
+
 ## [0.5.0] - 2026-12-03
 
 Pause live TV, quieter players, and profile PINs and kids profiles.
