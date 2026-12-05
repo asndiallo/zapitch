@@ -7,6 +7,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.domain.playback.ProviderLag
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -42,7 +43,20 @@ internal class GatedDataSource(
         }
     }
 
-    /** Also ends a wait to connect, from any thread. */
+    override fun read(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int =
+        try {
+            upstream.read(buffer, offset, length)
+        } catch (racing: RuntimeException) {
+            // A provider connection isn't made to be closed from another thread: once it has been, a read fails in
+            // its own way. That's the end of the stream as its reader expects it, not a crash.
+            if (closed) throw IOException("Closed", racing) else throw racing
+        }
+
+    /** From any thread: ends a wait to connect, and a read in progress or the next one. */
     override fun close() {
         closed = true
         gate.wake()

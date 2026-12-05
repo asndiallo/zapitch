@@ -51,7 +51,11 @@ class ConnectionGateTest {
             buffer: ByteArray,
             offset: Int,
             length: Int,
-        ): Int = C.RESULT_END_OF_INPUT
+        ): Int {
+            // As DefaultHttpDataSource, whose stream is gone once it's closed.
+            if (!open) throw NullPointerException("No stream")
+            return C.RESULT_END_OF_INPUT
+        }
 
         override fun getUri(): Uri? = null
 
@@ -149,6 +153,18 @@ class ConnectionGateTest {
         GatedDataSource(provider, gate, Any()).open(spec)
         assertTrue(provider.open)
         assertTrue(System.currentTimeMillis() - started in 300L..3_000L)
+    }
+
+    @Test
+    fun aReadAfterACloseFromAnotherThreadEndsAsClosed() {
+        // The recorder closes its connection from the main thread, which can land between two of its reads.
+        val (_, source) = Stream().source()
+        source.open(spec)
+        val closing = Thread { source.close() }
+        closing.start()
+        closing.join()
+        val failure = runCatching { source.read(ByteArray(1), 0, 1) }.exceptionOrNull()
+        assertTrue("$failure", failure is IOException)
     }
 
     @Test

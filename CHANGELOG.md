@@ -15,6 +15,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   same one for 15 seconds.
 - Changing channels quickly no longer says another device may be using your connection: a channel connects only once
   the last one has let go, and asks again if the provider hasn't noticed yet.
+- Changing channels quickly while live TV is kept for pausing no longer closes the app now and then.
 
 ## [0.7.0] - 2026-12-05
 
