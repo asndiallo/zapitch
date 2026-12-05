@@ -30,6 +30,9 @@ public data class GuideCursor(
         return at(maxOf(previous?.startMillis ?: nowMillis, nowMillis))
     }
 
+    /** To another day, where the window starts at the moment, as it does on opening the guide. */
+    internal fun jumpTo(time: Long): GuideCursor = copy(timeMillis = time, windowStartMillis = halfHour(time))
+
     /** Time passes while the guide is open. */
     internal fun notBefore(nowMillis: Long): GuideCursor =
         copy(

@@ -94,11 +94,13 @@ public class RefreshGuide(
         return if (end <= from || start >= to) null else item.copy(guideId = id)
     }
 
-    private companion object {
-        const val HOUR_MILLIS = 60L * 60 * 1000
-        const val MAX_AGE_MILLIS = 12 * HOUR_MILLIS
-        const val KEPT_PAST_MILLIS = 3 * HOUR_MILLIS
-        const val KEPT_AHEAD_MILLIS = 72 * HOUR_MILLIS
-        const val MAX_LENGTH_MILLIS = 24 * HOUR_MILLIS
+    public companion object {
+        private const val HOUR_MILLIS = 60L * 60 * 1000
+        private const val MAX_AGE_MILLIS = 12 * HOUR_MILLIS
+        private const val KEPT_PAST_MILLIS = 3 * HOUR_MILLIS
+
+        /** How far ahead a guide is kept, so how far ahead it can be shown. */
+        public const val KEPT_AHEAD_MILLIS: Long = 72 * HOUR_MILLIS
+        private const val MAX_LENGTH_MILLIS = 24 * HOUR_MILLIS
     }
 }

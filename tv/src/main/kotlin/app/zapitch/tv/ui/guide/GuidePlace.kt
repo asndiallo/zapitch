@@ -32,6 +32,7 @@ import app.zapitch.tv.ui.component.PlaceTitle
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.component.timeRange
+import app.zapitch.tv.ui.component.weekday
 import app.zapitch.tv.ui.shell.rememberFocus
 
 class GuideMoves(
@@ -49,10 +50,11 @@ fun GuidePlace(
     onRefresh: () -> Unit,
     onPlay: (Station) -> Unit,
     onToggleReminder: () -> Unit,
+    onDay: (Int) -> Unit = {},
 ) {
     var choosing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Header(state, onRefresh)
+        Header(state, onRefresh, onDay)
         Segments(
             id = "guide",
             options = state.tabs,
@@ -112,6 +114,7 @@ private fun LaterChoice(
 private fun Header(
     state: GuideUiState,
     onRefresh: () -> Unit,
+    onDay: (Int) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -119,6 +122,17 @@ private fun Header(
         val running = state.download == Operation.Running
         val label = stringResource(if (running) R.string.loading_guide else R.string.refresh)
         if (focused || running) SoftText(label)
+        if (state.rows.isNotEmpty() && state.days.size > 1) {
+            // Numbers, not days, as options: a day's moment moves every minute, and focus must not.
+            Segments(
+                id = "day",
+                options = state.days.map { it.offset },
+                selected = state.day,
+                label = { offset -> dayLabel(state, offset) },
+                onSelect = onDay,
+                fillWidth = false,
+            )
+        }
         // Not before the rest, or it would be the only thing to focus.
         if (state.loaded) {
             IconAction(
@@ -131,6 +145,17 @@ private fun Header(
         }
     }
 }
+
+@Composable
+private fun dayLabel(
+    state: GuideUiState,
+    offset: Int,
+): String =
+    when (offset) {
+        0 -> stringResource(R.string.today)
+        1 -> stringResource(R.string.tomorrow)
+        else -> weekday(state.days.first { it.offset == offset }.atMillis)
+    }
 
 @Composable
 private fun Empty(state: GuideUiState) {

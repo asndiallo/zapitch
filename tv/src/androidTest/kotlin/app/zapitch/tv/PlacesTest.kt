@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -42,6 +43,7 @@ import app.zapitch.presentation.browse.ChannelBrowserUiState
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.groups.GroupSection
 import app.zapitch.presentation.guide.GuideCursor
+import app.zapitch.presentation.guide.GuideDay
 import app.zapitch.presentation.guide.GuideRow
 import app.zapitch.presentation.guide.GuideTab
 import app.zapitch.presentation.guide.GuideUiState
@@ -656,10 +658,11 @@ class PlacesTest : RemoteTest() {
 
     private var guide by mutableStateOf(GuideUiState())
 
-    private fun showGuide() {
+    private fun showGuide(days: List<GuideDay> = emptyList()) {
         val rows =
             stations(3).map { GuideRow(it.station, listOf(programme("News", 0, 1), programme("Film", 1, 4))) }
-        guide = GuideUiState(true, listOf(GuideTab(), GuideTab("US")), GuideTab(), rows, GuideCursor(0, 0, 0))
+        guide =
+            GuideUiState(true, listOf(GuideTab(), GuideTab("US")), GuideTab(), rows, GuideCursor(0, 0, 0), days = days)
 
         fun move(
             can: Boolean,
@@ -696,6 +699,10 @@ class PlacesTest : RemoteTest() {
                         )
                     guide = guide.copy(reminders = if (set) emptyList() else listOf(reminder))
                 },
+                onDay = {
+                    events += "day $it"
+                    guide = guide.copy(day = it)
+                },
             )
         }
     }
@@ -720,6 +727,24 @@ class PlacesTest : RemoteTest() {
         assertFocused("Channel 1, News")
         press(listOf(left))
         assertFocused("Guide")
+    }
+
+    @Test
+    fun theDaysAreAboveTheGuideAndOkChoosesOne() {
+        val day = 48 * halfHour
+        showGuide((0..2).map { GuideDay(it, it * day) })
+        press(listOf(up))
+        assertFocused("Today")
+        compose.onNodeWithText("Today").assertIsSelected()
+        press(listOf(right))
+        assertFocused("Tomorrow")
+        // Moving through the days doesn't jump the guide; OK does.
+        assertEquals(emptyList<String>(), events)
+        press(listOf(ok))
+        assertEquals(listOf("day 1"), events)
+        compose.onNodeWithText("Tomorrow").assertIsSelected()
+        press(listOf(down, down))
+        assertFocused("Channel 1, News")
     }
 
     @Test
