@@ -138,9 +138,13 @@ private fun WatchOverlay(
             onHide = { visible = false },
         )
 
-    LaunchedEffect(player) {
+    LaunchedEffect(player, visible || offering) {
         while (true) {
-            position = player.positionMillis
+            val now = player.positionMillis
+            val end = player.durationMillis
+            // Hidden, the screen needs only the moment Up next is due: anything else would rebuild it twice a second
+            // through the whole film, to show nothing new.
+            if (visible || offering || UpNext.isDue(now, end) != UpNext.isDue(position, end)) position = now
             delay(TICK_MILLIS)
         }
     }
