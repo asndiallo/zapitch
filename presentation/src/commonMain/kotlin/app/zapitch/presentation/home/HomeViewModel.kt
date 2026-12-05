@@ -11,6 +11,7 @@ import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Station
+import app.zapitch.domain.model.Title
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.FollowStore
 import app.zapitch.domain.port.ReminderStore
@@ -45,11 +46,13 @@ public data class HomeUiState(
     val refresh: Operation = Operation.Idle,
     /** Soonest first, until their programme ends. */
     val reminders: List<Reminder> = emptyList(),
+    /** Newest first. */
+    val myList: List<Title> = emptyList(),
 ) {
     val isEmpty: Boolean
         get() =
             events.isEmpty() && unfinished.isEmpty() && recent.isEmpty() && favorites.isEmpty() &&
-                reminders.isEmpty()
+                reminders.isEmpty() && myList.isEmpty()
 }
 
 /** What someone most likely came for. */
@@ -88,11 +91,14 @@ public class HomeViewModel(
                 guide.fill(stations, { it.first }) { (_, favorites), recent -> recent to favorites },
                 { it.second },
             ) { (recent, _), favorites -> recent to favorites },
-            watch.continueWatching(),
+            combine(
+                watch.continueWatching(),
+                watch.myList(),
+            ) { unfinished, kept -> unfinished to kept.take(MAX_CARDS) },
             refresh,
             combine(reminders.reminders(), minuteTicks(clock)) { all, now -> all.filter { it.endMillis > now } },
-        ) { events, (recent, favorites), unfinished, refresh, reminded ->
-            HomeUiState(loaded = true, events, unfinished, recent, favorites, refresh, reminded)
+        ) { events, (recent, favorites), (unfinished, kept), refresh, reminded ->
+            HomeUiState(loaded = true, events, unfinished, recent, favorites, refresh, reminded, kept)
         }.stateIn(
             viewModelScope,
             // An old Home would flash by, and take focus to things about to vanish.

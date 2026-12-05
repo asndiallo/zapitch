@@ -55,5 +55,7 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 
 - A slim menu of places: Search, Home, Live TV, Guide, Sports, Movies, Shows, Library and Settings. Icons only while
   browsing; Left opens it with names.
+- Home: your teams' matches on now, what to continue with the time left, your list, reminders, and recent and favorite
+  channels with how far through their programme is.
 - Updates: a new release is offered on Home, checked, and installed once you confirm. It can be turned off in About.
 - Search, favorites and recently watched.

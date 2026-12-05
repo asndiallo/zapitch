@@ -9,6 +9,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A slimmer menu: only icons while you browse, with the current place in the accent colour. Left opens it over the
   screen with names.
+- Home shows your list of movies and shows, how much of a film is left, how far through each channel's programme is,
+  and a red dot on what's live.
 
 ### Movies and shows
 

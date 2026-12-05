@@ -137,6 +137,20 @@ internal class PlacesTest : ViewModelTest() {
         }
 
     @Test
+    fun homeListsMyList() =
+        test {
+            titles.setInMyList(testTitle(1), kept = true, atEpochMillis = 1)
+            val viewModel = home()
+            watch(viewModel.state)
+            assertEquals(
+                listOf(1L),
+                viewModel.state.value.myList
+                    .map { it.key.id },
+            )
+            assertEquals(false, viewModel.state.value.isEmpty)
+        }
+
+    @Test
     fun homeIsEmptyForSomeoneNew() =
         test {
             val viewModel = home()

@@ -82,6 +82,7 @@ internal fun HomeEntry(
         onPlay = { query, station -> onGo(player(query, station)) },
         onReminder = { onGo(reminded(it)) },
         onToggleFavorite = viewModel::toggle,
+        onTitle = { onGo(Route.TitlePage(it.key)) },
         onBrowse = onBrowse,
         onFollow = onFollow,
     )
