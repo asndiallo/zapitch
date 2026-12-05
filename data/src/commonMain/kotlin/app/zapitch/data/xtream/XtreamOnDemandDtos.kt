@@ -47,6 +47,10 @@ internal data class InfoDto(
     val cast: LenientString = "",
     val actors: LenientString = "",
     @SerialName("duration_secs") val durationSeconds: LenientString = "",
+    val director: LenientString = "",
+    @SerialName("backdrop_path") val backdrop: JsonElement? = null,
+    /** A movie's poster, or an episode's still. */
+    @SerialName("movie_image") val image: LenientString = "",
 )
 
 @Serializable

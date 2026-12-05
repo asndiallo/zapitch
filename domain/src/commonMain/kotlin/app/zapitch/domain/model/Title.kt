@@ -53,6 +53,9 @@ public data class TitleDetails(
     val cast: String? = null,
     val durationSeconds: Int? = null,
     val seasons: List<Season> = emptyList(),
+    /** A wide picture to show behind the page. Providers sometimes give a poster here, which the page then skips. */
+    val backdropUrl: String? = null,
+    val director: String? = null,
 )
 
 public data class Season(
@@ -67,4 +70,7 @@ public data class Episode(
     val name: String,
     val extension: String,
     val durationSeconds: Int? = null,
+    /** A still from the episode. */
+    val imageUrl: String? = null,
+    val plot: String? = null,
 )

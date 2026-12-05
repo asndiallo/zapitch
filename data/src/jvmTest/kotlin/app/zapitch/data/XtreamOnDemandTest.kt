@@ -89,6 +89,38 @@ class XtreamOnDemandTest {
         }
 
     @Test
+    fun readsBackdropsAndDirectors() =
+        runTest {
+            suspend fun details(info: String) = providers("""{"info":{$info}}""").details(account, TitleKind.Movie, 9)
+            // Shapes seen on a real provider: a list whose first entry is empty or null, several, or one text.
+            val shapes =
+                mapOf(
+                    """"backdrop_path":[null,"https://p/b.jpg"]""" to "https://p/b.jpg",
+                    """"backdrop_path":["","https://p/b.jpg"]""" to "https://p/b.jpg",
+                    """"backdrop_path":["https://p/1.jpg","https://p/2.jpg"]""" to "https://p/1.jpg",
+                    """"backdrop_path":"http://p/b.jpg"""" to "http://p/b.jpg",
+                    """"backdrop_path":[]""" to null,
+                    """"backdrop_path":["/relative.jpg"]""" to null,
+                )
+            shapes.forEach { (info, expected) -> assertEquals(expected, details(info).backdropUrl, info) }
+            assertEquals("A, B", details(""""director":" A, B """").director)
+            assertEquals(null, details(""""director":" """").director)
+        }
+
+    @Test
+    fun asksTmdbForScreenSizedBackdrops() =
+        runTest {
+            val original = """"backdrop_path":["https://image.tmdb.org/t/p/original/x.jpg"]"""
+            val details = providers("""{"info":{$original}}""").details(account, TitleKind.Movie, 9)
+            assertEquals("https://image.tmdb.org/t/p/w1280/x.jpg", details.backdropUrl)
+            val elsewhere = """{"info":{"backdrop_path":["https://p/t/p/original/x.jpg"]}}"""
+            assertEquals(
+                "https://p/t/p/original/x.jpg",
+                providers(elsewhere).details(account, TitleKind.Movie, 9).backdropUrl,
+            )
+        }
+
+    @Test
     fun missingDetailsAreEmptyNotAnError() =
         runTest {
             listOf("""{"info":[]}""", """{"info":null,"movie_data":[]}""", "{}").forEach {
@@ -104,19 +136,38 @@ class XtreamOnDemandTest {
                 season: Int,
                 number: Int,
             ) = """{"id":"$id","episode_num":$number,"season":$season,"container_extension":"mkv",
-                "title":"NL - SHOW (2025) - S0${season}E0$number - Name $id","info":{"duration_secs":2852}}"""
+                "title":"NL - SHOW (2025) - S0${season}E0$number - Name $id","info":{"duration_secs":2852,
+                "movie_image":"https://p/$id.jpg","plot":" "}}"""
             val first = "[${episode(2, 1, 2)},${episode(1, 1, 1)}]"
             val second = "[${episode(3, 2, 1)}]"
             val expected =
                 listOf(
-                    Season(1, listOf(1L, 2L).map { Episode(it, 1, it.toInt(), "Name $it", "mkv", 2852) }),
-                    Season(2, listOf(Episode(3, 2, 1, "Name 3", "mkv", 2852))),
+                    Season(
+                        1,
+                        listOf(1L, 2L).map { Episode(it, 1, it.toInt(), "Name $it", "mkv", 2852, "https://p/$it.jpg") },
+                    ),
+                    Season(2, listOf(Episode(3, 2, 1, "Name 3", "mkv", 2852, "https://p/3.jpg"))),
                 )
             listOf("""{"2":$second,"1":$first}""", "[$first,$second]").forEach {
                 val details = providers("""{"info":[],"episodes":$it}""").details(account, TitleKind.Show, 4)
                 assertEquals(expected, details.seasons)
             }
             assertEquals(emptyList(), providers("""{"episodes":[]}""").details(account, TitleKind.Show, 4).seasons)
+        }
+
+    @Test
+    fun readsAnEpisodePlotWhenThereIsOne() =
+        runTest {
+            val episode = """{"id":"1","episode_num":1,"season":1,"title":"A","info":{"plot":"It begins."}}"""
+            val details = providers("""{"episodes":{"1":[$episode]}}""").details(account, TitleKind.Show, 4)
+            assertEquals(
+                "It begins.",
+                details.seasons
+                    .single()
+                    .episodes
+                    .single()
+                    .plot,
+            )
         }
 
     @Test
