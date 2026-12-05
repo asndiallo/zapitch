@@ -151,6 +151,7 @@
     <string name="section_sports">Sports</string>
     <string name="live_now">Live now</string>
     <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
     <string name="upcoming">Upcoming</string>
     <string name="window_count">%1$s (%2$d)</string>
     <string name="teams_and_sports">Teams and sports</string>

@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -90,8 +91,48 @@ internal class GuideTest : ViewModelTest() {
     }
 
     private fun TestScope.guide(): GuideViewModel =
-        GuideViewModel(setOf(testSource), world.observeStations, world.guide, downloads(), world.clock, world.reminders)
-            .also { watch(it.state) }
+        GuideViewModel(
+            setOf(testSource),
+            world.observeStations,
+            world.guide,
+            downloads(),
+            world.clock,
+            world.reminders,
+            zone = { TimeZone.UTC },
+        ).also { watch(it.state) }
+
+    @Test
+    fun jumpsToTheSameTimeOnEachDayTheGuideReaches() =
+        test {
+            val day = 48
+            val tomorrow = listOf(programme("Tomorrow's news", 40 + day, 1), programme("Tomorrow's film", 41 + day, 4))
+            val after = listOf(programme("Sunday film", 40 + 2 * day, 2))
+            world.guide.programmes.value = mapOf("c1" to evening + tomorrow + after)
+            world.catalog.setFavorite(testKey(1), true)
+            val viewModel = guide()
+            val state = { viewModel.state.value }
+            assertEquals(listOf(0, 1, 2), state().days.map { it.offset })
+            assertEquals(listOf(now, now + day * halfHour, now + 2 * day * halfHour), state().days.map { it.atMillis })
+            assertEquals(0, state().day)
+
+            viewModel.showDay(1)
+            runCurrent()
+            assertEquals(1, state().day)
+            assertEquals("Tomorrow's news", state().selected?.title)
+            assertEquals((40 + day) * halfHour, state().cursor.windowStartMillis)
+            viewModel.right()
+            runCurrent()
+            assertEquals("Tomorrow's film", state().selected?.title)
+
+            viewModel.showDay(2)
+            runCurrent()
+            assertEquals("Sunday film" to 2, state().selected?.title to state().day)
+
+            viewModel.showDay(0)
+            runCurrent()
+            assertEquals("News" to 0, state().selected?.title to state().day)
+            assertEquals(40 * halfHour, state().cursor.windowStartMillis)
+        }
 
     @Test
     fun aLaterProgrammeCanBeRemindedOfButNotOneOnNow() =

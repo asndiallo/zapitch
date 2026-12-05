@@ -13,6 +13,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - My list in Library shows all, only movies or only shows, and sorts by when you added them, name, year or rating.
   Each profile keeps its order.
 
+### Guide
+
+- A line marks the time now, and Today, Tomorrow and the day after jump to the same time on that day.
+
 ## [0.6.0] - 2026-12-05
 
 Full-screen movie and show pages, a slim menu, a fuller Home, and a fix for large channel lists.

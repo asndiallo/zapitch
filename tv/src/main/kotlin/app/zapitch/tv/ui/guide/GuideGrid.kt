@@ -23,14 +23,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -64,6 +70,8 @@ internal fun GuideGrid(
     onOk: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    var timesHeight by remember { mutableIntStateOf(0) }
+    val nowColor = MaterialTheme.colorScheme.primary
     val list = rememberLazyListState()
     LaunchedEffect(state.cursor.row, state.tab) {
         // One row above stays visible, to show there is one.
@@ -90,10 +98,14 @@ internal fun GuideGrid(
                 // Unhandled, the key moves focus out of the grid.
                 key.action == KeyEvent.ACTION_DOWN && move()
             }.semantics { contentDescription = description }
-            .focusable(),
+            .focusable()
+            .drawWithContent {
+                drawContent()
+                nowLine(state, list.firstVisibleItemIndex, timesHeight.toFloat(), nowColor)
+            },
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
-        Times(state.cursor.windowStartMillis)
+        Times(state.cursor.windowStartMillis, Modifier.onSizeChanged { timesHeight = it.height })
         LazyColumn(
             Modifier.fillMaxSize().clearAndSetSemantics {},
             state = list,
@@ -109,9 +121,29 @@ internal fun GuideGrid(
     }
 }
 
+/** Over the programmes, from the times down to the last row, while now is in the window. */
+private fun DrawScope.nowLine(
+    state: GuideUiState,
+    firstRow: Int,
+    top: Float,
+    color: Color,
+) {
+    val fraction = (state.nowMillis - state.cursor.windowStartMillis).toFloat() / GuideCursor.WINDOW_MILLIS
+    if (fraction < 0f || fraction >= 1f) return
+    val left = (channelWidth + gap).toPx()
+    val x = left + fraction * (size.width - left)
+    val rows = (state.rows.size - firstRow).coerceAtLeast(0)
+    val bottom = minOf(size.height, top + rows * (rowHeight + gap).toPx())
+    drawLine(color, Offset(x, top), Offset(x, bottom), strokeWidth = 2.dp.toPx())
+    drawCircle(color, radius = 4.dp.toPx(), center = Offset(x, top))
+}
+
 @Composable
-private fun Times(windowStart: Long) {
-    Row(Modifier.padding(start = channelWidth + gap)) {
+private fun Times(
+    windowStart: Long,
+    modifier: Modifier,
+) {
+    Row(modifier.padding(start = channelWidth + gap)) {
         repeat((GuideCursor.WINDOW_MILLIS / GuideCursor.STEP_MILLIS).toInt()) { step ->
             Text(
                 clockTime(windowStart + step * GuideCursor.STEP_MILLIS),

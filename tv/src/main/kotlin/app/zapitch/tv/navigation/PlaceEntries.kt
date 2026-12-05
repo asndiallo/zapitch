@@ -155,6 +155,7 @@ internal fun GuideEntry(
         onRefresh = viewModel::refresh,
         onPlay = { onGo(player(state.query, it)) },
         onToggleReminder = viewModel::toggleReminder,
+        onDay = viewModel::showDay,
     )
 }
 
