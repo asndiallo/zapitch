@@ -57,6 +57,40 @@ public class SqlTitleReader(
             queries.findTitle(key.source.value, key.kind.name, key.id, ::titleOf).executeAsOneOrNull()
         }
 
+    override suspend fun sameGenre(
+        key: TitleKey,
+        max: Int,
+    ): List<Title> =
+        withContext(ioDispatcher) {
+            val stored = queries.genresOf(key.source.value, key.kind.name, key.id).executeAsOneOrNull()
+            // The first genres a provider names are the main ones.
+            val genres = stored?.let(GenreText::genres).orEmpty().take(MATCHED_GENRES)
+            if (genres.isEmpty()) return@withContext emptyList()
+            val patterns = genres.map(LikePattern::genre) + List(MATCHED_GENRES - genres.size) { "" }
+            queries
+                .sameGenre(
+                    profile.value,
+                    key.kind.name,
+                    key.source.value,
+                    key.id,
+                    patterns[0],
+                    patterns[1],
+                    patterns[2],
+                    max.toLong(),
+                    ::titleOf,
+                ).executeAsList()
+        }
+
+    override suspend fun sameCategory(
+        key: TitleKey,
+        max: Int,
+    ): List<Title> =
+        withContext(ioDispatcher) {
+            queries
+                .sameCategory(profile.value, key.source.value, key.kind.name, key.id, max.toLong(), ::titleOf)
+                .executeAsList()
+        }
+
     override fun isComplete(kind: TitleKind): Flow<Boolean> =
         queries
             .incompleteLists(profile.value, kind.name)
@@ -68,5 +102,6 @@ public class SqlTitleReader(
 
     private companion object {
         const val SEARCH_LIMIT = 100L
+        const val MATCHED_GENRES = 3
     }
 }

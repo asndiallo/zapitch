@@ -20,6 +20,18 @@ public interface TitleReader {
 
     public suspend fun find(key: TitleKey): Title?
 
+    /** Titles of the same kind sharing a genre with [key], those sharing most first. Empty when its genre is unknown. */
+    public suspend fun sameGenre(
+        key: TitleKey,
+        max: Int,
+    ): List<Title>
+
+    /** Other titles in the categories of [key], in their order there. */
+    public suspend fun sameCategory(
+        key: TitleKey,
+        max: Int,
+    ): List<Title>
+
     /** True once everything of a kind has been loaded, rather than only opened categories. */
     public fun isComplete(kind: TitleKind): Flow<Boolean>
 }

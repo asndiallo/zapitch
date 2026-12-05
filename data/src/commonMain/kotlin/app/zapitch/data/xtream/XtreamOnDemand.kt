@@ -107,7 +107,10 @@ internal class XtreamOnDemand(
 
     private fun ShowDto.toTitle(): CatalogTitle? {
         val title = title(id, name, poster, rating, categories(categoryId, categoryIds))
-        return title?.copy(year = title.year ?: releaseDate.take(YEAR_LENGTH).toIntOrNull())
+        return title?.copy(
+            year = title.year ?: releaseDate.take(YEAR_LENGTH).toIntOrNull(),
+            genre = genre.takeIf { it.isNotBlank() },
+        )
     }
 
     private fun title(

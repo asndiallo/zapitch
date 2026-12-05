@@ -12,6 +12,7 @@ import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.port.WatchStore
+import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.domain.usecase.GetTitleDetails
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.runOperation
@@ -44,6 +45,8 @@ public data class TitleUiState(
     val inHistory: Boolean = false,
     val season: Int? = null,
     val episodes: List<EpisodeItem> = emptyList(),
+    /** Others sharing its genre, or else its category. */
+    val similar: List<Title> = emptyList(),
 )
 
 /** One movie or show: what it's about, where to go on, and its episodes. */
@@ -51,6 +54,7 @@ public class TitleViewModel(
     private val key: TitleKey,
     private val reader: TitleReader,
     private val getDetails: GetTitleDetails,
+    private val findSimilar: FindSimilarTitles,
     private val watch: WatchStore,
     private val clock: Clock,
 ) : ViewModel() {
@@ -58,10 +62,11 @@ public class TitleViewModel(
     private val details = MutableStateFlow<TitleDetails?>(null)
     private val loading = MutableStateFlow<Operation>(Operation.Running)
     private val chosenSeason = MutableStateFlow<Int?>(null)
+    private val similar = MutableStateFlow(emptyList<Title>())
 
     private val content =
-        combine(title, details, loading, chosenSeason) { title, details, loading, season ->
-            TitleUiState(title, details, loading, season = season)
+        combine(title, details, loading, chosenSeason, similar) { title, details, loading, season, similar ->
+            TitleUiState(title, details, loading, season = season, similar = similar)
         }
 
     public val state: StateFlow<TitleUiState> =
@@ -80,6 +85,8 @@ public class TitleViewModel(
         viewModelScope.launch {
             title.value = reader.find(key)
             runOperation({ loading.value = it }) { details.value = getDetails(key) }
+            // After the details, which give a movie its genre. Without them, the category still has some.
+            similar.value = findSimilar(key)
         }
     }
 

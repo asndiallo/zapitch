@@ -5,10 +5,12 @@ import app.zapitch.domain.model.CatalogCategory
 import app.zapitch.domain.model.CatalogTitle
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.TitleCategoryKey
+import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.TitleWriter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 
 public class SqlTitleWriter(
     db: ZapitchDatabase,
@@ -54,6 +56,8 @@ public class SqlTitleWriter(
             }
         }
 
+    private val genreSets = GenreSets()
+
     override suspend fun replaceTitles(
         category: TitleCategoryKey,
         titles: List<CatalogTitle>,
@@ -62,9 +66,11 @@ public class SqlTitleWriter(
         withContext(ioDispatcher) {
             val (source, kind, id) = category
             queries.transaction {
+                val genres = genreSets.batch()
+                afterCommit { genreSets.remember(genres) }
                 queries.deleteMembersOfCategory(source.value, kind.name, id)
                 titles.forEachIndexed { index, title ->
-                    insert(source, kind, title)
+                    insert(source, kind, title, genres)
                     queries.insertMember(source.value, kind.name, id, title.id, index.toLong())
                 }
                 queries.setCategoryLoaded(atEpochMillis, source.value, kind.name, id)
@@ -77,13 +83,27 @@ public class SqlTitleWriter(
         titles: List<CatalogTitle>,
     ) {
         queries.transaction {
+            val genres = genreSets.batch()
+            afterCommit { genreSets.remember(genres) }
             titles.forEach { title ->
-                insert(source, kind, title)
+                insert(source, kind, title, genres)
                 // The provider lists newest first, and higher ids are newer.
                 title.categoryIds.forEach { queries.insertMember(source.value, kind.name, it, title.id, -title.id) }
             }
         }
     }
+
+    override suspend fun setGenre(
+        key: TitleKey,
+        genre: String,
+    ): Unit =
+        withContext(ioDispatcher) {
+            queries.transaction {
+                val genres = genreSets.batch()
+                afterCommit { genreSets.remember(genres) }
+                genres.idOf(genre)?.let { queries.setGenreSet(it, key.source.value, key.kind.name, key.id) }
+            }
+        }
 
     override suspend fun markComplete(
         source: SourceId,
@@ -101,15 +121,60 @@ public class SqlTitleWriter(
         source: SourceId,
         kind: TitleKind,
         title: CatalogTitle,
-    ) = queries.insertTitle(
-        sourceId = source.value,
-        kind = kind.name,
-        id = title.id,
-        name = title.name,
-        posterUrl = title.posterUrl,
-        year = title.year?.toLong(),
-        rating = title.rating,
-        quality = title.quality,
-        extension = title.extension,
-    )
+        genres: GenreSets.Batch,
+    ) = queries
+        .insertTitle(
+            sourceId = source.value,
+            kind = kind.name,
+            id = title.id,
+            name = title.name,
+            posterUrl = title.posterUrl,
+            year = title.year?.toLong(),
+            rating = title.rating,
+            quality = title.quality,
+            extension = title.extension,
+            genreSet = title.genre?.let(genres::idOf),
+        )
+
+    /**
+     * Stores each genre text once. Providers repeat a few hundred texts across all their titles, so each is read and
+     * written once while the app runs, and a title costs a lookup. Genre sets are never deleted, so what this remembers
+     * stays true once its transaction commits.
+     */
+    private inner class GenreSets {
+        // Replaced whole rather than changed, so writers on other threads need no lock; a race only reads a text again.
+        @Volatile
+        private var written: Map<String, Long?> = emptyMap()
+
+        fun batch() = Batch(written)
+
+        fun remember(batch: Batch) {
+            if (batch.added.isEmpty()) return
+            val all = written + batch.added
+            written = if (all.size > MAX_TEXTS) batch.added.toMap() else all
+        }
+
+        /** One transaction's genre sets: those already written, and those it adds. */
+        inner class Batch(
+            private val known: Map<String, Long?>,
+        ) {
+            val added = HashMap<String, Long?>()
+
+            fun idOf(text: String): Long? =
+                if (text in known) {
+                    known[text]
+                } else {
+                    added.getOrPut(text) {
+                        GenreText.of(text)?.let { genres ->
+                            GenreText.idOf(genres).also { queries.addGenreSet(it, genres) }
+                        }
+                    }
+                }
+        }
+    }
+
+    private companion object {
+        // Far more than a provider has, so the memory stays a few hundred kilobytes at most.
+        const val MAX_TEXTS = 4096
+    }
 }

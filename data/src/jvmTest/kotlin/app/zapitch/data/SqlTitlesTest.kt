@@ -77,6 +77,134 @@ class SqlTitlesTest {
         }
 
     @Test
+    fun similarTitlesShareMostGenresFirstThenRating() =
+        runTest {
+            val source = sources.create("S")
+            writer.replaceCategories(source, show, categories, atEpochMillis = 5)
+
+            fun show(
+                id: Long,
+                genre: String?,
+                rating: Double?,
+            ) = CatalogTitle(id, listOf("A"), "Show $id", rating = rating, genre = genre)
+            writer.replaceTitles(
+                TitleCategoryKey(source, show, "A"),
+                listOf(
+                    show(1, "Drama / Crime & Mystery", 7.0),
+                    show(2, "Drama", 9.0),
+                    show(3, "Crime / Drama", 6.0),
+                    show(4, "Comedy", 9.5),
+                    show(5, null, 8.0),
+                    show(6, "Drama", null),
+                ),
+                9,
+            )
+            val reader = reader(profile(source))
+            val one = TitleKey(source, show, 1)
+            // Shares drama and crime, then drama by rating, unrated last; never itself, nor other genres.
+            assertEquals(listOf(3L, 2L, 6L), reader.sameGenre(one, max = 10).map { it.key.id })
+            assertEquals(listOf(3L), reader.sameGenre(one, max = 1).map { it.key.id })
+            assertEquals(emptyList(), reader.sameGenre(TitleKey(source, show, 5), max = 10))
+        }
+
+    @Test
+    fun aMovieGetsItsGenreFromItsDetails() =
+        runTest {
+            val source = source()
+            writer.replaceTitles(key(source, "A"), listOf(title(1, "One"), title(2, "Two"), title(3, "Three")), 9)
+            val reader = reader(profile(source))
+            val one = TitleKey(source, movie, 1)
+            assertEquals(emptyList(), reader.sameGenre(one, max = 10))
+            writer.setGenre(one, "Horror, Thriller")
+            writer.setGenre(TitleKey(source, movie, 3), "Thriller")
+            writer.setGenre(TitleKey(source, movie, 2), "Comedy")
+            assertEquals(listOf(3L), reader.sameGenre(one, max = 10).map { it.key.id })
+        }
+
+    @Test
+    fun refreshingAMovieListKeepsTheGenreItsDetailsGave() =
+        runTest {
+            val source = source()
+            writer.replaceTitles(key(source, "A"), listOf(title(1, "One"), title(2, "Two")), 9)
+            writer.setGenre(TitleKey(source, movie, 1), "Drama")
+            writer.setGenre(TitleKey(source, movie, 2), "Drama")
+            writer.replaceTitles(key(source, "A"), listOf(title(1, "One"), title(2, "Two")), 10)
+            assertEquals(
+                listOf(2L),
+                reader(profile(source)).sameGenre(TitleKey(source, movie, 1), max = 10).map { it.key.id },
+            )
+        }
+
+    @Test
+    fun aGenreFromAnEarlierBatchStillMatches() =
+        runTest {
+            val source = sources.create("S")
+            writer.replaceCategories(source, show, categories, atEpochMillis = 5)
+
+            fun show(id: Long) = CatalogTitle(id, listOf("A"), "Show $id", genre = "Drama / Crime")
+            writer.addTitles(source, show, listOf(show(1)))
+            writer.addTitles(source, show, listOf(show(2)))
+            assertEquals(
+                listOf(2L),
+                reader(profile(source)).sameGenre(TitleKey(source, show, 1), max = 10).map { it.key.id },
+            )
+        }
+
+    @Test
+    fun genresAreMatchedWholeAndLiterally() =
+        runTest {
+            val source = source()
+            writer.replaceTitles(key(source, "A"), (1L..4).map { title(it, "T$it") }, 9)
+            listOf(1L to "100%", 2L to "1000", 3L to "Drama", 4L to "Docudrama").forEach { (id, genre) ->
+                writer.setGenre(TitleKey(source, movie, id), genre)
+            }
+            val reader = reader(profile(source))
+            assertEquals(emptyList(), reader.sameGenre(TitleKey(source, movie, 1), max = 10))
+            assertEquals(emptyList(), reader.sameGenre(TitleKey(source, movie, 3), max = 10))
+        }
+
+    @Test
+    fun similarTitlesFallBackToTheCategoryAndHideWhatTheProfileHides() =
+        runTest {
+            val source = sources.create("S")
+            writer.replaceCategories(
+                source,
+                movie,
+                listOf(CatalogCategory("A", "EN| Kids", "EN"), CatalogCategory("B", "ADULT| Late", "ADULT")),
+                atEpochMillis = 5,
+            )
+            writer.replaceTitles(key(source, "A"), listOf(title(3, "Three"), title(1, "One"), title(2, "Two")), 9)
+            writer.replaceTitles(key(source, "B"), listOf(title(1, "One"), title(4, "Four")), 9)
+            listOf(1L, 2L, 4L).forEach { writer.setGenre(TitleKey(source, movie, it), "Drama") }
+            val profile = profile(source)
+            val one = TitleKey(source, movie, 1)
+            assertEquals(listOf(3L, 4L, 2L), reader(profile).sameCategory(one, max = 10).map { it.key.id })
+            assertEquals(setOf(2L, 4L), reader(profile).sameGenre(one, max = 10).map { it.key.id }.toSet())
+
+            val groups = SqlGroupSelection(db, profile, io)
+            groups.setSelected(groups.groups().first().first { it.name == "EN" }, true)
+            assertEquals(listOf(3L, 2L), reader(profile).sameCategory(one, max = 10).map { it.key.id })
+            assertEquals(listOf(2L), reader(profile).sameGenre(one, max = 10).map { it.key.id })
+        }
+
+    @Test
+    fun removingASourceForgetsItsGenres() =
+        runTest {
+            val source = source()
+            writer.replaceTitles(key(source, "A"), listOf(title(1, "One")), 9)
+            writer.setGenre(TitleKey(source, movie, 1), "Drama")
+            sources.remove(source)
+            assertEquals(
+                0L,
+                db.titleQueries
+                    .genresOf(source.value, movie.name, 1)
+                    .executeAsList()
+                    .size
+                    .toLong(),
+            )
+        }
+
+    @Test
     fun refreshingCategoriesKeepsLoadedOnesAndDropsMissingOnes() =
         runTest {
             val source = source()

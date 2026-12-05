@@ -141,7 +141,17 @@ PLOTS = {
     "Caminandes": "Koro the llama will do anything to reach the grass on the other side, in three short episodes.",
 }
 OPEN_SHOWS = {"Caminandes"}
-GENRES = {"Caminandes": "Comedy"}
+# As providers write them in their show lists: "/" and "&" between genres, in the show's language. One has none,
+# as about a tenth don't, so its page falls back to its category.
+GENRES = {
+    "Caminandes": "Animation & Comedy",
+    "Winter Signal": "Drama / Mystery",
+    "Northern Lines": "Drama",
+    "Ferry Tales": "Comedy",
+    "Kitchen Hours": "Comedy / Drama",
+    "Les Voisins": "Comédie / Drame",
+    "Calle Norte": "Drama / Crime",
+}
 MOTIFS = ("mountains", "circles", "bars", "sun")
 
 
@@ -225,7 +235,7 @@ def catalogue(host, now):
         for name, year, rating in titles:
             shows.append({"series_id": 2000 + len(shows), "name": name, "category_id": str(200 + index),
                           "cover": art + f"poster-{slug(name)}.jpg", "rating": "" if rating is None else str(rating),
-                          "releaseDate": f"{year}-09-01"})
+                          "releaseDate": f"{year}-09-01", **({"genre": GENRES[name]} if name in GENRES else {})})
 
     return {
         None: {"user_info": {"auth": 1, "status": "Active"}, "server_info": {"timezone": "UTC"}},

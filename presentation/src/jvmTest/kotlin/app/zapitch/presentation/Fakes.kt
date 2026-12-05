@@ -473,6 +473,28 @@ internal class FakeTitles :
 
     override fun isComplete(kind: TitleKind): Flow<Boolean> = complete
 
+    /** Genres given by details, and what each similar-titles query answers. */
+    val genres = mutableMapOf<TitleKey, String>()
+    var sameGenre = emptyList<Title>()
+    var sameCategory = emptyList<Title>()
+
+    override suspend fun sameGenre(
+        key: TitleKey,
+        max: Int,
+    ): List<Title> = if (key in genres) sameGenre.take(max) else emptyList()
+
+    override suspend fun sameCategory(
+        key: TitleKey,
+        max: Int,
+    ): List<Title> = sameCategory.take(max)
+
+    override suspend fun setGenre(
+        key: TitleKey,
+        genre: String,
+    ) {
+        genres[key] = genre
+    }
+
     override suspend fun loadedAt(
         source: SourceId,
         kind: TitleKind,

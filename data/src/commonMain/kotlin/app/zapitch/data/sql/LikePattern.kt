@@ -9,7 +9,10 @@ internal object LikePattern {
         text
             .trim()
             .split(whitespace)
-            .joinToString(separator = "%", prefix = "%", postfix = "%") { word ->
-                special.replace(word) { "\\" + it.value }
-            }
+            .joinToString(separator = "%", prefix = "%", postfix = "%", transform = ::literal)
+
+    /** Matches text holding [genre], as [GenreText] keeps it. */
+    fun genre(genre: String): String = "%${GenreText.SEPARATOR}${literal(genre)}${GenreText.SEPARATOR}%"
+
+    private fun literal(text: String): String = special.replace(text) { "\\" + it.value }
 }

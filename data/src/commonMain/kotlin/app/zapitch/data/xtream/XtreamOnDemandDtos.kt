@@ -25,6 +25,7 @@ internal data class ShowDto(
     @SerialName("category_id") val categoryId: LenientString = "",
     @SerialName("category_ids") val categoryIds: JsonElement? = null,
     @SerialName("releaseDate") val releaseDate: LenientString = "",
+    val genre: LenientString = "",
 )
 
 /** Servers send an empty list in place of an object they don't have, so parts are read one by one. */
