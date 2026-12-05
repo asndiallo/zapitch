@@ -30,8 +30,13 @@ CREATE TABLE title (
   extension TEXT NOT NULL,
   -- Its genreSet, if it has one. Queries name the columns they read, so lists never read it.
   genreSet INTEGER,
+  -- When the provider added it, or for a show last added to it, in epoch millis. Lists never read it either.
+  addedAt INTEGER,
   PRIMARY KEY (sourceId, kind, id)
 );
+
+-- Newest first without reading every title. Only dated titles, which are those of the last months, so it stays small.
+CREATE INDEX newestTitle ON title(addedAt) WHERE addedAt IS NOT NULL;
 
 CREATE TABLE titleInCategory (
   sourceId INTEGER NOT NULL,
@@ -159,7 +164,7 @@ insertTitle:
 INSERT OR REPLACE INTO title
 VALUES (:sourceId, :kind, :id, :name, :posterUrl, :year, :rating, :quality, :extension, coalesce(:genreSet, (
   SELECT genreSet FROM title WHERE sourceId = :sourceId AND kind = :kind AND id = :id
-)));
+)), :addedAt);
 
 insertMember:
 INSERT OR REPLACE INTO titleInCategory VALUES (?, ?, ?, ?, ?);
@@ -244,6 +249,18 @@ JOIN title ON title.sourceId = other.sourceId AND title.kind = other.kind AND ti
 WHERE mine.sourceId = :sourceId AND mine.kind = :kind AND mine.titleId = :id
 GROUP BY title.sourceId, title.kind, title.id
 ORDER BY min(other.position), title.id
+LIMIT :max;
+
+-- Walks the index from the newest and checks each title, so it stops after a few rows rather than sorting them all.
+newestTitles:
+SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension
+FROM title INDEXED BY newestTitle
+WHERE title.addedAt IS NOT NULL AND EXISTS (
+    SELECT 1 FROM visibleTitle
+    WHERE visibleTitle.profileId = :profileId AND visibleTitle.sourceId = title.sourceId
+      AND visibleTitle.kind = title.kind AND visibleTitle.id = title.id
+  )
+ORDER BY title.addedAt DESC
 LIMIT :max;
 
 findTitle:

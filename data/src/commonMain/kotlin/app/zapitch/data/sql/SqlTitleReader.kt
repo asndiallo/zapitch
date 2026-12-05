@@ -98,6 +98,9 @@ public class SqlTitleReader(
             .mapToOne(ioDispatcher)
             .map { it == 0L }
 
+    override fun newest(max: Int): Flow<List<Title>> =
+        queries.newestTitles(profile.value, max.toLong(), ::titleOf).asList()
+
     private fun <T : Any> Query<T>.asList(): Flow<List<T>> = asFlow().mapToList(ioDispatcher)
 
     private companion object {

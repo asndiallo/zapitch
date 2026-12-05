@@ -41,7 +41,8 @@ public class LoadTitles(
         if (isFresh(category.source, category.kind, category.id)) return
         val titles = ArrayList<CatalogTitle>()
         provider.titles(account(category.source), category.kind, category.id) { titles.addAll(it) }
-        writer.replaceTitles(category, titles, clock.epochMillis())
+        val now = clock.epochMillis()
+        writer.replaceTitles(category, titles, now, datedAfterMillis = now - RECENT_MILLIS)
     }
 
     /** Everything of a kind, so all of it can be searched. Takes minutes. */
@@ -56,7 +57,9 @@ public class LoadTitles(
                 if (categories.isEmpty()) continue
                 val now = clock.epochMillis()
                 writer.replaceCategories(source, kind, categories, now)
-                provider.titles(account, kind, categoryId = null) { writer.addTitles(source, kind, it) }
+                provider.titles(account, kind, categoryId = null) {
+                    writer.addTitles(source, kind, it, datedAfterMillis = now - RECENT_MILLIS)
+                }
                 writer.markComplete(source, kind, now)
             }
         }
@@ -72,5 +75,9 @@ public class LoadTitles(
 
     private companion object {
         const val MAX_AGE_MILLIS = 24L * 60 * 60 * 1000
+
+        // What Recently added reaches back to. On a large provider that's a few percent of titles, which keeps the
+        // index of dates small.
+        const val RECENT_MILLIS = 90 * MAX_AGE_MILLIS
     }
 }

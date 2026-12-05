@@ -98,6 +98,7 @@ internal class PlacesTest : ViewModelTest() {
             profile,
             world.guideNow,
             world.reminders,
+            titles,
         )
 
     private suspend fun addSource(refreshedAt: Long) {
@@ -148,6 +149,20 @@ internal class PlacesTest : ViewModelTest() {
             assertEquals(
                 listOf(1L),
                 viewModel.state.value.myList
+                    .map { it.key.id },
+            )
+            assertEquals(false, viewModel.state.value.isEmpty)
+        }
+
+    @Test
+    fun homeListsWhatWasAddedLately() =
+        test {
+            titles.newest.value = (1L..25L).map { testTitle(it) }
+            val viewModel = home()
+            watch(viewModel.state)
+            assertEquals(
+                (1L..20L).toList(),
+                viewModel.state.value.newest
                     .map { it.key.id },
             )
             assertEquals(false, viewModel.state.value.isEmpty)

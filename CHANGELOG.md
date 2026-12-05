@@ -12,6 +12,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Back from a title opened there, or from playing, returns to where you were on the page.
 - My list in Library shows all, only movies or only shows, and sorts by when you added them, name, year or rating.
   Each profile keeps its order.
+- Home ends with Recently added: the newest movies and shows of the last 90 days, from the categories you've opened, or
+  from everything once it's downloaded for search.
 
 ### Live TV
 

@@ -15,6 +15,7 @@ import app.zapitch.domain.model.Title
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.FollowStore
 import app.zapitch.domain.port.ReminderStore
+import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.port.WatchStore
 import app.zapitch.domain.sports.FixtureBoard
@@ -48,11 +49,13 @@ public data class HomeUiState(
     val reminders: List<Reminder> = emptyList(),
     /** Newest first. */
     val myList: List<Title> = emptyList(),
+    /** Movies and shows the provider added lately, newest first, of those downloaded so far. */
+    val newest: List<Title> = emptyList(),
 ) {
     val isEmpty: Boolean
         get() =
             events.isEmpty() && unfinished.isEmpty() && recent.isEmpty() && favorites.isEmpty() &&
-                reminders.isEmpty() && myList.isEmpty()
+                reminders.isEmpty() && myList.isEmpty() && newest.isEmpty()
 }
 
 /** What someone most likely came for. */
@@ -69,6 +72,7 @@ public class HomeViewModel(
     profile: Profile,
     guide: GuideNow,
     reminders: ReminderStore,
+    titles: TitleReader,
 ) : ViewModel() {
     private val refresh = MutableStateFlow<Operation>(Operation.Idle)
 
@@ -94,11 +98,12 @@ public class HomeViewModel(
             combine(
                 watch.continueWatching(),
                 watch.myList(),
-            ) { unfinished, kept -> unfinished to kept.take(MAX_CARDS) },
+                titles.newest(MAX_CARDS),
+            ) { unfinished, kept, newest -> Triple(unfinished, kept.take(MAX_CARDS), newest) },
             refresh,
             combine(reminders.reminders(), minuteTicks(clock)) { all, now -> all.filter { it.endMillis > now } },
-        ) { events, (recent, favorites), (unfinished, kept), refresh, reminded ->
-            HomeUiState(loaded = true, events, unfinished, recent, favorites, refresh, reminded, kept)
+        ) { events, (recent, favorites), (unfinished, kept, newest), refresh, reminded ->
+            HomeUiState(loaded = true, events, unfinished, recent, favorites, refresh, reminded, kept, newest)
         }.stateIn(
             viewModelScope,
             // An old Home would flash by, and take focus to things about to vanish.

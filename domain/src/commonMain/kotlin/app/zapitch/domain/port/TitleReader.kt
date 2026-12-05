@@ -34,4 +34,7 @@ public interface TitleReader {
 
     /** True once everything of a kind has been loaded, rather than only opened categories. */
     public fun isComplete(kind: TitleKind): Flow<Boolean>
+
+    /** Movies and shows together, newest first, of those downloaded so far. */
+    public fun newest(max: Int): Flow<List<Title>>
 }

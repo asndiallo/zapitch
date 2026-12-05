@@ -466,6 +466,10 @@ internal class FakeTitles :
     var details = TitleDetails("Plot")
     val watched = MutableStateFlow(emptyList<ContinueItem>())
     val kept = MutableStateFlow(emptyList<Title>())
+    val newest = MutableStateFlow(emptyList<Title>())
+    val datedAfter = mutableListOf<Long>()
+
+    override fun newest(max: Int): Flow<List<Title>> = newest.map { it.take(max) }
 
     override fun categories(kind: TitleKind): Flow<List<TitleCategory>> = categories
 
@@ -526,7 +530,9 @@ internal class FakeTitles :
         category: TitleCategoryKey,
         titles: List<CatalogTitle>,
         atEpochMillis: Long,
+        datedAfterMillis: Long,
     ) {
+        datedAfter += datedAfterMillis
         this.titles.update { all -> all + (category.id to titles.map { testTitle(it.id, category.kind) }) }
         loadedAt[category.id] = atEpochMillis
     }
@@ -535,6 +541,7 @@ internal class FakeTitles :
         source: SourceId,
         kind: TitleKind,
         titles: List<CatalogTitle>,
+        datedAfterMillis: Long,
     ) = this.titles.update { all -> all + ("$kind" to titles.map { testTitle(it.id, kind) }) }
 
     override suspend fun markComplete(

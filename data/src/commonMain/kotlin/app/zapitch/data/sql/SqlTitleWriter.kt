@@ -62,6 +62,7 @@ public class SqlTitleWriter(
         category: TitleCategoryKey,
         titles: List<CatalogTitle>,
         atEpochMillis: Long,
+        datedAfterMillis: Long,
     ): Unit =
         withContext(ioDispatcher) {
             val (source, kind, id) = category
@@ -70,7 +71,7 @@ public class SqlTitleWriter(
                 afterCommit { genreSets.remember(genres) }
                 queries.deleteMembersOfCategory(source.value, kind.name, id)
                 titles.forEachIndexed { index, title ->
-                    insert(source, kind, title, genres)
+                    insert(source, kind, title, genres, datedAfterMillis)
                     queries.insertMember(source.value, kind.name, id, title.id, index.toLong())
                 }
                 queries.setCategoryLoaded(atEpochMillis, source.value, kind.name, id)
@@ -81,12 +82,13 @@ public class SqlTitleWriter(
         source: SourceId,
         kind: TitleKind,
         titles: List<CatalogTitle>,
+        datedAfterMillis: Long,
     ) {
         queries.transaction {
             val genres = genreSets.batch()
             afterCommit { genreSets.remember(genres) }
             titles.forEach { title ->
-                insert(source, kind, title, genres)
+                insert(source, kind, title, genres, datedAfterMillis)
                 // The provider lists newest first, and higher ids are newer.
                 title.categoryIds.forEach { queries.insertMember(source.value, kind.name, it, title.id, -title.id) }
             }
@@ -122,6 +124,7 @@ public class SqlTitleWriter(
         kind: TitleKind,
         title: CatalogTitle,
         genres: GenreSets.Batch,
+        datedAfterMillis: Long,
     ) = queries
         .insertTitle(
             sourceId = source.value,
@@ -134,6 +137,7 @@ public class SqlTitleWriter(
             quality = title.quality,
             extension = title.extension,
             genreSet = title.genre?.let(genres::idOf),
+            addedAt = title.addedAtMillis?.takeIf { it > datedAfterMillis },
         )
 
     /**

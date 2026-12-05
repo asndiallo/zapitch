@@ -218,6 +218,66 @@ class SqlTitlesTest {
         }
 
     @Test
+    fun newestComesFirstAcrossKindsOfWhatTheProfileSees() =
+        runTest {
+            val source = sources.create("S")
+            writer.replaceCategories(
+                source,
+                movie,
+                listOf(CatalogCategory("A", "EN| Films", "EN"), CatalogCategory("B", "ADULT| Late", "ADULT")),
+                atEpochMillis = 5,
+            )
+            writer.replaceCategories(source, show, listOf(CatalogCategory("S", "EN| Shows", "EN")), atEpochMillis = 5)
+            writer.addTitles(
+                source,
+                movie,
+                listOf(
+                    title(1, "Old", "A").copy(addedAtMillis = 100),
+                    title(2, "Undated", "A"),
+                    title(3, "Hidden", "B").copy(addedAtMillis = 900),
+                    title(4, "New", "A").copy(addedAtMillis = 500),
+                ),
+            )
+            writer.addTitles(source, show, listOf(title(5, "Episode added", "S").copy(addedAtMillis = 700)))
+            val profile = profile(source)
+            assertEquals(
+                listOf("Hidden", "Episode added", "New", "Old"),
+                reader(profile).newest(10).first().map { it.name },
+            )
+            assertEquals(listOf("Hidden", "Episode added"), reader(profile).newest(2).first().map { it.name })
+
+            val groups = SqlGroupSelection(db, profile, io)
+            groups.setSelected(groups.groups().first().first { it.name == "EN" }, true)
+            assertEquals(listOf("Episode added", "New", "Old"), reader(profile).newest(10).first().map { it.name })
+
+            // A list downloaded again brings the provider's new date.
+            writer.addTitles(source, movie, listOf(title(1, "Old", "A").copy(addedAtMillis = 1_000)))
+            assertEquals(
+                "Old",
+                reader(profile)
+                    .newest(1)
+                    .first()
+                    .single()
+                    .name,
+            )
+        }
+
+    @Test
+    fun datesOlderThanAskedAreLeftOut() =
+        runTest {
+            val source = source()
+            val reader = reader(profile(source))
+            val titles =
+                listOf(title(1, "Old", "A").copy(addedAtMillis = 100), title(2, "New", "A").copy(addedAtMillis = 500))
+            writer.addTitles(source, movie, titles, datedAfterMillis = 300)
+            assertEquals(listOf("New"), reader.newest(10).first().map { it.name })
+            writer.replaceTitles(key(source, "A"), titles, atEpochMillis = 9, datedAfterMillis = 50)
+            assertEquals(listOf("New", "Old"), reader.newest(10).first().map { it.name })
+            // Both still listed, dated or not.
+            assertEquals(2, reader.titles(key(source, "A")).first().size)
+        }
+
+    @Test
     fun hiddenCountriesHideMoviesInBrowsingAndSearch() =
         runTest {
             val source = sources.create("S")
