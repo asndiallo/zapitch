@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """A made-up Xtream provider, for the README's screenshots and for trying Zapitch without an account.
 
-Everything it serves is invented: channels in five countries, a guide, sports events, films and shows. Every stream
-plays the video you give it, such as Big Buck Bunny (https://peach.blender.org). Only Python's standard library is
-needed, and ffmpeg for `--live-ts`. Times are worked out from now, so the guide and the events are always current.
+Channels in five countries, a guide, sports events, films and shows. They are invented, except the Blender open
+movies (https://studio.blender.org/films), which are free to show with credit. Every stream plays the video you give
+it, such as Big Buck Bunny (https://peach.blender.org). Only Python's standard library is needed, and ffmpeg for
+`--live-ts`. Times are worked out from now, so the guide and the events are always current.
 
     scripts/demo-provider.py path/to/video.mp4
 
 Then sign in on the emulator with the server address http://10.0.2.2:8765 and any username and password.
-The logos and posters are drawn by scripts/demo/draw-art.swift from the list `--art` prints.
+The invented logos and posters are drawn by scripts/demo/draw-art.swift from the list `--art` prints. The open movies'
+posters are in scripts/demo/open-movies, and THIRD_PARTY.md says where each comes from.
 """
 import argparse
 import json
@@ -23,6 +25,8 @@ from urllib.parse import parse_qs, urlparse
 from xml.sax.saxutils import escape
 
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo", "art")
+# Kept apart from ART, which is deleted and drawn again when the invented titles change.
+OPEN_ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo", "open-movies")
 # The emulator's name for the computer it runs on.
 EMULATOR_HOST = "http://10.0.2.2"
 CHUNK = 64 * 1024
@@ -76,8 +80,31 @@ EVENTS = [
     ("Northgate", "Harbor City", "", 3 * DAY, 1),
 ]
 
+# Real films that anyone may show with credit: name, quality, genre, minutes, director, plot in our own words.
+OPEN_MOVIES = {
+    "Sintel (2010)": ("4K", "Fantasy", 15, "Colin Levy",
+                      "A young woman crosses a hostile land to find the baby dragon she raised and lost."),
+    "Tears of Steel (2012)": ("4K", "Science fiction", 12, "Ian Hubert",
+                              "In a future Amsterdam, a group of scientists tries to save the world by reliving one "
+                              "bad breakup."),
+    "Spring (2019)": ("4K", "Fantasy", 8, "Andy Goralczyk",
+                      "A shepherd girl and her dog face the ancient spirits that keep the seasons turning."),
+    "Sprite Fright (2021)": ("4K", "Comedy", 10, "Matthew Luhn",
+                             "A weekend in the woods goes wrong when a group of teenagers meets the small folk who "
+                             "live there."),
+    "Cosmos Laundromat (2015)": ("", "Drama", 12, "Mathieu Auvray",
+                                 "A sheep tired of his barren island meets a salesman who offers him a lifetime of "
+                                 "other lives."),
+    "Big Buck Bunny (2008)": ("", "Comedy", 10, "Sacha Goedegebure",
+                              "A gentle giant rabbit gets even with the three rodents who bully the forest's smallest "
+                              "creatures."),
+    "Elephants Dream (2006)": ("", "Science fiction", 11, "Bassam Kurdali",
+                               "Two men wander through an endless machine, and one of them insists all of it is his."),
+}
+
 # Language, category, titles. A title is its name, year and quality, as providers write them.
 MOVIES = [
+    ("EN", "BLENDER OPEN MOVIES", [f"{name} {quality}".strip() for name, (quality, *_) in OPEN_MOVIES.items()]),
     ("EN", "NEW RELEASES", [
         "Glass Meadow (2021) 4K", "Borrowed Summer (2013) 4K", "Two Doors Down (2015)", "The Clockmaker (2017)",
         "Low Tide Road (2016)", "Salt and Cedar (2014)", "The Long Corridor (2024) 4K", "Ember Coast (2014)",
@@ -93,6 +120,7 @@ MOVIES = [
     ("ES", "ESTRENOS", ["La Última Ola (2022)", "Casa de Sal (2018)"]),
 ]
 SHOWS = [
+    ("EN", "ANIMATION", [("Caminandes", 2013, None)]),
     ("EN", "DRAMA", [("Winter Signal", 2018, 6.8), ("Northern Lines", 2020, 7.4), ("The Quiet Shift", 2022, 7.1)]),
     ("EN", "COMEDY", [("Ferry Tales", 2019, 6.5), ("Kitchen Hours", 2021, 7.0)]),
     ("FR", "SÉRIES", [("Les Voisins", 2020, 6.9)]),
@@ -104,10 +132,16 @@ WINTER_SIGNAL = [
     ["Low Season", "The Lighthouse Keeper", "Dead Letters", "Fog Bank", "Postmarked", "The Long Way Round"],
     ["Thaw", "Undelivered", "The Harbour Master", "Last Post"],
 ]
+# Episode names and minutes of the shows that have their own.
+CAMINANDES = [["Llama Drama", "Gran Dillama", "Llamigos"]]
+SHORT_EPISODES = {"Caminandes": (2, 3, 3)}
 EPISODES = ["Pilot", "Opening Night", "The Visit", "Small Hours", "Crossing", "Homecoming"]
 PLOTS = {
     "Winter Signal": "In a harbor town where every letter arrives a year late, a new postmaster starts answering them.",
+    "Caminandes": "Koro the llama will do anything to reach the grass on the other side, in three short episodes.",
 }
+OPEN_SHOWS = {"Caminandes"}
+GENRES = {"Caminandes": "Comedy"}
 MOTIFS = ("mountains", "circles", "bars", "sun")
 
 
@@ -122,6 +156,11 @@ def spread(count):
 
 def title_name(title):
     return re.sub(r"\s*\(\d{4}\).*$", "", title)
+
+
+def open_movie(title):
+    """The open movie a provider's title names, or None."""
+    return OPEN_MOVIES.get(re.sub(r"\s+(4K|FHD|HD)$", "", title))
 
 
 def channel_list():
@@ -168,14 +207,15 @@ def catalogue(host, now):
             movies.append({"stream_id": 1000 + len(movies), "name": title,
                            "category_id": str(100 + index), "container_extension": "mp4",
                            "stream_icon": art + f"poster-{slug(title_name(title))}.jpg",
-                           "rating": f"{5.5 + zlib.crc32(title.encode()) % 30 / 10:.1f}"})
+                           # Providers leave out what they don't know, and the open movies' ratings aren't invented.
+                           "rating": "" if open_movie(title) else f"{5.5 + zlib.crc32(title.encode()) % 30 / 10:.1f}"})
 
     shows, show_categories = [], []
     for index, (language, category, titles) in enumerate(SHOWS, start=1):
         show_categories.append({"category_id": str(200 + index), "category_name": f"{language}| {category}"})
         for name, year, rating in titles:
             shows.append({"series_id": 2000 + len(shows), "name": name, "category_id": str(200 + index),
-                          "cover": art + f"poster-{slug(name)}.jpg", "rating": str(rating),
+                          "cover": art + f"poster-{slug(name)}.jpg", "rating": "" if rating is None else str(rating),
                           "releaseDate": f"{year}-09-01"})
 
     return {
@@ -193,26 +233,32 @@ def catalogue(host, now):
     }
 
 
-def movie_info():
-    return {"info": {"plot": "A made-up film, about people who never existed.", "genre": "Drama",
-                     "duration_secs": "5940"}}
+def movie_info(vod_id, movies):
+    movie = next((m for m in movies if str(m["stream_id"]) == vod_id), None)
+    known = open_movie(movie["name"]) if movie else None
+    if known is None:
+        return {"info": {"plot": "A made-up film, about people who never existed.", "genre": "Drama",
+                         "duration_secs": "5940"}}
+    _, genre, minutes, director, plot = known
+    return {"info": {"plot": plot, "genre": genre, "director": director, "duration_secs": str(minutes * MINUTE)}}
 
 
 def show_info(series_id, shows):
     show = next((s for s in shows if str(s["series_id"]) == series_id), None)
     if show is None:
         return {"info": {}, "episodes": {}}
-    seasons = WINTER_SIGNAL if show["name"] == "Winter Signal" else [EPISODES]
+    seasons = {"Winter Signal": WINTER_SIGNAL, "Caminandes": CAMINANDES}.get(show["name"], [EPISODES])
+    minutes = SHORT_EPISODES.get(show["name"])
     episodes = {}
     for season, names in enumerate(seasons, start=1):
         episodes[str(season)] = [
             {"id": str(int(series_id) * 100 + season * 20 + number), "episode_num": number, "season": season,
              "title": f"{show['name']} - S{season:02}E{number:02} - {name}", "container_extension": "mp4",
-             "info": {"duration_secs": str((41 + number) * MINUTE)}}
+             "info": {"duration_secs": str((minutes[number - 1] if minutes else 41 + number) * MINUTE)}}
             for number, name in enumerate(names, start=1)
         ]
     plot = PLOTS.get(show["name"], "A made-up show, about a town that doesn't exist.")
-    return {"info": {"plot": plot, "genre": "Drama"}, "episodes": episodes}
+    return {"info": {"plot": plot, "genre": GENRES.get(show["name"], "Drama")}, "episodes": episodes}
 
 
 def guide(now):
@@ -245,8 +291,8 @@ def art():
     channels = [n for _, _, names in CHANNELS for n in names if n != "Daybreak 24"]
     pieces += [{"file": f"logo-{slug(n)}.png", "kind": "logo", "text": n[0], "hue": h}
                for n, h in zip(channels, spread(len(channels)))]
-    titles = [title_name(t) for _, _, names in MOVIES for t in names]
-    titles += [name for _, _, shows in SHOWS for name, _, _ in shows]
+    titles = [title_name(t) for _, _, names in MOVIES for t in names if not open_movie(t)]
+    titles += [name for _, _, shows in SHOWS for name, _, _ in shows if name not in OPEN_SHOWS]
     pieces += [{"file": f"poster-{slug(n)}.jpg", "kind": "poster", "text": n.upper(), "hue": h,
                 "motif": MOTIFS[index % len(MOTIFS)]}
                for index, (n, h) in enumerate(zip(titles, spread(len(titles))))]
@@ -269,7 +315,7 @@ class Demo(BaseHTTPRequestHandler):
             api = catalogue(self.host, now)
             action = query.get("action")
             if action == "get_vod_info":
-                answer = movie_info()
+                answer = movie_info(query.get("vod_id", ""), api["get_vod_streams"])
             elif action == "get_series_info":
                 answer = show_info(query.get("series_id", ""), api["get_series"])
             else:
@@ -281,8 +327,10 @@ class Demo(BaseHTTPRequestHandler):
         if url.path == "/xmltv.php":
             return self.reply(guide(now).encode(), "application/xml")
         picture = re.match(r"^/art/([a-z0-9-]+\.(png|jpg))$", url.path)
-        if picture and os.path.isfile(os.path.join(ART, picture.group(1))):
-            with open(os.path.join(ART, picture.group(1)), "rb") as file:
+        found = picture and next((os.path.join(folder, picture.group(1)) for folder in (ART, OPEN_ART)
+                                  if os.path.isfile(os.path.join(folder, picture.group(1)))), None)
+        if found:
+            with open(found, "rb") as file:
                 kind = "image/png" if picture.group(2) == "png" else "image/jpeg"
                 return self.reply(file.read(), kind)
         if self.live_ts and url.path.startswith("/live/"):
