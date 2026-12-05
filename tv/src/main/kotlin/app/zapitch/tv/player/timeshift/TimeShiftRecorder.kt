@@ -27,8 +27,7 @@ import kotlin.concurrent.withLock
  * through [TimeShiftDataSource]. Up to [MAX_MILLIS] are kept, less when the TV is short of space.
  *
  * It reads on a thread of its own and tells [listener] on the main thread what happened. A player asking for what
- * isn't written yet waits for it. [close] ends the connection and deletes everything it kept. Its connection opens only
- * once the last recorder's has closed, whichever player started it, so there's never more than one.
+ * isn't written yet waits for it. [close] ends the connection and deletes everything it kept.
  */
 @OptIn(UnstableApi::class)
 internal class TimeShiftRecorder(
@@ -134,6 +133,7 @@ internal class TimeShiftRecorder(
     fun file(sequence: Long): File = File(directory, "$sequence$EXTENSION")
 
     private fun run() {
+        // The last recording deletes what it kept as it ends: the space it frees is this one's to count.
         previous?.thread?.join()
         previous = null
         try {
@@ -142,7 +142,7 @@ internal class TimeShiftRecorder(
                 post { listener.onNotRecordable() }
                 return
             }
-            // Closed while waiting for the last connection to end: this one never opens.
+            // Closed while waiting for the last recording to end: this one never connects.
             if (closed) return
             source.open(spec)
             record()

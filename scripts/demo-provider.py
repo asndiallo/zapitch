@@ -16,8 +16,11 @@ import argparse
 import json
 import os
 import re
+import select
 import shutil
+import socket
 import subprocess
+import threading
 import time
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -334,6 +337,9 @@ class Demo(BaseHTTPRequestHandler):
     video = ""
     host = ""
     live_ts = False
+    one_connection = False
+    streams_open = 0
+    streams_lock = threading.Lock()
 
     def do_HEAD(self):
         self.do_GET()
@@ -364,11 +370,27 @@ class Demo(BaseHTTPRequestHandler):
             with open(found, "rb") as file:
                 kind = "image/png" if picture.group(2) == "png" else "image/jpeg"
                 return self.reply(file.read(), kind)
-        if self.live_ts and url.path.startswith("/live/"):
-            return self.live()
         if re.match(r"^/(live|movie|series|timeshift)/", url.path):
-            return self.stream()
+            return self.one_stream(url.path)
         self.reply(b"", "text/plain", 404)
+
+    def one_stream(self, path):
+        """With --one-connection, refuses a stream while another is still open, as most providers do."""
+        with Demo.streams_lock:
+            refused = self.one_connection and Demo.streams_open > 0
+            if not refused:
+                Demo.streams_open += 1
+        if refused:
+            print("REFUSED: a stream was asked for while another was still open", flush=True)
+            return self.reply(b"Max connections reached", "text/plain", 403)
+        try:
+            if self.live_ts and path.startswith("/live/"):
+                self.live()
+            else:
+                self.stream()
+        finally:
+            with Demo.streams_lock:
+                Demo.streams_open -= 1
 
     def reply(self, body, kind, status=200):
         self.send_response(status)
@@ -397,7 +419,7 @@ class Demo(BaseHTTPRequestHandler):
             video.seek(first)
             left = last - first + 1
             try:
-                while left > 0:
+                while left > 0 and not self.gone():
                     chunk = video.read(min(CHUNK, left))
                     if not chunk:
                         break
@@ -417,12 +439,21 @@ class Demo(BaseHTTPRequestHandler):
                    "-c", "copy", "-f", "mpegts", "pipe:1"]
         with subprocess.Popen(command, stdout=subprocess.PIPE) as ffmpeg:
             try:
-                while chunk := ffmpeg.stdout.read(CHUNK):
+                # read1 hands over what ffmpeg has, so a closed connection is noticed between small writes.
+                while not self.gone() and (chunk := ffmpeg.stdout.read1(CHUNK)):
                     self.wfile.write(chunk)
             except (BrokenPipeError, ConnectionResetError):
                 pass  # The player changed channel or left.
             finally:
                 ffmpeg.kill()
+
+    def gone(self):
+        """The player closed the connection: it sends nothing after its request, so anything to read is the end."""
+        readable, _, _ = select.select([self.connection], [], [], 0)
+        try:
+            return bool(readable) and not self.connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return True
 
     def log_message(self, format, *args):
         # The first part of the path alone: the player's requests carry the username and password.
@@ -436,6 +467,8 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--live-ts", action="store_true",
                         help="send live channels as an endless MPEG-TS, as most providers do. Needs ffmpeg")
+    parser.add_argument("--one-connection", action="store_true",
+                        help="refuse a stream while another is open, as most providers do with one account")
     parser.add_argument("--art", action="store_true", help="print the logos and posters to draw, as JSON")
     arguments = parser.parse_args()
     if arguments.art:
@@ -447,6 +480,7 @@ def main():
         parser.error("--live-ts needs ffmpeg")
     Demo.video = arguments.video
     Demo.live_ts = arguments.live_ts
+    Demo.one_connection = arguments.one_connection
     Demo.host = f"{EMULATOR_HOST}:{arguments.port}"
     # Only this computer, which includes the emulator.
     server = ThreadingHTTPServer(("127.0.0.1", arguments.port), Demo)
