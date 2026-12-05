@@ -158,9 +158,18 @@ def title_name(title):
     return re.sub(r"\s*\(\d{4}\).*$", "", title)
 
 
+def open_name(title):
+    return re.sub(r"\s+(4K|FHD|HD)$", "", title)
+
+
 def open_movie(title):
     """The open movie a provider's title names, or None."""
-    return OPEN_MOVIES.get(re.sub(r"\s+(4K|FHD|HD)$", "", title))
+    return OPEN_MOVIES.get(open_name(title))
+
+
+def open_picture(art, name):
+    """The address of an open movie's picture, if there is one. Some have none, to show how the app copes."""
+    return art + name if os.path.isfile(os.path.join(OPEN_ART, name)) else None
 
 
 def channel_list():
@@ -233,17 +242,20 @@ def catalogue(host, now):
     }
 
 
-def movie_info(vod_id, movies):
+def movie_info(art, vod_id, movies):
     movie = next((m for m in movies if str(m["stream_id"]) == vod_id), None)
     known = open_movie(movie["name"]) if movie else None
     if known is None:
         return {"info": {"plot": "A made-up film, about people who never existed.", "genre": "Drama",
                          "duration_secs": "5940"}}
     _, genre, minutes, director, plot = known
-    return {"info": {"plot": plot, "genre": genre, "director": director, "duration_secs": str(minutes * MINUTE)}}
+    # A list, as most providers send it.
+    backdrop = open_picture(art, f"backdrop-{slug(title_name(movie['name']))}.jpg")
+    return {"info": {"plot": plot, "genre": genre, "director": director, "duration_secs": str(minutes * MINUTE),
+                     "backdrop_path": [backdrop] if backdrop else []}}
 
 
-def show_info(series_id, shows):
+def show_info(art, series_id, shows):
     show = next((s for s in shows if str(s["series_id"]) == series_id), None)
     if show is None:
         return {"info": {}, "episodes": {}}
@@ -254,11 +266,14 @@ def show_info(series_id, shows):
         episodes[str(season)] = [
             {"id": str(int(series_id) * 100 + season * 20 + number), "episode_num": number, "season": season,
              "title": f"{show['name']} - S{season:02}E{number:02} - {name}", "container_extension": "mp4",
-             "info": {"duration_secs": str((minutes[number - 1] if minutes else 41 + number) * MINUTE)}}
+             "info": {"duration_secs": str((minutes[number - 1] if minutes else 41 + number) * MINUTE),
+                      "movie_image": open_picture(art, f"still-{slug(show['name'])}-{number}.jpg") or ""}}
             for number, name in enumerate(names, start=1)
         ]
     plot = PLOTS.get(show["name"], "A made-up show, about a town that doesn't exist.")
-    return {"info": {"plot": plot, "genre": GENRES.get(show["name"], "Drama")}, "episodes": episodes}
+    backdrop = open_picture(art, f"backdrop-{slug(show['name'])}.jpg")
+    return {"info": {"plot": plot, "genre": GENRES.get(show["name"], "Drama"),
+                     "backdrop_path": [backdrop] if backdrop else []}, "episodes": episodes}
 
 
 def guide(now):
@@ -315,9 +330,9 @@ class Demo(BaseHTTPRequestHandler):
             api = catalogue(self.host, now)
             action = query.get("action")
             if action == "get_vod_info":
-                answer = movie_info(query.get("vod_id", ""), api["get_vod_streams"])
+                answer = movie_info(self.host + "/art/", query.get("vod_id", ""), api["get_vod_streams"])
             elif action == "get_series_info":
-                answer = show_info(query.get("series_id", ""), api["get_series"])
+                answer = show_info(self.host + "/art/", query.get("series_id", ""), api["get_series"])
             else:
                 answer = api.get(action, [])
                 # Titles are asked for one category at a time.

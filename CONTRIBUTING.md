@@ -44,9 +44,11 @@ and nothing from a real provider:
 5. Take each screenshot with `adb exec-out screencap -p > shot.png`, and resize it to 1280×720 before saving it as JPEG
    in `docs/screenshots`. Each screenshot's caption in the README says what to show.
 
-The demo provider's films include the [Blender open movies](https://studio.blender.org/films), with their real posters
-in `scripts/demo/open-movies`. A new one needs a source that states its license, such as its page on Wikimedia Commons,
-and a line in `THIRD_PARTY.md`. The invented logos and posters are drawn on a Mac, after changing the invented titles or
+The demo provider's films include the [Blender open movies](https://studio.blender.org/films), with their real posters,
+backdrops (`backdrop-<name>.jpg`, 1280×720) and episode stills (`still-<show>-<number>.jpg`, 480×270) in
+`scripts/demo/open-movies`. A film without a backdrop shows its poster instead, which the demo keeps for Spring and Sprite
+Fright. A new picture needs a source that states its license, such as its page on Wikimedia Commons, and a line in
+`THIRD_PARTY.md`. Prefer CC BY to share-alike licenses, which would bind the resized copy. The invented logos and posters are drawn on a Mac, after changing the invented titles or
 channels in `scripts/demo-provider.py`:
 
     rm -r scripts/demo/art

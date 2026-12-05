@@ -48,8 +48,11 @@ fun ZapitchTheme(content: @Composable () -> Unit) {
 /** The side margin TVs need, because some crop the edges of the picture. */
 val screenEdge = 48.dp
 
+/** The margin above and below, for the same reason. */
+val screenTop = 27.dp
+
 /** The margin TVs need, because some crop the edges of the picture. */
-fun Modifier.screenMargin(): Modifier = padding(horizontal = screenEdge, vertical = 27.dp)
+fun Modifier.screenMargin(): Modifier = padding(horizontal = screenEdge, vertical = screenTop)
 
 @Composable
 fun ScreenFrame(content: @Composable BoxScope.() -> Unit) {
