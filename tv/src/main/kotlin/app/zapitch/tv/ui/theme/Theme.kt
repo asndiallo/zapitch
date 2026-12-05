@@ -51,6 +51,9 @@ val screenEdge = 48.dp
 /** The margin above and below, for the same reason. */
 val screenTop = 27.dp
 
+/** Marks what is live, in the red streaming apps use for it, apart from the accent. */
+val liveRed = Color(0xFFE5484D)
+
 /** The margin TVs need, because some crop the edges of the picture. */
 fun Modifier.screenMargin(): Modifier = padding(horizontal = screenEdge, vertical = screenTop)
 

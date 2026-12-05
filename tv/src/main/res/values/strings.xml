@@ -73,6 +73,10 @@
     <string name="episode_code">S%1$d E%2$d</string>
     <string name="episode_title">%1$s  ·  %2$s</string>
     <string name="minutes">%d min</string>
+    <plurals name="minutes_left">
+        <item quantity="one">%d min left</item>
+        <item quantity="other">%d min left</item>
+    </plurals>
     <string name="rating">★ %.1f</string>
     <string name="watched">✓</string>
     <string name="directed_by">Directed by %s</string>

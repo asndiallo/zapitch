@@ -120,6 +120,7 @@ class PlacesTest : RemoteTest() {
                 onPlay = { _, station -> events += station.name },
                 onReminder = {},
                 onToggleFavorite = {},
+                onTitle = {},
                 onBrowse = {},
                 onFollow = {},
             )
@@ -133,6 +134,35 @@ class PlacesTest : RemoteTest() {
     }
 
     @Test
+    fun homeShowsMyListAndHowLongIsLeft() {
+        val film = Title(TitleKey(SourceId(1), TitleKind.Movie, 1), "Kept film", year = 2012)
+        val unfinished =
+            ContinueItem(
+                PlayableKey(TitleKey(SourceId(1), TitleKind.Movie, 2)),
+                "Half watched",
+                posterUrl = null,
+                progress = Progress(positionMillis = 600_000, durationMillis = 1_800_000),
+            )
+        showIn(Place.Home) {
+            HomePlace(
+                HomeUiState(loaded = true, unfinished = listOf(unfinished), myList = listOf(film)),
+                onFixture = {},
+                onContinue = {},
+                onPlay = { _, _ -> },
+                onReminder = {},
+                onToggleFavorite = {},
+                onTitle = { events += it.name },
+                onBrowse = {},
+                onFollow = {},
+            )
+        }
+        assertFocused("Half watched")
+        compose.onNodeWithText("20 min left").assertExists()
+        press(listOf(down, ok))
+        assertEquals(listOf("Kept film"), events)
+    }
+
+    @Test
     fun anEmptyHomePointsSomewhere() {
         showIn(Place.Home) {
             HomePlace(
@@ -140,6 +170,7 @@ class PlacesTest : RemoteTest() {
                 {},
                 {},
                 { _, _ -> },
+                {},
                 {},
                 {},
                 { events += "browse" },
@@ -423,6 +454,7 @@ class PlacesTest : RemoteTest() {
                 onPlay = { _, station -> events += station.name },
                 onReminder = {},
                 onToggleFavorite = {},
+                onTitle = {},
                 onBrowse = {},
                 onFollow = {},
             )
@@ -657,6 +689,7 @@ class PlacesTest : RemoteTest() {
                 onPlay = { _, station -> events += station.name },
                 onReminder = {},
                 onToggleFavorite = {},
+                onTitle = {},
                 onBrowse = {},
                 onFollow = {},
             )
@@ -706,6 +739,7 @@ class PlacesTest : RemoteTest() {
                 onPlay = { _, station -> events += station.name },
                 onReminder = {},
                 onToggleFavorite = {},
+                onTitle = {},
                 onBrowse = {},
                 onFollow = {},
             )
