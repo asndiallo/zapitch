@@ -81,4 +81,18 @@ private fun Heading(
 }
 
 @Composable
-private fun trackLabel(track: PlayerTrack): String = track.label.ifEmpty { stringResource(R.string.unnamed_track) }
+private fun trackLabel(track: PlayerTrack): String {
+    val layout = soundLayout(track.channels)?.let { stringResource(it) }
+    val parts = listOfNotNull(track.label.ifEmpty { null }, layout).distinct()
+    return parts.joinToString(PlayerTracks.SEPARATOR).ifEmpty { stringResource(R.string.unnamed_track) }
+}
+
+/** The usual names of sound layouts; other counts go unnamed rather than as a bare number. */
+internal fun soundLayout(channels: Int): Int? =
+    when (channels) {
+        1 -> R.string.sound_mono
+        2 -> R.string.sound_stereo
+        6 -> R.string.sound_5_1
+        8 -> R.string.sound_7_1
+        else -> null
+    }
