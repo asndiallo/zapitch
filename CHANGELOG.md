@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-05
+
+Full-screen movie and show pages, a slim menu, a fuller Home, and a fix for large channel lists.
+
 ### Everywhere
 
 - A slimmer menu: only icons while you browse, with the current place in the accent colour. Left opens it over the
