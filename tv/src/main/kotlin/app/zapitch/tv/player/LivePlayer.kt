@@ -11,13 +11,13 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.StreamHeaders
 import app.zapitch.domain.model.StreamLocation
+import app.zapitch.domain.playback.BufferPlan
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.domain.playback.ReconnectPolicy
 import app.zapitch.tv.player.timeshift.KeptExtractors
@@ -54,7 +54,7 @@ class LivePlayer(
     val player: ExoPlayer =
         ExoPlayer
             .Builder(context, renderers(context))
-            .setLoadControl(loadControl(buffering))
+            .setLoadControl(loadControl(BufferPlan.streaming(buffering), local = BufferPlan.kept(buffering)))
             .build()
             .also { it.addListener(this) }
 
@@ -261,12 +261,4 @@ class LivePlayer(
 
     private fun PlaybackException.isUnknownContainer() =
         errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
-
-    private fun loadControl(buffering: Buffering): DefaultLoadControl {
-        val durations = BufferDurations.of(buffering)
-        return DefaultLoadControl
-            .Builder()
-            .setBufferDurationsMs(durations.minMs, durations.maxMs, durations.startMs, durations.resumeMs)
-            .build()
-    }
 }

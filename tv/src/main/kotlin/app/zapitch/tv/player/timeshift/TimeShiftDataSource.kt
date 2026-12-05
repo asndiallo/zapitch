@@ -75,7 +75,10 @@ internal class TimeShiftDataSource(
     }
 
     companion object {
-        /** A TS file by its name, so the player reads it as it would the provider's stream. */
-        val uri: Uri = "timeshift://live/stream.ts".toUri()
+        /**
+         * A TS file by its name, so the player reads it as it would the provider's stream. A file, which it is, so the
+         * player buffers it as what's on the TV rather than what comes from the provider.
+         */
+        val uri: Uri = "file:///timeshift/live.ts".toUri()
     }
 }
