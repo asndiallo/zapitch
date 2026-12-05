@@ -31,6 +31,7 @@ import app.zapitch.domain.model.PictureFit
 import app.zapitch.presentation.ondemand.UpNext
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.player.MorePanel
+import app.zapitch.tv.player.PlayStream
 import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.Sleep
@@ -59,10 +60,13 @@ fun WatchScreen(
     onEpisode: (Episode) -> Unit = {},
 ) {
     val player = rememberOnDemandPlayer(onReload, onEnded, onProgress)
-    LaunchedEffect(player, state.stream) {
-        val stream = state.stream
-        if (stream == null) player?.stop() else player?.open(stream.location, state.startAtMillis)
-    }
+    PlayStream(
+        player,
+        state.stream,
+        onReload,
+        stop = { stop() },
+        open = { open(it.location, state.startAtMillis) },
+    )
     LaunchedEffect(state.finished) { if (state.finished) onExit() }
     LaunchedEffect(player, state.stream) {
         while (true) {

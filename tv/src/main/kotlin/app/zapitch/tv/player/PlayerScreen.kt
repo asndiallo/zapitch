@@ -117,10 +117,7 @@ fun PlayerScreen(
         aside = panel
     }
 
-    LaunchedEffect(player, state.stream) {
-        val stream = state.stream
-        if (stream == null) player?.stop() else player?.open(stream.location)
-    }
+    PlayStream(player, state.stream, onReload, stop = { stop() }, open = { open(it.location) })
     LaunchedEffect(state.channel?.key) { visible = true }
     LaunchedEffect(pause.paused) {
         // Paused, the controls stay, as they say how to carry on.
