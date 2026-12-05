@@ -18,3 +18,18 @@ and Media3's, and shows how. Google doesn't publish it, so it's kept in the repo
 
 Screenshots show [Big Buck Bunny](https://peach.blender.org), © 2008 Blender Foundation,
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+The demo provider (`scripts/demo-provider.py`) shows these posters of the
+[Blender open movies](https://studio.blender.org/films), in `scripts/demo/open-movies`. Each was scaled to 300×450 and
+cropped to fit; Caminandes's is cut from its episode cover. The plots are our own words.
+
+| Poster | By | License | Source |
+|---|---|---|---|
+| Big Buck Bunny (2008) | Blender Foundation | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Big_buck_bunny_poster_big.jpg) |
+| Elephants Dream (2006) | Bassam Kurdali, Andy Goralczyk and the Blender Foundation | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:ElephantsDreamPoster.jpg) |
+| Sintel (2010) | Blender Foundation | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sintel_poster.jpg) |
+| Tears of Steel (2012) | Blender Foundation | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tos-poster.png) |
+| Cosmos Laundromat (2015) | Andy Goralczyk and the Blender Foundation | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:CosmosLaundromatPoster.jpg) |
+| Spring (2019) | Blender Foundation | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Spring2019AlphaPosterBlender.jpg) |
+| Sprite Fright (2021) | Blender Studio | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sprite_Fright-movie_poster.jpg) |
+| Caminandes: Llamigos (2016) | Blender Foundation | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Blender_Foundation_-_Caminandes_-_Episode_3_-_Llamigos_-_Cover_thumbnail.png) |

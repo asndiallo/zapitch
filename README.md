@@ -14,8 +14,9 @@ having the right to watch what it offers.
 | ![Movies, with categories and posters](docs/screenshots/movies.jpg) | ![A show, with seasons and episodes](docs/screenshots/show.jpg) |
 | ![The player, with next episode selected](docs/screenshots/player.jpg) | ![Sports, with a match of a followed team](docs/screenshots/sports.jpg) |
 
-Everything shown is invented. The video is [Big Buck Bunny](https://peach.blender.org), © 2008 Blender Foundation,
-[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+Channels, programmes and most titles are invented. The video is [Big Buck Bunny](https://peach.blender.org), and the
+films with real posters are [Blender open movies](https://studio.blender.org/films), © Blender Foundation, under
+Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits each one.
 
 ## Features
 

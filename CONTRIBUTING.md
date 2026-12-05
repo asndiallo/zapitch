@@ -28,7 +28,9 @@ need no agreement.
 ## Screenshots
 
 The README's screenshots show what the app looks like now, so a change to a screen they show comes with new ones. Take
-them from a release build on the emulator, at 1280×720, with invented content only:
+them from a release build on the emulator, at 1280×720. Show only invented content, or work its makers let anyone show
+with credit (CC BY or public domain), credited in `THIRD_PARTY.md`. Never a real channel, its logo or its programmes,
+and nothing from a real provider:
 
 1. Download [Big Buck Bunny](https://peach.blender.org) as an MP4. It's the video every screenshot shows.
 2. Run `scripts/demo-provider.py path/to/video.mp4`, a made-up Xtream provider on this computer. Its channel times and
@@ -38,11 +40,14 @@ them from a release build on the emulator, at 1280×720, with invented content o
 4. Set up what the screenshots show:
    - In Sports, open Northgate – Vale United and follow Northgate.
    - In Live TV, US, News, watch Harbor News and Daybreak 24 and star them, then watch Capital Desk.
-   - Watch a little of the film Two Doors Down and of Winter Signal S1 E1.
+   - Watch a little of the film Sintel and of Winter Signal S1 E1.
 5. Take each screenshot with `adb exec-out screencap -p > shot.png`, and resize it to 1280×720 before saving it as JPEG
    in `docs/screenshots`. Each screenshot's caption in the README says what to show.
 
-The logos and posters are drawn on a Mac, after changing the titles or channels in `scripts/demo-provider.py`:
+The demo provider's films include the [Blender open movies](https://studio.blender.org/films), with their real posters
+in `scripts/demo/open-movies`. A new one needs a source that states its license, such as its page on Wikimedia Commons,
+and a line in `THIRD_PARTY.md`. The invented logos and posters are drawn on a Mac, after changing the invented titles or
+channels in `scripts/demo-provider.py`:
 
     rm -r scripts/demo/art
     scripts/demo-provider.py --art | swift scripts/demo/draw-art.swift scripts/demo/art
