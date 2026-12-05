@@ -9,6 +9,7 @@ import app.zapitch.domain.catalog.GroupPrefix
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.TitleKind
+import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.presentation.ondemand.TitleBrowserViewModel
 import app.zapitch.presentation.ondemand.TitleSearchViewModel
 import app.zapitch.presentation.ondemand.TitleViewModel
@@ -78,7 +79,14 @@ internal fun TitleEntry(
 ) {
     val viewModel =
         viewModel {
-            TitleViewModel(route.key, services.titles, container.titleDetails, services.watch, container.clock)
+            TitleViewModel(
+                route.key,
+                services.titles,
+                container.titleDetails,
+                FindSimilarTitles(services.titles),
+                services.watch,
+                container.clock,
+            )
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
     TitleScreen(
@@ -90,6 +98,7 @@ internal fun TitleEntry(
         onForget = viewModel::removeFromHistory,
         onSeason = viewModel::openSeason,
         onRetry = viewModel::load,
+        onTitle = { onGo(Route.TitlePage(it.key)) },
     )
 }
 

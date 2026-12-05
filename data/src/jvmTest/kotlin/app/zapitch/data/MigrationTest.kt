@@ -21,6 +21,7 @@ import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.StreamHeaders
 import app.zapitch.domain.model.StreamSpec
+import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -263,6 +264,28 @@ class MigrationTest {
             // Someone who chose nothing still sees everything, and gets no choice made for them.
             assertEquals(listOf("A", "B"), movies(7))
             assertEquals(false, SqlGroupSelection(db, ProfileId(7), io).groups().first().any { it.selected })
+        }
+
+    @Test
+    fun version10KeepsMoviesFindableAndStartsWithoutGenres() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile VALUES (6, 'P', 'Sky', NULL, NULL, 0, 0, 0)",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO titleCategory VALUES (4, 'Movie', 'A', 'EN| A', 'EN', 0, 0)",
+                    "INSERT INTO title VALUES (4, 'Movie', 1, 'Night One', NULL, NULL, NULL, '', 'mkv')",
+                    "INSERT INTO title VALUES (4, 'Movie', 2, 'Night Two', NULL, NULL, NULL, '', 'mkv')",
+                    "INSERT INTO titleInCategory VALUES (4, 'Movie', 'A', 1, 0)",
+                    "INSERT INTO titleInCategory VALUES (4, 'Movie', 'A', 2, 1)",
+                    from = 10,
+                )
+            val reader = SqlTitleReader(db, ProfileId(6), io)
+            val one = TitleKey(SourceId(4), TitleKind.Movie, 1)
+            assertEquals(2, reader.search("night", setOf(TitleKind.Movie)).first().size)
+            assertEquals(emptyList(), reader.sameGenre(one, max = 10))
+            assertEquals(listOf(2L), reader.sameCategory(one, max = 10).map { it.key.id })
         }
 
     @Test

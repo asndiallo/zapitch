@@ -77,6 +77,19 @@ class XtreamOnDemandTest {
         }
 
     @Test
+    fun readsAShowsGenreFromTheList() =
+        runTest {
+            val shows =
+                titles(
+                    TitleKind.Show,
+                    """[{"series_id":4,"name":"A","category_id":5,"genre":"Action & Adventure / Sci-Fi & Fantasy"},
+                    {"series_id":5,"name":"B","category_id":5,"genre":""},{"series_id":6,"name":"C","category_id":5}]""",
+                    category = null,
+                )
+            assertEquals(listOf("Action & Adventure / Sci-Fi & Fantasy", null, null), shows.map { it.genre })
+        }
+
+    @Test
     fun readsMovieDetails() =
         runTest {
             val body =

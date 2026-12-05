@@ -4,6 +4,7 @@ import app.zapitch.domain.model.CatalogCategory
 import app.zapitch.domain.model.CatalogTitle
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.TitleCategoryKey
+import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
 
 public interface TitleWriter {
@@ -33,6 +34,12 @@ public interface TitleWriter {
         source: SourceId,
         kind: TitleKind,
         titles: List<CatalogTitle>,
+    )
+
+    /** Remembers a title's genre, learned from its details, to find others like it. */
+    public suspend fun setGenre(
+        key: TitleKey,
+        genre: String,
     )
 
     public suspend fun markComplete(

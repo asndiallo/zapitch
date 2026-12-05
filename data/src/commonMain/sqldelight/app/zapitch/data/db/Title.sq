@@ -28,6 +28,8 @@ CREATE TABLE title (
   rating REAL,
   quality TEXT NOT NULL,
   extension TEXT NOT NULL,
+  -- Its genreSet, if it has one. Queries name the columns they read, so lists never read it.
+  genreSet INTEGER,
   PRIMARY KEY (sourceId, kind, id)
 );
 
@@ -88,6 +90,33 @@ WHERE NOT EXISTS (
     WHERE selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = titleCategory.sourceId
   );
 
+-- Each different genre text once, as "|drama|romance|", so one genre matches with LIKE '%|drama|%'. A provider has a
+-- few hundred for tens of thousands of titles. The id is a hash of the text, so a title gets it without a lookup.
+-- Never deleted, so the writer can remember which it wrote.
+CREATE TABLE genreSet (
+  id INTEGER NOT NULL PRIMARY KEY,
+  genres TEXT NOT NULL
+);
+
+-- The titles a profile can see: all of a source's when it chose no groups, otherwise those in a chosen group.
+CREATE VIEW visibleTitle AS
+SELECT profileSource.profileId, title.sourceId, title.kind, title.id
+FROM profileSource
+JOIN title ON title.sourceId = profileSource.sourceId
+WHERE NOT EXISTS (
+    SELECT 1 FROM selectedGroup
+    WHERE selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = title.sourceId
+  )
+  OR EXISTS (
+    SELECT 1 FROM titleInCategory
+    JOIN visibleTitleCategory
+      ON visibleTitleCategory.sourceId = titleInCategory.sourceId
+      AND visibleTitleCategory.kind = titleInCategory.kind
+      AND visibleTitleCategory.id = titleInCategory.categoryId
+    WHERE titleInCategory.sourceId = title.sourceId AND titleInCategory.kind = title.kind
+      AND titleInCategory.titleId = title.id AND visibleTitleCategory.profileId = profileSource.profileId
+  );
+
 listLoadedAt:
 SELECT loadedAt FROM titleList WHERE sourceId = ? AND kind = ?;
 
@@ -125,8 +154,12 @@ DELETE FROM titleCategory WHERE sourceId = ? AND kind = ? AND id = ?;
 deleteMembersOfCategory:
 DELETE FROM titleInCategory WHERE sourceId = ? AND kind = ? AND categoryId = ?;
 
+-- A list without genres keeps the one a title's details gave it.
 insertTitle:
-INSERT OR REPLACE INTO title VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO title
+VALUES (:sourceId, :kind, :id, :name, :posterUrl, :year, :rating, :quality, :extension, coalesce(:genreSet, (
+  SELECT genreSet FROM title WHERE sourceId = :sourceId AND kind = :kind AND id = :id
+)));
 
 insertMember:
 INSERT OR REPLACE INTO titleInCategory VALUES (?, ?, ?, ?, ?);
@@ -161,7 +194,7 @@ WHERE profileId = :profileId AND kind = :kind
 ORDER BY sourceId, position;
 
 titlesInCategory:
-SELECT title.* FROM titleInCategory
+SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM titleInCategory
 JOIN title
   ON title.sourceId = titleInCategory.sourceId AND title.kind = titleInCategory.kind AND title.id = titleInCategory.titleId
 WHERE titleInCategory.sourceId = ? AND titleInCategory.kind = ? AND titleInCategory.categoryId = ?
@@ -169,27 +202,52 @@ ORDER BY titleInCategory.position;
 
 -- A title shows when one of its categories does. One without any shows while its source hides nothing.
 searchTitles:
-SELECT title.* FROM profileSource JOIN title ON title.sourceId = profileSource.sourceId
-WHERE profileSource.profileId = :profileId AND title.kind IN :kinds AND title.name LIKE :pattern ESCAPE '\'
-  AND (
-    NOT EXISTS (
-      SELECT 1 FROM selectedGroup
-      WHERE selectedGroup.profileId = :profileId AND selectedGroup.sourceId = title.sourceId
-    )
-    OR EXISTS (
-      SELECT 1 FROM titleInCategory
-      JOIN visibleTitleCategory
-        ON visibleTitleCategory.sourceId = titleInCategory.sourceId
-        AND visibleTitleCategory.kind = titleInCategory.kind
-        AND visibleTitleCategory.id = titleInCategory.categoryId
-      WHERE titleInCategory.sourceId = title.sourceId AND titleInCategory.kind = title.kind
-        AND titleInCategory.titleId = title.id AND visibleTitleCategory.profileId = :profileId
-    )
-  )
+SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM visibleTitle
+JOIN title ON title.sourceId = visibleTitle.sourceId AND title.kind = visibleTitle.kind AND title.id = visibleTitle.id
+WHERE visibleTitle.profileId = :profileId AND title.kind IN :kinds AND title.name LIKE :pattern ESCAPE '\'
 ORDER BY length(title.name), title.name LIMIT :max;
 
+addGenreSet:
+INSERT OR IGNORE INTO genreSet VALUES (?, ?);
+
+setGenreSet:
+UPDATE title SET genreSet = ? WHERE sourceId = ? AND kind = ? AND id = ?;
+
+genresOf:
+SELECT genreSet.genres FROM title JOIN genreSet ON genreSet.id = title.genreSet
+WHERE title.sourceId = ? AND title.kind = ? AND title.id = ?;
+
+-- Up to three of a title's genres; a pattern of '' matches none. Those sharing most come first, then the best rated.
+sameGenre:
+SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM title
+JOIN genreSet ON genreSet.id = title.genreSet
+JOIN visibleTitle
+  ON visibleTitle.sourceId = title.sourceId AND visibleTitle.kind = title.kind
+  AND visibleTitle.id = title.id AND visibleTitle.profileId = :profileId
+WHERE title.kind = :kind AND (title.sourceId != :sourceId OR title.id != :id)
+  AND (genreSet.genres LIKE :first ESCAPE '\' OR genreSet.genres LIKE :second ESCAPE '\'
+    OR genreSet.genres LIKE :third ESCAPE '\')
+ORDER BY (genreSet.genres LIKE :first ESCAPE '\') + (genreSet.genres LIKE :second ESCAPE '\')
+    + (genreSet.genres LIKE :third ESCAPE '\') DESC,
+  title.rating IS NULL, title.rating DESC
+LIMIT :max;
+
+sameCategory:
+SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM titleInCategory AS mine
+JOIN titleInCategory AS other
+  ON other.sourceId = mine.sourceId AND other.kind = mine.kind AND other.categoryId = mine.categoryId
+  AND other.titleId != mine.titleId
+JOIN visibleTitleCategory
+  ON visibleTitleCategory.sourceId = other.sourceId AND visibleTitleCategory.kind = other.kind
+  AND visibleTitleCategory.id = other.categoryId AND visibleTitleCategory.profileId = :profileId
+JOIN title ON title.sourceId = other.sourceId AND title.kind = other.kind AND title.id = other.titleId
+WHERE mine.sourceId = :sourceId AND mine.kind = :kind AND mine.titleId = :id
+GROUP BY title.sourceId, title.kind, title.id
+ORDER BY min(other.position), title.id
+LIMIT :max;
+
 findTitle:
-SELECT * FROM title WHERE sourceId = ? AND kind = ? AND id = ?;
+SELECT sourceId, kind, id, name, posterUrl, year, rating, quality, extension FROM title WHERE sourceId = ? AND kind = ? AND id = ?;
 
 incompleteLists:
 SELECT count(*) FROM profileSource JOIN titleList ON titleList.sourceId = profileSource.sourceId

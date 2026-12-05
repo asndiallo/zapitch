@@ -45,6 +45,8 @@ public data class CatalogTitle(
     val rating: Double? = null,
     val quality: String = "",
     val extension: String = "",
+    /** As the provider writes it. Lists of shows usually say; lists of movies don't. */
+    val genre: String? = null,
 )
 
 public data class TitleDetails(

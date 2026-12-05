@@ -80,19 +80,32 @@ fun TitleScreen(
     onForget: () -> Unit,
     onSeason: (Int) -> Unit,
     onRetry: () -> Unit,
+    onTitle: (Title) -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val title = state.title ?: return@Box
         val backdrop =
             rememberBackdrop(state.details?.backdropUrl, state.details != null || state.loading is Operation.Failed)
         TitleBackdrop(backdrop)
-        var episodesFocused by remember { mutableStateOf(false) }
+        var section by remember { mutableStateOf(Section.About) }
         var aboutHeight by remember { mutableIntStateOf(0) }
+        var episodesHeight by remember { mutableIntStateOf(0) }
         var cut by remember { mutableStateOf(false) }
         var reading by remember { mutableStateOf(false) }
         val gapPx = with(LocalDensity.current) { gap.roundToPx() }
-        // Two places only, so nothing moves the page but going between the buttons and the episodes. The name stays.
-        val shift by animateIntAsState(if (episodesFocused) aboutHeight else 0, label = "shift")
+        val hasEpisodes =
+            state.details
+                ?.seasons
+                .orEmpty()
+                .isNotEmpty()
+        // One place per part, so nothing moves the page but going from one part to the next. The name stays.
+        val target =
+            when (section) {
+                Section.About -> 0
+                Section.Episodes -> aboutHeight
+                Section.Similar -> aboutHeight + if (hasEpisodes) episodesHeight else 0
+            }
+        val shift by animateIntAsState(target, label = "shift")
         // Margins inside the moving part, so focused buttons and cards, which grow, aren't cut at its edges.
         Column(Modifier.fillMaxSize().padding(top = screenTop), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -113,7 +126,10 @@ fun TitleScreen(
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().onSizeChanged { aboutHeight = it.height + gapPx },
+                        Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { aboutHeight = it.height + gapPx }
+                            .onFocusChanged { if (it.hasFocus) section = Section.About },
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column(Modifier.width(textWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -125,10 +141,17 @@ fun TitleScreen(
                         }
                         if (backdrop.state == Backdrop.Missing) Poster(title.posterUrl)
                     }
-                    Column(
-                        Modifier.onFocusChanged { episodesFocused = it.hasFocus },
-                        verticalArrangement = Arrangement.spacedBy(gap),
-                    ) { Episodes(state, onSeason, onPlay) }
+                    if (hasEpisodes) {
+                        Column(
+                            Modifier
+                                .onSizeChanged { episodesHeight = it.height + gapPx }
+                                .onFocusChanged { if (it.hasFocus) section = Section.Episodes },
+                            verticalArrangement = Arrangement.spacedBy(gap),
+                        ) { Episodes(state, onSeason, onPlay) }
+                    }
+                    Box(Modifier.onFocusChanged { if (it.hasFocus) section = Section.Similar }) {
+                        TitleRow(stringResource(R.string.more_like_this), "similar", state.similar, onTitle)
+                    }
                 }
             }
         }
@@ -136,6 +159,9 @@ fun TitleScreen(
         if (reading && details != null) AboutTitle(title.name, details, onClose = { reading = false })
     }
 }
+
+/** The parts of the page, each brought up under the name when focus goes there. */
+private enum class Section { About, Episodes, Similar }
 
 @Composable
 private fun Poster(url: String?) {

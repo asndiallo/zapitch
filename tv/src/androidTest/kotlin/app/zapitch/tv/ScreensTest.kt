@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -316,6 +318,7 @@ class ScreensTest : RemoteTest() {
                 onForget = { events += "forget" },
                 onSeason = { events += "season $it" },
                 onRetry = { events += "retry" },
+                onTitle = { events += "open ${it.name}" },
             )
         }
 
@@ -367,6 +370,45 @@ class ScreensTest : RemoteTest() {
         // Back on the button the user left.
         assertFocused("More info")
         assertEquals(top, compose.onNodeWithText(long.name).getUnclippedBoundsInRoot().top)
+    }
+
+    private val similar = (1L..4).map { Title(TitleKey(SourceId(1), TitleKind.Show, 10 + it), "Like $it") }
+
+    @Test
+    fun moreLikeThisComesUpUnderTheNameAndOpensATitle() {
+        showTitle(showState().copy(similar = similar))
+        assertFocused("S1 E2")
+        val top = compose.onNodeWithText(show.name).getUnclippedBoundsInRoot().top
+        // The seasons, the episodes, then more like this, at the poster below the episode.
+        press(listOf(down, down, down))
+        val poster = isFocused() and hasText("Like ", substring = true)
+        compose.waitUntil { compose.onAllNodes(poster).fetchSemanticsNodes().size == 1 }
+        assertEquals(top, compose.onNodeWithText(show.name).getUnclippedBoundsInRoot().top)
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        assertTrue(compose.onNode(poster).getUnclippedBoundsInRoot().bottom <= root.bottom)
+        press(listOf(ok))
+        assertTrue(events.single().startsWith("open Like "))
+        press(listOf(up, up, up))
+        assertFocused("S1 E2")
+        assertEquals(top, compose.onNodeWithText(show.name).getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun aMovieGoesFromItsButtonsStraightToMoreLikeThis() {
+        val movie = Title(TitleKey(SourceId(1), TitleKind.Movie, 2), "The Film")
+        showTitle(
+            TitleUiState(
+                title = movie,
+                details = TitleDetails("Plot"),
+                loading = Operation.Done,
+                target = PlayTarget(null, null),
+                similar = similar,
+            ),
+        )
+        assertFocused("Play")
+        press(listOf(down, ok))
+        assertEquals(listOf("open Like 1"), events)
+        compose.onNodeWithText("More like this").assertExists()
     }
 
     @Test
