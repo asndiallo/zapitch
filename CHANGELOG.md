@@ -11,6 +11,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   than where it started, and a channel asks the provider for a new link, since portal links work only once.
 - Players use far less memory: live TV caught up after a pause reads a few seconds ahead of what the TV keeps rather
   than up to a minute, and no player holds more than 40 MB of video, so 4K channels don't run a TV out of memory.
+- A stream this TV can't play says so, and a channel moves on to its next quality at once instead of retrying the
+  same one for 15 seconds.
 
 ## [0.7.0] - 2026-12-05
 
