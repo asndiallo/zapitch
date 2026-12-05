@@ -42,6 +42,13 @@
     <string name="shows">Shows</string>
     <string name="my_list">My list</string>
     <string name="my_list_empty">Movies and shows you add to your list show up here.</string>
+    <string name="my_list_all">All</string>
+    <string name="my_list_no_movies">No movies in your list.</string>
+    <string name="my_list_no_shows">No shows in your list.</string>
+    <string name="sorted_added">Recently added first</string>
+    <string name="sorted_name">A to Z</string>
+    <string name="sorted_year">Newest first</string>
+    <string name="sorted_rating">Best rated first</string>
     <string name="continue_watching">Continue watching</string>
     <string name="no_titles">None here. Only Xtream sources have them for now, and Countries and themes in Settings can hide them.</string>
     <string name="loading_titles">Loading…</string>

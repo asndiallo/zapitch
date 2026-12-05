@@ -14,6 +14,7 @@ import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.GuideKey
 import app.zapitch.domain.model.HashedPin
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PinTries
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.PlaybackSettings
@@ -593,7 +594,23 @@ internal class FakeTitles :
         atEpochMillis: Long,
     ) = watched.update { all -> listOf(item) + all.filter { it.playable != item.playable } }
 
-    override fun myList(): Flow<List<Title>> = kept
+    val order = MutableStateFlow(MyListOrder.Added)
+
+    /** Kept in the order added; the database sorts, so this only filters and sorts by name. */
+    override fun myList(
+        kind: TitleKind?,
+        order: MyListOrder,
+    ): Flow<List<Title>> =
+        kept.map { titles ->
+            val shown = titles.filter { kind == null || it.key.kind == kind }
+            if (order == MyListOrder.Name) shown.sortedBy { it.name } else shown
+        }
+
+    override fun myListOrder(): Flow<MyListOrder> = order
+
+    override suspend fun setMyListOrder(order: MyListOrder) {
+        this.order.value = order
+    }
 
     override suspend fun setInMyList(
         title: Title,

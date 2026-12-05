@@ -6,6 +6,7 @@ import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.EventTime
 import app.zapitch.domain.model.Fixture
 import app.zapitch.domain.model.Follows
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
@@ -18,6 +19,7 @@ import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Section
 import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.TimePrecision
+import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.usecase.LoadTitles
 import app.zapitch.domain.usecase.ToggleFavorite
@@ -231,6 +233,34 @@ internal class PlacesTest : ViewModelTest() {
             )
             runCurrent()
             assertEquals(listOf(1 to 1L, 2 to 3L), numbered())
+        }
+
+    @Test
+    fun myListShowsOneKindAndStepsThroughOrdersKeptForTheProfile() =
+        test {
+            val film = testTitle(1).let { it.copy(key = it.key.copy(kind = TitleKind.Movie), name = "B film") }
+            val show = testTitle(2).let { it.copy(key = it.key.copy(kind = TitleKind.Show), name = "A show") }
+            titles.kept.value = listOf(film, show)
+            val viewModel = LibraryViewModel(world.observeStations, catalog, titles, toggle, world.guideNow)
+            watch(viewModel.state)
+            viewModel.open(LibraryShelf.MyList)
+            runCurrent()
+            assertEquals(listOf(film, show), viewModel.state.value.titles)
+            viewModel.showOnly(TitleKind.Show)
+            runCurrent()
+            assertEquals(listOf(show), viewModel.state.value.titles)
+            assertEquals(TitleKind.Show, viewModel.state.value.kind)
+            viewModel.showOnly(null)
+            viewModel.nextOrder()
+            runCurrent()
+            assertEquals(MyListOrder.Name, titles.order.value)
+            assertEquals(listOf(show, film), viewModel.state.value.titles)
+            repeat(3) {
+                viewModel.nextOrder()
+                runCurrent()
+            }
+            // Round to the first again.
+            assertEquals(MyListOrder.Added, viewModel.state.value.order)
         }
 
     @Test

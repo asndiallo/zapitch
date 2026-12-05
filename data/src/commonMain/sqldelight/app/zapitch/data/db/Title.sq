@@ -279,7 +279,15 @@ DELETE FROM watch WHERE profileId = ? AND sourceId = ? AND kind = ? AND titleId 
 myListTitles:
 SELECT myList.* FROM myList
 JOIN profileSource ON profileSource.profileId = myList.profileId AND profileSource.sourceId = myList.sourceId
-WHERE myList.profileId = ? ORDER BY myList.addedAt DESC;
+WHERE myList.profileId = :profileId AND (:kind IS NULL OR myList.kind = :kind)
+-- The order is a MyListOrder's name. Without a year or rating goes last; equals keep the most recently added first.
+ORDER BY
+  CASE :order WHEN 'Name' THEN myList.name END COLLATE NOCASE,
+  CASE :order WHEN 'Year' THEN myList.year IS NULL END,
+  CASE :order WHEN 'Year' THEN myList.year END DESC,
+  CASE :order WHEN 'Rating' THEN myList.rating IS NULL END,
+  CASE :order WHEN 'Rating' THEN myList.rating END DESC,
+  myList.addedAt DESC;
 
 addToMyList:
 INSERT OR REPLACE INTO myList VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);

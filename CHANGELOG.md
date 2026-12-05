@@ -10,6 +10,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Film and show pages end with More like this: titles sharing its genres, or from its category when the provider
   gives none. It suggests from the categories you've opened, or from everything once it's downloaded for search.
 - Back from a title opened there, or from playing, returns to where you were on the page.
+- My list in Library shows all, only movies or only shows, and sorts by when you added them, name, year or rating.
+  Each profile keeps its order.
 
 ## [0.6.0] - 2026-12-05
 

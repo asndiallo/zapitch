@@ -2,9 +2,11 @@ package app.zapitch.data.sql
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import app.zapitch.data.db.Watch
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.Progress
@@ -24,6 +26,7 @@ public class SqlWatchStore(
     private val ioDispatcher: CoroutineDispatcher,
 ) : WatchStore {
     private val queries = db.titleQueries
+    private val profiles = db.profileQueries
 
     override fun continueWatching(): Flow<List<ContinueItem>> =
         history().map { items -> items.filter { !it.progress.finished }.take(MAX_SHOWN) }
@@ -88,12 +91,38 @@ public class SqlWatchStore(
         }
     }
 
-    override fun myList(): Flow<List<Title>> =
+    override fun myList(
+        kind: TitleKind?,
+        order: MyListOrder,
+    ): Flow<List<Title>> =
         queries
-            .myListTitles(profile.value) { _, source, kind, id, name, poster, year, rating, quality, extension, _ ->
+            .myListTitles(profile.value, kind?.name, order.name) {
+                _,
+                source,
+                kind,
+                id,
+                name,
+                poster,
+                year,
+                rating,
+                quality,
+                extension,
+                _,
+                ->
                 titleOf(source, kind, id, name, poster, year, rating, quality, extension)
             }.asFlow()
             .mapToList(ioDispatcher)
+
+    override fun myListOrder(): Flow<MyListOrder> =
+        profiles
+            .myListOrder(profile.value)
+            .asFlow()
+            .mapToOneOrNull(ioDispatcher)
+            // A name this version doesn't know, from a newer one, keeps the usual order.
+            .map { name -> MyListOrder.entries.firstOrNull { it.name == name } ?: MyListOrder.Added }
+
+    override suspend fun setMyListOrder(order: MyListOrder): Unit =
+        withContext(ioDispatcher) { profiles.setMyListOrder(order.name, profile.value) }
 
     override suspend fun setInMyList(
         title: Title,
