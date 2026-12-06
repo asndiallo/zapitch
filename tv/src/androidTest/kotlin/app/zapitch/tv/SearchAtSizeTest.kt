@@ -6,11 +6,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
-import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.data.provider.Providers
 import app.zapitch.data.sql.SqlCatalogReader
 import app.zapitch.data.sql.SqlCatalogWriter
+import app.zapitch.data.sql.SqlGroupSelection
 import app.zapitch.data.sql.SqlGuideReader
 import app.zapitch.data.sql.SqlGuideWriter
 import app.zapitch.data.sql.SqlProfileStore
@@ -19,6 +19,7 @@ import app.zapitch.data.sql.SqlTitleReader
 import app.zapitch.data.sql.SqlTitleWriter
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.TitleKind
@@ -27,6 +28,7 @@ import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.usecase.RefreshGuide
 import app.zapitch.domain.usecase.RefreshSource
+import app.zapitch.tv.di.appDatabaseDriver
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.Dispatchers
@@ -64,11 +66,21 @@ class SearchAtSizeTest {
         val playlist = arguments.getString("playlist")
         assumeTrue("No playlist named", playlist != null)
         context.deleteDatabase(DATABASE)
-        val driver = AndroidSqliteDriver(ZapitchDatabase.Schema, context, DATABASE).also { driver = it }
+        val driver = appDatabaseDriver(context, DATABASE).also { driver = it }
         val db = ZapitchDatabase(driver)
         runBlocking {
             val sources = fill(db, checkNotNull(playlist))
             val profile = SqlProfileStore(db, io).create("P", ProfileColor.Sky, sources.toSet())
+            chooseGroups(
+                db,
+                profile,
+                arguments
+                    .getString("groups")
+                    .orEmpty()
+                    .split(",")
+                    .filter { it.isNotBlank() }
+                    .toSet(),
+            )
             report(
                 "data: ${count(driver, "channel")} channels in ${sources.size} sources, " +
                     "${count(driver, "programme")} programmes, ${count(driver, "title")} titles, " +
@@ -168,6 +180,19 @@ class SearchAtSizeTest {
                 added += size
             }
         }
+    }
+
+    /** The countries and themes chosen in Settings, by name, in every source that has them. */
+    private suspend fun chooseGroups(
+        db: ZapitchDatabase,
+        profile: ProfileId,
+        names: Set<String>,
+    ) {
+        if (names.isEmpty()) return
+        val selection = SqlGroupSelection(db, profile, io)
+        val chosen = selection.groups().first().filter { it.name in names }
+        chosen.forEach { selection.setSelected(it, true) }
+        report("chose ${chosen.size} groups: ${chosen.joinToString { "${it.name} (${it.categoryCount})" }}")
     }
 
     private fun argument(

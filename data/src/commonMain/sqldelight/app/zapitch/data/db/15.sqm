@@ -1,0 +1,22 @@
+-- Which titles a profile sees is unchanged; it's found faster when the profile chose countries or themes.
+DROP VIEW visibleTitle;
+
+CREATE VIEW visibleTitle AS
+SELECT profileSource.profileId, title.sourceId, title.kind, title.id
+FROM profileSource
+JOIN title ON title.sourceId = profileSource.sourceId
+WHERE NOT EXISTS (
+    SELECT 1 FROM selectedGroup
+    WHERE selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = title.sourceId
+  )
+  OR EXISTS (
+    SELECT 1 FROM titleInCategory
+    JOIN titleCategory
+      ON titleCategory.sourceId = titleInCategory.sourceId AND titleCategory.kind = titleInCategory.kind
+      AND titleCategory.id = titleInCategory.categoryId
+    JOIN selectedGroup
+      ON selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = titleCategory.sourceId
+      AND selectedGroup.name = titleCategory.groupName
+    WHERE titleInCategory.sourceId = title.sourceId AND titleInCategory.kind = title.kind
+      AND titleInCategory.titleId = title.id
+  );

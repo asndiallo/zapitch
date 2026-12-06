@@ -3,6 +3,7 @@
 # once per source, with invented films, shows and guide (see SearchAtSizeTest):
 #   curl -sLo /tmp/index.m3u https://iptv-org.github.io/iptv/index.m3u && scripts/measure-search.sh /tmp/index.m3u
 # Sizes can be changed: scripts/measure-search.sh /tmp/index.m3u sources=3 guideSources=1 movies=60000 shows=15000
+# and groups=EN,FR,NEWS chooses those countries and themes for the profile, as a person may in Settings.
 # With keep=1 the database stays on the emulator, to copy off with
 #   adb exec-out run-as app.zapitch.tv cat databases/search-at-size.db > search.db
 # It installs debug builds, which replaces the app and its data, so it refuses any device that isn't an emulator.
