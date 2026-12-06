@@ -104,6 +104,8 @@ CREATE TABLE genreSet (
 );
 
 -- The titles a profile can see: all of a source's when it chose no groups, otherwise those in a chosen group.
+-- Past the first test, the source has chosen groups, so a category shows only when its group is one of them: looked up
+-- by key rather than through visibleTitleCategory, whose own tests would run again for every title.
 CREATE VIEW visibleTitle AS
 SELECT profileSource.profileId, title.sourceId, title.kind, title.id
 FROM profileSource
@@ -114,12 +116,14 @@ WHERE NOT EXISTS (
   )
   OR EXISTS (
     SELECT 1 FROM titleInCategory
-    JOIN visibleTitleCategory
-      ON visibleTitleCategory.sourceId = titleInCategory.sourceId
-      AND visibleTitleCategory.kind = titleInCategory.kind
-      AND visibleTitleCategory.id = titleInCategory.categoryId
+    JOIN titleCategory
+      ON titleCategory.sourceId = titleInCategory.sourceId AND titleCategory.kind = titleInCategory.kind
+      AND titleCategory.id = titleInCategory.categoryId
+    JOIN selectedGroup
+      ON selectedGroup.profileId = profileSource.profileId AND selectedGroup.sourceId = titleCategory.sourceId
+      AND selectedGroup.name = titleCategory.groupName
     WHERE titleInCategory.sourceId = title.sourceId AND titleInCategory.kind = title.kind
-      AND titleInCategory.titleId = title.id AND visibleTitleCategory.profileId = profileSource.profileId
+      AND titleInCategory.titleId = title.id
   );
 
 listLoadedAt:
@@ -205,11 +209,17 @@ JOIN title
 WHERE titleInCategory.sourceId = ? AND titleInCategory.kind = ? AND titleInCategory.categoryId = ?
 ORDER BY titleInCategory.position;
 
--- A title shows when one of its categories does. One without any shows while its source hides nothing.
+-- A title shows when one of its categories does. One without any shows while its source hides nothing. Names are
+-- matched first, so whether a title shows is asked only of those that match, not of every title.
 searchTitles:
-SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM visibleTitle
-JOIN title ON title.sourceId = visibleTitle.sourceId AND title.kind = visibleTitle.kind AND title.id = visibleTitle.id
-WHERE visibleTitle.profileId = :profileId AND title.kind IN :kinds AND title.name LIKE :pattern ESCAPE '\'
+SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM profileSource
+JOIN title ON title.sourceId = profileSource.sourceId
+WHERE profileSource.profileId = :profileId AND title.kind IN :kinds AND title.name LIKE :pattern ESCAPE '\'
+  AND EXISTS (
+    SELECT 1 FROM visibleTitle
+    WHERE visibleTitle.profileId = :profileId AND visibleTitle.sourceId = title.sourceId
+      AND visibleTitle.kind = title.kind AND visibleTitle.id = title.id
+  )
 ORDER BY length(title.name), title.name LIMIT :max;
 
 addGenreSet:

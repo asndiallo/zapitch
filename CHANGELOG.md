@@ -14,6 +14,8 @@ while it loads.
 
 - Programmes in the guide are found several times faster in a large guide, and whatever the case or accents typed:
   "pokemon" finds "Pokémon", and "ete" finds "ÉTÉ".
+- Search answers several times faster when you chose countries or themes, looks for channels, films and programmes
+  all at once, and no longer waits while channels or the guide are being updated.
 - While a search runs, Search and the search in Movies and Shows show the shape of what's coming instead of what the
   last words found, so those results are never mistaken for the new ones.
 

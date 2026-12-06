@@ -275,6 +275,33 @@ class MigrationTest {
         }
 
     @Test
+    fun version15ShowsEachProfileTheSameFilmsAsBefore() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile (id, name, color) VALUES (6, 'P', 'Sky')",
+                    "INSERT INTO profile (id, name, color) VALUES (7, 'Q', 'Teal')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO profileSource VALUES (7, 4)",
+                    "INSERT INTO selectedGroup VALUES (6, 4, 'EN')",
+                    "INSERT INTO titleCategory VALUES (4, 'Movie', 'A', 'EN| A', 'EN', 0, 0)",
+                    "INSERT INTO titleCategory VALUES (4, 'Movie', 'B', 'FR| B', 'FR', 1, 0)",
+                    "INSERT INTO title (sourceId, kind, id, name, quality, extension) VALUES (4, 'Movie', 1, 'Up', '', 'mkv')",
+                    "INSERT INTO title (sourceId, kind, id, name, quality, extension) VALUES (4, 'Movie', 2, 'Upside', '', 'mkv')",
+                    "INSERT INTO title (sourceId, kind, id, name, quality, extension) VALUES (4, 'Movie', 3, 'Uptown', '', 'mkv')",
+                    "INSERT INTO titleInCategory VALUES (4, 'Movie', 'A', 1, 0)",
+                    "INSERT INTO titleInCategory VALUES (4, 'Movie', 'B', 2, 0)",
+                    from = 15,
+                )
+
+            suspend fun found(profile: Long) =
+                SqlTitleReader(db, ProfileId(profile), io).search("up", setOf(TitleKind.Movie)).first().map { it.name }
+            assertEquals(listOf("Up"), found(6))
+            assertEquals(listOf("Up", "Upside", "Uptown"), found(7))
+        }
+
+    @Test
     fun version14KeepsTheGuideFindableAndFoldsAccentsOnceItLoadsAgain() =
         runTest {
             val db =
