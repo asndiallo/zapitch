@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Asks for [profile]'s PIN, checking it as soon as the last digit is typed.
@@ -95,7 +96,7 @@ public class PinPrompt(
                     val left = untilMillis - clock.epochMillis()
                     if (left <= 0) break
                     _state.update { it.copy(typed = 0, triesLeft = null, waitSeconds = (left + 999) / 1000) }
-                    delay(minOf(left, SECOND))
+                    delay(minOf(left, SECOND).milliseconds)
                 }
                 _state.update { it.copy(waitSeconds = null) }
             }

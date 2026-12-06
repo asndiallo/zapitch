@@ -30,6 +30,7 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class GuideTest : ViewModelTest() {
     private val minute = 60_000L
@@ -373,7 +374,7 @@ internal class GuideTest : ViewModelTest() {
                 backgroundScope.launch {
                     work.run {
                         log += "$name starts"
-                        delay(10)
+                        delay(10.milliseconds)
                         log += "$name ends"
                     }
                 }

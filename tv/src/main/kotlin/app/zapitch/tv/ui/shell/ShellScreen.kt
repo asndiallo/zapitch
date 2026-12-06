@@ -28,10 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import app.zapitch.domain.model.Profile
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val FOCUS_TRIES = 40
 private const val RESTORE_TRIES = 20
-private const val FOCUS_RETRY_MILLIS = 50L
+private val FOCUS_RETRY = 50.milliseconds
 
 /** The sidebar of places, and the place being visited. */
 @Composable
@@ -137,7 +138,7 @@ private suspend fun waitUntil(
 ): Boolean {
     repeat(tries) {
         if (condition()) return true
-        delay(FOCUS_RETRY_MILLIS)
+        delay(FOCUS_RETRY)
     }
     return condition()
 }

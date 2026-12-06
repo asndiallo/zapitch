@@ -41,11 +41,13 @@ import app.zapitch.tv.player.VideoSurface
 import app.zapitch.tv.player.onOk
 import app.zapitch.tv.ui.theme.screenMargin
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
-private const val CONTROLS_MILLIS = 8_000L
-private const val RECORD_MILLIS = 10_000L
-private const val TICK_MILLIS = 500L
-private const val SEEK_SETTLE_MILLIS = 400L
+private val CONTROLS = 8.seconds
+private val RECORD = 10.seconds
+private val TICK = 500.milliseconds
+private val SEEK_SETTLE = 400.milliseconds
 
 @Composable
 fun WatchScreen(
@@ -70,7 +72,7 @@ fun WatchScreen(
     LaunchedEffect(state.finished) { if (state.finished) onExit() }
     LaunchedEffect(player, state.stream) {
         while (true) {
-            delay(RECORD_MILLIS)
+            delay(RECORD)
             if (player?.status?.value == PlaybackStatus.Playing) {
                 onProgress(player.positionMillis, player.durationMillis)
             }
@@ -145,13 +147,13 @@ private fun WatchOverlay(
             // Hidden, the screen needs only the moment Up next is due: anything else would rebuild it twice a second
             // through the whole film, to show nothing new.
             if (visible || offering || UpNext.isDue(now, end) != UpNext.isDue(position, end)) position = now
-            delay(TICK_MILLIS)
+            delay(TICK)
         }
     }
     // Several presses become one jump.
     LaunchedEffect(seekTarget) {
         val target = seekTarget ?: return@LaunchedEffect
-        delay(SEEK_SETTLE_MILLIS)
+        delay(SEEK_SETTLE)
         player.seekTo(target)
         position = target
         seekTarget = null
@@ -175,7 +177,7 @@ private fun WatchOverlay(
     }
     LaunchedEffect(visible, keyPresses, canHide, choosing, seekTarget == null) {
         if (!canHide || choosing || seekTarget != null) return@LaunchedEffect
-        delay(CONTROLS_MILLIS)
+        delay(CONTROLS)
         visible = false
     }
     BackHandler {

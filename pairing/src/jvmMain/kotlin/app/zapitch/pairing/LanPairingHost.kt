@@ -14,6 +14,7 @@ import java.io.IOException
 import java.net.Inet4Address
 import java.security.SecureRandom
 import java.util.Base64
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Serves a form to phones on the same network. Nothing leaves the network, and the form encrypts what's typed with a
@@ -39,7 +40,7 @@ public class LanPairingHost(
                         .first()
                         .port
                 onReady("http://$host:$port/#${encode(key)}")
-                result.await().also { delay(RESPONSE_GRACE_MILLIS) }
+                result.await().also { delay(RESPONSE_GRACE) }
             } catch (_: IOException) {
                 throw PairingUnavailableException()
             } finally {
@@ -52,7 +53,7 @@ public class LanPairingHost(
 
     private companion object {
         /** Lets the phone receive its confirmation before the server goes away. */
-        const val RESPONSE_GRACE_MILLIS = 500L
+        val RESPONSE_GRACE = 500.milliseconds
         const val STOP_TIMEOUT_MILLIS = 500L
     }
 }

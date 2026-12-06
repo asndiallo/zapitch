@@ -9,8 +9,9 @@ import androidx.compose.ui.focus.FocusRequester
 import app.zapitch.tv.ui.shell.FocusMemory
 import app.zapitch.tv.ui.shell.LocalFocusMemory
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
-private const val RESTORE_MILLIS = 1_000L
+private val RESTORE_WAIT = 1.seconds
 
 /**
  * For a screen on top of the sidebar: focus starts at [first], and returns to where the user was when coming back. The
@@ -28,7 +29,7 @@ internal fun ScreenFocus(
         // Coming back, the remembered item takes focus, unless it's gone. Not decided by where focus is, because the
         // system may already have put it somewhere.
         if (memory.restoring) {
-            delay(RESTORE_MILLIS)
+            delay(RESTORE_WAIT)
             if (!memory.restoring) return@LaunchedEffect
             memory.finishRestoring()
         }
