@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Search
+
+- A single letter, or a word in most names, is answered several times faster: channels, films and shows are read in
+  the order they're shown, so Search stops once it has enough.
+
 ## [0.9.0] - 2026-12-05
 
 No more waiting on a blank or stale screen: Search, Live TV, Home, Movies and Shows show the shape of what's coming
