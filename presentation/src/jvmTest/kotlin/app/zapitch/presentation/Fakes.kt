@@ -132,6 +132,9 @@ internal class FakeProvider : CatalogSource {
     var authentications = 0
     var loads = 0
 
+    /** How long a list takes to download. */
+    var loading: Duration = Duration.ZERO
+
     override suspend fun authenticate(account: ProviderAccount): ProviderAccount {
         authentications++
         failure?.let { throw it }
@@ -151,6 +154,7 @@ internal class FakeProvider : CatalogSource {
         onBatch: (List<CatalogChannel>) -> Unit,
     ): List<CatalogCategory> {
         loads++
+        delay(loading)
         failure?.let { throw it }
         onBatch((1L..3L).map { CatalogChannel(it, listOf("10"), "Channel $it", stream = StreamSpec("$it")) })
         return listOf(CatalogCategory("10", "US| SPORTS", "US"))

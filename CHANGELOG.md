@@ -15,6 +15,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Countries and categories show at once, and a category's channels show their shape while they load, as a list or as
   tiles. Placeholders appear only when loading takes more than a moment, so quick lists don't flash.
 
+### Home
+
+- Home shows the shape of its rows until it has read them, and while the channels of an empty Home download, rather
+  than a blank screen or the welcome to someone new.
+
 ## [0.8.0] - 2026-12-05
 
 Steadier players: channels change without being refused, the remote's media keys and the assistant work, and the

@@ -25,6 +25,7 @@ import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.CardItem
 import app.zapitch.tv.ui.component.CardRow
 import app.zapitch.tv.ui.component.OperationMessage
+import app.zapitch.tv.ui.component.PlaceholderCardRows
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.component.clockTime
 import app.zapitch.tv.ui.component.minuteClock
@@ -51,8 +52,13 @@ fun HomePlace(
     val now = minuteClock()
     // No title: the menu marks Home, and the rows get the room.
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        OperationMessage(state.refresh, running = stringResource(R.string.loading_channels))
-        if (state.loaded && state.isEmpty) Welcome(onBrowse, onFollow)
+        val loading = stringResource(R.string.loading_channels)
+        OperationMessage(state.refresh, running = loading)
+        if (state.waiting) {
+            PlaceholderCardRows(loading)
+            return@Column
+        }
+        if (state.isEmpty) Welcome(onBrowse, onFollow)
         CardRow("events", stringResource(R.string.on_now_for_you), state.events.map { fixtureCard(it, onFixture) })
         ContinueRow(state.unfinished, onContinue)
         MyListRow(state.myList, onTitle)
