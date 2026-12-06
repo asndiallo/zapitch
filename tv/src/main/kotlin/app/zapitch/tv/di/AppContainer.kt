@@ -2,7 +2,6 @@ package app.zapitch.tv.di
 
 import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
-import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.data.provider.Providers
 import app.zapitch.data.sql.SqlCatalogReader
@@ -89,7 +88,7 @@ class AppContainer(
 
     /** Outlives any screen. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val db = ZapitchDatabase(AndroidSqliteDriver(ZapitchDatabase.Schema, context, "zapitch.db"))
+    private val db = ZapitchDatabase(appDatabaseDriver(context))
     private val http = httpClient()
     private val providers = Providers(http, io)
 
