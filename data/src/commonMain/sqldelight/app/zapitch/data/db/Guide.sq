@@ -148,7 +148,8 @@ LIMIT :max;
 
 -- For words many programmes have, where reading each by the index would be slower than reading them all: reads each
 -- channel's programmes that start before :toMillis, in the order they're kept, and keeps those whose title matches.
--- The "+" keeps the index out of it.
+-- Each programme's title is looked up by its id: listing every matching title first took longer, since a word this
+-- common is in most of them.
 searchSoon:
 SELECT channel.sourceId, channel.id, programme.startAt, programme.endAt, programme.title, programme.description
 FROM profileSource
@@ -159,8 +160,10 @@ CROSS JOIN programme
 WHERE profileSource.profileId = :profileId
   AND programme.startAt < :toMillis
   AND programme.endAt > :fromMillis
-  AND +programme.titleId IN (
-    SELECT id FROM programmeTitle WHERE instr(folded, :word) > 0 AND folded LIKE :pattern ESCAPE '\'
+  AND EXISTS (
+    SELECT 1 FROM programmeTitle
+    WHERE programmeTitle.id = programme.titleId AND instr(programmeTitle.folded, :word) > 0
+      AND programmeTitle.folded LIKE :pattern ESCAPE '\'
   )
   AND EXISTS (
     SELECT 1 FROM channelCategory
