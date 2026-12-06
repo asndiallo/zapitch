@@ -110,7 +110,7 @@ class SearchAtSizeTest {
     ): List<SourceId> {
         val vault = OneAccount(ProviderAccount.M3u(playlist))
         val sources = SqlSourceStore(db, io)
-        val guideWriter = SqlGuideWriter(db, io)
+        val guideWriter = TimedGuideWriter(SqlGuideWriter(db, io))
         val invented = InventedCatalog()
         val refresh = RefreshSource(Providers(HttpClient(OkHttp), io), SqlCatalogWriter(db, io), vault, clock)
         val made = List(argument("sources", 3)) { sources.create("S$it") }
@@ -138,6 +138,10 @@ class SearchAtSizeTest {
                 guide.all(setOf(source))
             }
         }
+        report(
+            "of which writing ${guideWriter.addingNanos / 1_000_000} ms, " +
+                "finishing ${guideWriter.finishingNanos / 1_000_000} ms",
+        )
         timed("titles") { addTitles(SqlTitleWriter(db, io), made.first(), invented) }
         return made
     }
