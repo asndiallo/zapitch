@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-05
+
+Steadier players: channels change without being refused, the remote's media keys and the assistant work, and the
+sound is shared with other apps.
+
 ### Players
 
 - Coming back to Zapitch after leaving it while something plays, a film or episode goes on where you left it rather
