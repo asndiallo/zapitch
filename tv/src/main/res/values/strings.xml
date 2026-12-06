@@ -105,6 +105,7 @@
     <string name="download_list">Get the full list (large download)</string>
     <string name="downloading">Downloading… You can keep watching.</string>
     <string name="nothing_found">Nothing found</string>
+    <string name="searching">Searching</string>
     <string name="search_everything">Search all movies and shows</string>
     <string name="search_everything_size">Can download over 100 MB</string>
     <string name="loading_everything">Loading…</string>

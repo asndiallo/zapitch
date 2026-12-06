@@ -512,6 +512,29 @@ internal class PlacesTest : ViewModelTest() {
         }
 
     @Test
+    fun newWordsClearWhatWasFoundAndSayASearchIsRunningUntilItEnds() =
+        test {
+            val viewModel = search()
+            watch(viewModel.state)
+            viewModel.search("Channel 3")
+            advanceTimeBy(300)
+            assertEquals(false, viewModel.state.value.searching)
+            assertEquals(1, viewModel.state.value.stations.size)
+            viewModel.search("Channel 4")
+            runCurrent()
+            // What the last words found isn't shown for the new ones, nor is "found nothing" before it has looked.
+            assertEquals(true, viewModel.state.value.searching)
+            assertEquals(emptyList(), viewModel.state.value.stations)
+            assertEquals(false, viewModel.state.value.foundNothing)
+            advanceTimeBy(300)
+            assertEquals(false, viewModel.state.value.searching)
+            assertEquals(true, viewModel.state.value.foundNothing)
+            viewModel.search("")
+            runCurrent()
+            assertEquals(false, viewModel.state.value.searching)
+        }
+
+    @Test
     fun searchMatchesPartOfTeamNamesAndSkipsFinishedEvents() =
         test {
             val viewModel = search()

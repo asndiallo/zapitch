@@ -32,6 +32,7 @@ import app.zapitch.presentation.search.SearchUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.OperationMessage
 import app.zapitch.tv.ui.component.PlaceTitle
+import app.zapitch.tv.ui.component.PlaceholderRows
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.TvTextField
@@ -69,6 +70,10 @@ fun SearchPlace(
             imeAction = ImeAction.Search,
         )
         if (state.foundNothing) SoftText(stringResource(R.string.found_nothing))
+        if (state.searching) {
+            PlaceholderRows(stringResource(R.string.searching))
+            return@Column
+        }
         LazyColumn(
             Modifier.fillMaxSize().focusRestorer(),
             contentPadding = PaddingValues(bottom = 27.dp),

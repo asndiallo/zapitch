@@ -29,6 +29,7 @@ import app.zapitch.presentation.ondemand.TitleSearchUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.component.OperationMessage
+import app.zapitch.tv.ui.component.PlaceholderPosters
 import app.zapitch.tv.ui.component.ScreenFocus
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.SoftText
@@ -65,7 +66,11 @@ fun TitleSearchScreen(
                     OperationMessage(state.download, running = stringResource(R.string.downloading))
                 }
                 if (state.foundNothing) SoftText(stringResource(R.string.nothing_found))
-                TitleGrid(state.titles, state.text to state.scope, COLUMNS, onOpen)
+                if (state.searching) {
+                    PlaceholderPosters(stringResource(R.string.searching), COLUMNS)
+                } else {
+                    TitleGrid(state.titles, state.text to state.scope, COLUMNS, onOpen)
+                }
             }
         }
     }
