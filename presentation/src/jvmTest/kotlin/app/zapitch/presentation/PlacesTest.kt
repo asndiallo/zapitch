@@ -44,6 +44,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
 
 internal class PlacesTest : ViewModelTest() {
     private val world = FakeWorld((1L..3L).map(::testChannel))
@@ -383,6 +384,29 @@ internal class PlacesTest : ViewModelTest() {
                 viewModel.state.value.category
                     ?.id,
             )
+        }
+
+    @Test
+    fun categoriesShowWhileTheirChannelsLoadAndSaySo() =
+        test {
+            catalog.categories.value = listOf(category("10", "US"), category("11", "US"))
+            catalog.readingCategory = 1.seconds
+            val viewModel = browser()
+            watch(viewModel.state)
+            runCurrent()
+            // The countries and categories don't wait for the first category's channels.
+            assertEquals(true, viewModel.state.value.loaded)
+            assertEquals(listOf("US"), viewModel.state.value.groups)
+            assertEquals(true, viewModel.state.value.loadingStations)
+            advanceTimeBy(1_001)
+            assertEquals(false, viewModel.state.value.loadingStations)
+            assertEquals(3, viewModel.state.value.stations.size)
+            viewModel.openCategory(category("11", "US"))
+            runCurrent()
+            assertEquals(true, viewModel.state.value.loadingStations)
+            assertEquals(0, viewModel.state.value.stations.size)
+            advanceTimeBy(1_001)
+            assertEquals(false, viewModel.state.value.loadingStations)
         }
 
     @Test
