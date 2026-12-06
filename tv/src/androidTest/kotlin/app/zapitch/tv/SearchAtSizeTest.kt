@@ -122,7 +122,12 @@ class SearchAtSizeTest {
                 val guide =
                     RefreshGuide(
                         { _, onBatch ->
-                            wanted.forEach { onBatch(invented.programmes(it, now - GUIDE_PAST, now + GUIDE_AHEAD)) }
+                            // In batches as large as a downloaded guide's.
+                            wanted
+                                .asSequence()
+                                .flatMap { invented.programmes(it, now - GUIDE_PAST, now + GUIDE_AHEAD) }
+                                .chunked(GUIDE_BATCH)
+                                .forEach(onBatch)
                         },
                         guideWriter,
                         vault,
@@ -234,6 +239,7 @@ class SearchAtSizeTest {
         const val WARM_UPS = 2
         const val ROUNDS = 9
         const val GUIDE_MATCHES = 60
+        const val GUIDE_BATCH = 500
         const val GUIDE_PAST = 3 * 3_600_000L
         const val GUIDE_AHEAD = 72 * 3_600_000L
 
