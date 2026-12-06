@@ -55,7 +55,8 @@ class SearchAtSizeTest {
     @After
     fun cleanUp() {
         driver?.close()
-        context.deleteDatabase(DATABASE)
+        // Kept when asked, to look into with sqlite3 after copying it off the emulator.
+        if (argument("keep", 0) == 0) context.deleteDatabase(DATABASE)
     }
 
     @Test

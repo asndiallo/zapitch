@@ -65,18 +65,22 @@ internal class InventedCatalog(
             )
         }
 
-    /** A channel's programmes from [fromMillis] to [toMillis], back to back, from a few minutes to two hours. */
+    /**
+     * A channel's programmes from [fromMillis] to [toMillis], back to back, from a few minutes to two hours. Each channel
+     * repeats its own few shows, as real guides do: in UK and French guides about a fifth of titles are different.
+     */
     fun programmes(
         guideId: String,
         fromMillis: Long,
         toMillis: Long,
     ): List<CatalogProgramme> {
+        val shows = List(SHOWS_PER_CHANNEL) { programmeTitle() }
         val programmes = ArrayList<CatalogProgramme>()
         var start = fromMillis - random.nextLong(HOUR_MILLIS)
         while (start < toMillis) {
             val end = start + LENGTHS_MINUTES[random.nextInt(LENGTHS_MINUTES.size)] * MINUTE_MILLIS
-            val programme = Programme(programmeTitle(), words(12, 30) + ".", start, end)
-            programmes += CatalogProgramme(guideId, programme)
+            val title = if (random.nextInt(5) == 0) programmeTitle() else pick(shows)
+            programmes += CatalogProgramme(guideId, Programme(title, words(12, 30) + ".", start, end))
             start = end
         }
         return programmes
@@ -101,6 +105,7 @@ internal class InventedCatalog(
     private fun <T> pick(from: List<T>): T = from[random.nextInt(from.size)]
 
     private companion object {
+        const val SHOWS_PER_CHANNEL = 8
         const val MINUTE_MILLIS = 60_000L
         const val HOUR_MILLIS = 60 * MINUTE_MILLIS
         val LENGTHS_MINUTES = listOf(5, 15, 30, 30, 30, 45, 60, 60, 60, 90, 120)

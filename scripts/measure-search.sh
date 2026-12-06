@@ -3,6 +3,8 @@
 # once per source, with invented films, shows and guide (see SearchAtSizeTest):
 #   curl -sLo /tmp/index.m3u https://iptv-org.github.io/iptv/index.m3u && scripts/measure-search.sh /tmp/index.m3u
 # Sizes can be changed: scripts/measure-search.sh /tmp/index.m3u sources=3 guideSources=1 movies=60000 shows=15000
+# With keep=1 the database stays on the emulator, to copy off with
+#   adb exec-out run-as app.zapitch.tv cat databases/search-at-size.db > search.db
 # It installs debug builds, which replaces the app and its data, so it refuses any device that isn't an emulator.
 set -euo pipefail
 [[ $# -ge 1 && -f "$1" ]] || { echo "usage: $0 <playlist file> [name=value ...]" >&2; exit 2; }
@@ -23,10 +25,12 @@ python3 -I -m http.server --bind 127.0.0.1 --directory "$(dirname "$playlist")" 
 server=$!
 trap 'kill "$server" 2>/dev/null' EXIT
 
-options=(-Pandroid.testInstrumentationRunnerArguments.class=app.zapitch.tv.SearchAtSizeTest
-  "-Pandroid.testInstrumentationRunnerArguments.playlist=http://10.0.2.2:$port/$(basename "$playlist")")
-for argument in "$@"; do options+=("-Pandroid.testInstrumentationRunnerArguments.$argument"); done
+arguments=(-e class app.zapitch.tv.SearchAtSizeTest -e playlist "http://10.0.2.2:$port/$(basename "$playlist")")
+for argument in "$@"; do arguments+=(-e "${argument%%=*}" "${argument#*=}"); done
 
+# Installed and started here rather than by connectedDebugAndroidTest, which uninstalls the app, and with it a kept
+# database, once the test ends.
+./gradlew -q :tv:installDebug :tv:installDebugAndroidTest
 adb logcat -c
-./gradlew -q :tv:connectedDebugAndroidTest "${options[@]}"
+adb shell am instrument -w "${arguments[@]}" app.zapitch.tv.test/androidx.test.runner.AndroidJUnitRunner | tail -3
 adb logcat -d -v raw -s SearchAtSize:I | grep -v '^-'
