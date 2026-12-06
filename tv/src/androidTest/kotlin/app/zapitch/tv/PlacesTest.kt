@@ -145,6 +145,33 @@ class PlacesTest : RemoteTest() {
     }
 
     @Test
+    fun homeShowsPlaceholdersWhileAnEmptyOnesChannelsDownloadThenItsRows() {
+        var state by mutableStateOf(HomeUiState(loaded = true, refresh = Operation.Running))
+        showIn(Place.Home) {
+            HomePlace(
+                state,
+                onFixture = {},
+                onContinue = {},
+                onPlay = { _, station -> events += station.name },
+                onReminder = {},
+                onToggleFavorite = {},
+                onTitle = {},
+                onBrowse = {},
+                onFollow = {},
+            )
+        }
+        awaitDescribed("Loading channels…")
+        // Not the welcome to someone new, whose buttons would vanish under the focus.
+        compose.onNodeWithText("Browse Live TV").assertDoesNotExist()
+        state = HomeUiState(loaded = true, recent = stations(4), refresh = Operation.Done)
+        compose.onNodeWithContentDescription("Loading channels…").assertDoesNotExist()
+        press(listOf(right))
+        assertFocused("Channel 1")
+        press(listOf(ok))
+        assertEquals(listOf("Channel 1"), events)
+    }
+
+    @Test
     fun homeShowsMyListAndHowLongIsLeft() {
         val film = Title(TitleKey(SourceId(1), TitleKind.Movie, 1), "Kept film", year = 2012)
         val unfinished =
