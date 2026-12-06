@@ -22,8 +22,11 @@ adding platform code, not rewriting these modules.
 - **Refresh replaces everything or nothing.** A failed download keeps the previous catalog.
 - **User choices live in separate tables** and survive a refresh.
 - **Errors never carry a URL or cause**, because provider URLs contain the login.
-- **One player, one connection.** It's released when the app leaves the screen. `ReconnectPolicy` alone decides
-  retries of HTTP errors.
+- **One stream, one connection.** Every provider connection, the player's or a recorder's, opens through one gate
+  (`StreamSources`), and waits until the last stream's have closed: a player closes its own a moment after it's
+  stopped. A refusal right after that is the provider still counting it (`ProviderLag`), so it's asked again a few
+  times. Players are released when the app leaves the screen. `ReconnectPolicy` alone decides retries of other HTTP
+  errors.
 - **Live TV is paused by keeping it, not by asking the provider.** A recorder holds the one connection and writes what
   arrives in segments of about two seconds, cut at keyframes, to the cache; the player reads them as one MPEG-TS
   stream, waiting at its end as it would for the provider. The same TS reader as for a channel played directly keeps

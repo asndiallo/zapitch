@@ -14,6 +14,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.zapitch.domain.playback.PlaybackFailure
+import app.zapitch.tv.player.ConnectionGate
+import app.zapitch.tv.player.GatedDataSource
 import app.zapitch.tv.player.timeshift.KeptExtractors
 import app.zapitch.tv.player.timeshift.TimeShiftDataSource
 import app.zapitch.tv.player.timeshift.TimeShiftRecorder
@@ -258,11 +260,18 @@ class TimeShiftRecorderTest {
 
     @Test
     fun aNewRecordingConnectsOnlyOnceTheLastHasLetGoOfItsConnection() {
-        val first = recorder(Live(stream()))
+        val gate = ConnectionGate(patienceMillis = 30_000)
+        val first = recorder(GatedDataSource(Live(stream()), gate, Any()))
         first.start()
         assertTrue(ready.await(5, TimeUnit.SECONDS))
         val second = Live(stream())
-        val next = TimeShiftRecorder(File(directory.parentFile, "next"), second, DataSpec(Uri.EMPTY), listener)
+        val next =
+            TimeShiftRecorder(
+                File(directory.parentFile, "next"),
+                GatedDataSource(second, gate, Any()),
+                DataSpec(Uri.EMPTY),
+                listener,
+            )
         next.start()
         Thread.sleep(500)
         assertFalse(second.opened)

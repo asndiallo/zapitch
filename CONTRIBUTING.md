@@ -24,6 +24,8 @@ need no agreement.
   when only docs change; a failed run keeps its report for a week. Pin new actions to a full commit SHA, with the
   version in a comment.
 - After changing Media3's version, run `scripts/build-ffmpeg-decoder.sh` to rebuild the FFmpeg decoder that matches it.
+- After changing how streams open or close, change channels quickly with `scripts/demo-provider.py --live-ts
+  --one-connection`, which refuses a stream while another is open, as most providers do, and logs each refusal.
 
 ## Screenshots
 

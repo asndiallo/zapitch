@@ -13,6 +13,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   than up to a minute, and no player holds more than 40 MB of video, so 4K channels don't run a TV out of memory.
 - A stream this TV can't play says so, and a channel moves on to its next quality at once instead of retrying the
   same one for 15 seconds.
+- Changing channels quickly no longer says another device may be using your connection: a channel connects only once
+  the last one has let go, and asks again if the provider hasn't noticed yet.
+- Changing channels quickly while live TV is kept for pausing no longer closes the app now and then.
 
 ## [0.7.0] - 2026-12-05
 
