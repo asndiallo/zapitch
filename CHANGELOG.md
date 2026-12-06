@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Players
+
+- Coming back to Zapitch after leaving it while something plays, a film or episode goes on where you left it rather
+  than where it started, and a channel asks the provider for a new link, since portal links work only once.
+
 ## [0.7.0] - 2026-12-05
 
 More like this, Recently added on Home, My list sorted your way, Live TV as tiles, and days in the guide.
