@@ -8,19 +8,15 @@ import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleCategoryKey
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.presentation.common.Operation
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
+import app.zapitch.presentation.common.searchAsTyped
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
-import kotlin.time.Duration.Companion.milliseconds
 
 public enum class TitleSearchScope { Category, All }
 
@@ -32,6 +28,8 @@ public data class TitleSearchUiState(
     val hasEverything: Boolean = true,
     val download: Operation = Operation.Idle,
     val searched: Boolean = false,
+    /** New words, or a new place to look, are being looked for, so nothing found for them is shown yet. */
+    val searching: Boolean = false,
 ) {
     val foundNothing: Boolean get() = searched && text.isNotBlank() && titles.isEmpty()
 }
@@ -50,17 +48,13 @@ public class TitleSearchViewModel(
 
     private val query = MutableStateFlow(Query())
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     private val found: Flow<TitleSearchUiState> =
-        query.transformLatest { current ->
-            if (current.text.isBlank()) {
-                emit(TitleSearchUiState(current.text, current.scope))
-            } else {
-                delay(TYPING_PAUSE)
-                emitAll(
-                    titles(current).map { TitleSearchUiState(current.text, current.scope, it, searched = true) },
-                )
-            }
+        query.searchAsTyped(
+            isBlank = { it.text.isBlank() },
+            empty = { TitleSearchUiState(it.text, it.scope) },
+            searching = { TitleSearchUiState(it.text, it.scope, searching = true) },
+        ) { current ->
+            titles(current).map { TitleSearchUiState(current.text, current.scope, it, searched = true) }
         }
 
     public val state: StateFlow<TitleSearchUiState> =
@@ -91,7 +85,6 @@ public class TitleSearchViewModel(
         }
 
     private companion object {
-        val TYPING_PAUSE = 250.milliseconds
         const val KEEP_MILLIS = 5_000L
     }
 }

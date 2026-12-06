@@ -20,23 +20,19 @@ import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.StationItem
 import app.zapitch.presentation.common.marked
+import app.zapitch.presentation.common.searchAsTyped
 import app.zapitch.presentation.guide.GuideNow
 import app.zapitch.presentation.ondemand.TitleDownloads
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 public data class SearchUiState(
     val text: String = "",
@@ -48,11 +44,13 @@ public data class SearchUiState(
     /** Kinds of which only opened categories can be searched. */
     val missing: Set<TitleKind> = emptySet(),
     val loading: Operation = Operation.Idle,
+    /** New words are being looked for, so nothing found for them is shown yet. */
+    val searching: Boolean = false,
 ) {
     val searchesEverything: Boolean get() = missing.isEmpty()
 
     val foundNothing: Boolean get() =
-        text.isNotBlank() && events.isEmpty() && titles.isEmpty() && stations.isEmpty() &&
+        !searching && text.isNotBlank() && events.isEmpty() && titles.isEmpty() && stations.isEmpty() &&
             programmes.isEmpty()
 }
 
@@ -76,26 +74,23 @@ public class SearchViewModel(
         val titles: List<Title> = emptyList(),
         val stations: List<Station> = emptyList(),
         val programmes: List<FoundProgramme> = emptyList(),
+        val searching: Boolean = false,
     )
 
     private val text = MutableStateFlow("")
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     private val found: Flow<Found> =
-        text.transformLatest { current ->
-            if (current.isBlank()) {
-                emit(Found(current))
-            } else {
-                delay(TYPING_PAUSE)
-                emitAll(
-                    combine(
-                        titles.search(current, TitleKind.entries.toSet()),
-                        observeStations(ChannelQuery.Search(current)),
-                        flow { emit(programmes.find(current)) },
-                    ) { titles, stations, programmes ->
-                        Found(current, titles, stations, programmes)
-                    },
-                )
+        text.searchAsTyped(
+            isBlank = String::isBlank,
+            empty = ::Found,
+            searching = { Found(it, searching = true) },
+        ) { current ->
+            combine(
+                titles.search(current, TitleKind.entries.toSet()),
+                observeStations(ChannelQuery.Search(current)),
+                flow { emit(programmes.find(current)) },
+            ) { titles, stations, programmes ->
+                Found(current, titles, stations, programmes)
             }
         }
 
@@ -108,10 +103,11 @@ public class SearchViewModel(
         ) { found, all, favorites, set ->
             SearchUiState(
                 found.text,
-                eventsFor(found.text, all),
+                if (found.searching) emptyList() else eventsFor(found.text, all),
                 found.titles,
                 found.stations.marked(favorites),
                 found.programmes.map { it.copy(reminded = set.reminderOf(it) != null) },
+                searching = found.searching,
             )
         }
 
@@ -211,7 +207,6 @@ public class SearchViewModel(
     }
 
     private companion object {
-        val TYPING_PAUSE = 250.milliseconds
         const val MAX_EVENTS = 20
         const val KEEP_MILLIS = 5_000L
     }

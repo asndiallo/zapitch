@@ -479,6 +479,28 @@ internal class OnDemandTest : ViewModelTest() {
         }
 
     @Test
+    fun newWordsClearWhatWasFoundAndSayASearchIsRunningUntilItEnds() =
+        test {
+            val viewModel = finder()
+            viewModel.search("Title 1")
+            advanceTimeBy(300)
+            assertEquals(listOf(1L, 11L), viewModel.found())
+            viewModel.search("Title 12")
+            runCurrent()
+            assertEquals(true, viewModel.state.value.searching)
+            assertEquals(emptyList(), viewModel.found())
+            assertEquals(false, viewModel.state.value.foundNothing)
+            advanceTimeBy(300)
+            assertEquals(false, viewModel.state.value.searching)
+            viewModel.searchIn(TitleSearchScope.All)
+            runCurrent()
+            // Looking somewhere else is a new search too.
+            assertEquals(true, viewModel.state.value.searching)
+            advanceTimeBy(300)
+            assertEquals(listOf(12L), viewModel.found())
+        }
+
+    @Test
     fun downloadsOnlyItsKindOnceAndOutlivesTheScreen() =
         test {
             val viewModel = finder()
