@@ -28,7 +28,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - What's on now and later, by favorites or country, and what's on now in lists and the player.
 - A line at the time now, and days to jump to: today, tomorrow and the day after, at the same time of day.
 - Reminders: pick a later programme, and a card offers its channel when it starts, over whatever is on screen.
-- Search finds programmes by title: OK plays what's on now, or sets a reminder for what's later.
+- Search finds programmes by title, whatever the case or accents typed: OK plays what's on now, or sets a reminder
+  for what's later.
 - While a search runs, placeholders in the shape of its results take the place of the last ones.
 - More guides per source, by XMLTV address, to fill in channels the provider's guide lacks.
 

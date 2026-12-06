@@ -58,6 +58,7 @@ public class SqlSourceStore(
                 }
                 with(db.guideQueries) {
                     deleteProgrammes(source.value)
+                    deleteUnusedProgrammeTitles()
                     deleteGuide(source.value)
                 }
                 queries.deleteCatalogOf(source)

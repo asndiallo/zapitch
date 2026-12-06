@@ -1,5 +1,6 @@
 package app.zapitch.data
 
+import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.data.sql.SqlCatalogReader
@@ -192,12 +193,15 @@ class SqlStoresTest {
             )
             guide.finish(source, 5)
             val profile = newProfile(setOf(source))
-            val reader = SqlGuideReader(db, profile, io)
 
             suspend fun found(
                 text: String,
                 limit: Int = 10,
-            ) = reader.search(text, fromMillis = 10, limit).map { it.programme.title to it.channel.id }
+            ) = bothWays(profile) {
+                it.search(text, fromMillis = 10, limit).map { m ->
+                    m.programme.title to m.channel.id
+                }
+            }
             // Over by then, so left out; both of ESPN's qualities show it, and it's the soonest.
             assertEquals(
                 listOf(
@@ -225,6 +229,62 @@ class SqlStoresTest {
                 SqlGuideReader(db, newProfile(setOf(sources.create("T"))), io).search("league", 0, 10),
             )
         }
+
+    @Test
+    fun programmeSearchIgnoresCaseAndAccentsAndForgetsTitlesNoLongerInTheGuide() =
+        runTest {
+            val source = sources.create("S")
+            writer.replace(source, categories, listOf(channel(1, "TF1", "20").copy(guideId = "tf1")), atEpochMillis = 5)
+            val guide = SqlGuideWriter(db, io)
+
+            suspend fun load(vararg titles: String) {
+                guide.begin(source)
+                guide.add(
+                    source,
+                    titles.mapIndexed { index, title ->
+                        CatalogProgramme("tf1", Programme(title, null, 20L + index * 10, 30L + index * 10))
+                    },
+                )
+                guide.finish(source, 5)
+            }
+            load("Été Indien", "POKÉMON", "Le Journal", "le journal")
+            val profile = newProfile(setOf(source))
+
+            suspend fun found(text: String) =
+                bothWays(profile) { it.search(text, fromMillis = 10, limit = 10).map { m -> m.programme.title } }
+            assertEquals(listOf("Été Indien"), found("ete"))
+            assertEquals(listOf("Été Indien"), found("ÉTÉ indien"))
+            assertEquals(listOf("POKÉMON"), found("pokemon"))
+            assertEquals(listOf("Le Journal", "le journal"), found("JOURNAL"))
+            // Words are found in the order typed, with anything between.
+            assertEquals(listOf("Le Journal", "le journal"), found("le jou"))
+            assertEquals(emptyList(), found("journal le"))
+            assertEquals(3L, titlesKept())
+
+            load("Le Journal")
+            assertEquals(emptyList(), found("pokemon"))
+            assertEquals(1L, titlesKept())
+            sources.remove(source)
+            assertEquals(0L, titlesKept())
+        }
+
+    /** What both ways of searching the guide find, which must be the same: by title, and among the next hours. */
+    private suspend fun <T> bothWays(
+        profile: ProfileId,
+        search: suspend (SqlGuideReader) -> T,
+    ): T =
+        listOf(SqlGuideReader(db, profile, io), SqlGuideReader(db, profile, io, manyMatches = 0))
+            .map { search(it) }
+            .distinct()
+            .single()
+
+    private fun titlesKept(): Long =
+        driver
+            .executeQuery(null, "SELECT count(*) FROM programmeTitle", { cursor ->
+                cursor.next()
+                QueryResult.Value(cursor.getLong(0))
+            }, 0)
+            .value ?: 0
 
     @Test
     fun aPinAndKidsAreKeptTogetherAndRemovingTheProfileTakesThem() =

@@ -32,6 +32,9 @@ CREATE TABLE channel (
 
 CREATE INDEX channelByStem ON channel(sourceId, stem);
 
+-- A programme's channels, for search, which starts from programmes.
+CREATE INDEX channelByGuide ON channel(sourceId, guideId);
+
 CREATE TABLE channelCategory (
   sourceId INTEGER NOT NULL,
   categoryId TEXT NOT NULL,

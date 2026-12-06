@@ -6,9 +6,22 @@ CREATE TABLE programme (
   startAt INTEGER NOT NULL,
   endAt INTEGER NOT NULL,
   title TEXT NOT NULL,
+  -- The id of its title as searched, in programmeTitle.
+  titleId INTEGER NOT NULL,
   description TEXT,
   PRIMARY KEY (sourceId, version, guideId, startAt)
 ) WITHOUT ROWID;
+
+-- Search finds titles first, then their programmes.
+CREATE INDEX programmeByTitle ON programme(titleId);
+
+-- Each title once, as FoldedText searches it. Guides repeat a title about five times, so search reads a fifth as much,
+-- and a narrow row. Ids follow the order titles first come, so a guide loads into the end of this table and of
+-- programmeByTitle rather than all over them: random ids made loading a guide twice as slow.
+CREATE TABLE programmeTitle (
+  id INTEGER NOT NULL PRIMARY KEY,
+  folded TEXT NOT NULL
+);
 
 CREATE TABLE guide (
   sourceId INTEGER NOT NULL PRIMARY KEY,
@@ -26,7 +39,17 @@ wantedIds:
 SELECT DISTINCT guideId FROM channel WHERE sourceId = ? AND guideId IS NOT NULL;
 
 addProgramme:
-INSERT OR REPLACE INTO programme VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO programme VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+addProgrammeTitle:
+INSERT INTO programmeTitle VALUES (?, ?);
+
+lastProgrammeTitle:
+SELECT ifnull(max(id), 0) FROM programmeTitle;
+
+-- Once a guide is loaded or removed. The index on programme makes each title one lookup.
+deleteUnusedProgrammeTitles:
+DELETE FROM programmeTitle WHERE NOT EXISTS (SELECT 1 FROM programme WHERE programme.titleId = programmeTitle.id);
 
 setGuide:
 INSERT OR REPLACE INTO guide VALUES (?, ?, ?);
@@ -90,17 +113,55 @@ WHERE channel.guideId IS NOT NULL
   )
 ORDER BY channel.position;
 
--- Reads every programme that hasn't ended. Titles are searched within, which no index helps with, and an index of every
--- word would slow each guide load by about as long as it saves on every search.
-searchProgrammes:
+-- How many programmes have a title that matches, counted no further than :max. Reads only the index, so it's cheap, and
+-- tells which of the two searches below is quicker.
+countMatches:
+SELECT count(*) FROM (
+  SELECT 1 FROM programmeTitle
+  CROSS JOIN programme ON programme.titleId = programmeTitle.id
+  WHERE instr(programmeTitle.folded, :word) > 0 AND programmeTitle.folded LIKE :pattern ESCAPE '\'
+  LIMIT :max
+);
+
+-- For words few programmes have: each different title is searched once, then its programmes are read by the index.
+-- CROSS JOIN keeps that order on every SQLite a TV may have. The longest word rules out most titles cheaply; the
+-- pattern then checks the words are in order.
+searchByTitle:
+SELECT channel.sourceId, channel.id, programme.startAt, programme.endAt, programme.title, programme.description
+FROM programmeTitle
+CROSS JOIN programme ON programme.titleId = programmeTitle.id
+CROSS JOIN guide ON guide.sourceId = programme.sourceId AND guide.version = programme.version
+CROSS JOIN profileSource ON profileSource.sourceId = programme.sourceId AND profileSource.profileId = :profileId
+CROSS JOIN channel ON channel.sourceId = programme.sourceId AND channel.guideId = programme.guideId
+WHERE instr(programmeTitle.folded, :word) > 0
+  AND programmeTitle.folded LIKE :pattern ESCAPE '\'
+  AND programme.endAt > :fromMillis
+  AND EXISTS (
+    SELECT 1 FROM channelCategory
+    JOIN visibleCategory
+      ON visibleCategory.sourceId = channelCategory.sourceId AND visibleCategory.id = channelCategory.categoryId
+    WHERE channelCategory.sourceId = channel.sourceId AND channelCategory.channelId = channel.id
+      AND visibleCategory.profileId = :profileId
+  )
+ORDER BY programme.startAt, channel.position
+LIMIT :max;
+
+-- For words many programmes have, where reading each by the index would be slower than reading them all: reads each
+-- channel's programmes that start before :toMillis, in the order they're kept, and keeps those whose title matches.
+-- The "+" keeps the index out of it.
+searchSoon:
 SELECT channel.sourceId, channel.id, programme.startAt, programme.endAt, programme.title, programme.description
 FROM profileSource
-JOIN guide ON guide.sourceId = profileSource.sourceId
-JOIN programme ON programme.sourceId = guide.sourceId AND programme.version = guide.version
-JOIN channel ON channel.sourceId = programme.sourceId AND channel.guideId = programme.guideId
+CROSS JOIN guide ON guide.sourceId = profileSource.sourceId
+CROSS JOIN channel ON channel.sourceId = guide.sourceId
+CROSS JOIN programme
+  ON programme.sourceId = channel.sourceId AND programme.version = guide.version AND programme.guideId = channel.guideId
 WHERE profileSource.profileId = :profileId
+  AND programme.startAt < :toMillis
   AND programme.endAt > :fromMillis
-  AND programme.title LIKE :pattern ESCAPE '\'
+  AND +programme.titleId IN (
+    SELECT id FROM programmeTitle WHERE instr(folded, :word) > 0 AND folded LIKE :pattern ESCAPE '\'
+  )
   AND EXISTS (
     SELECT 1 FROM channelCategory
     JOIN visibleCategory
