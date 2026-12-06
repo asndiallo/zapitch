@@ -28,6 +28,7 @@ import app.zapitch.tv.ui.component.OperationMessage
 import app.zapitch.tv.ui.component.PlaceTitle
 import app.zapitch.tv.ui.component.PlaceholderPosters
 import app.zapitch.tv.ui.component.PlaceholderRows
+import app.zapitch.tv.ui.component.PlaceholderSegments
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.component.TvRow
@@ -49,7 +50,11 @@ fun TitleBrowser(
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PlaceTitle(title)
         if (state.loading == Operation.Done && state.groups.isEmpty()) SoftText(stringResource(R.string.no_titles))
-        Segments("group", state.groups, state.group, label = { it }, onSelect = onGroup)
+        if (state.groups.isEmpty() && state.loading == Operation.Running) {
+            PlaceholderSegments()
+        } else {
+            Segments("group", state.groups, state.group, label = { it }, onSelect = onGroup)
+        }
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SearchRow(state, onSearch)

@@ -31,6 +31,7 @@ import app.zapitch.presentation.browse.ChannelBrowserUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.HintedAction
 import app.zapitch.tv.ui.component.PlaceholderRows
+import app.zapitch.tv.ui.component.PlaceholderSegments
 import app.zapitch.tv.ui.component.PlaceholderTiles
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.SoftText
@@ -98,7 +99,13 @@ private fun Groups(
 ) {
     var hint by remember { mutableStateOf<String?>(null) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { Segments("group", state.groups, state.group, label = { it }, onSelect = onGroup) }
+        Box(Modifier.weight(1f)) {
+            if (state.loaded) {
+                Segments("group", state.groups, state.group, label = { it }, onSelect = onGroup)
+            } else {
+                PlaceholderSegments()
+            }
+        }
         hint?.let { SoftText(it) }
         if (state.groups.isNotEmpty()) {
             val tiles = state.view == ChannelView.Tiles
