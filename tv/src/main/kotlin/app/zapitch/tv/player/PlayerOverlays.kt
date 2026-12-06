@@ -253,4 +253,5 @@ private val PlaybackFailure.message: Int
             PlaybackFailure.ServerError -> R.string.failure_server
             PlaybackFailure.Interrupted -> R.string.failure_interrupted
             PlaybackFailure.Unplayable -> R.string.failure_unplayable
+            PlaybackFailure.NotVideo -> R.string.failure_not_video
         }

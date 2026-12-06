@@ -16,8 +16,8 @@ sound is shared with other apps.
   than where it started, and a channel asks the provider for a new link, since portal links work only once.
 - Players use far less memory: live TV caught up after a pause reads a few seconds ahead of what the TV keeps rather
   than up to a minute, and no player holds more than 40 MB of video, so 4K channels don't run a TV out of memory.
-- A stream this TV can't play says so, and a channel moves on to its next quality at once instead of retrying the
-  same one for 15 seconds.
+- A stream this TV can't play says so, and so does a channel the provider sends no video for, as many do while it's
+  down. Either way a channel moves on to its next quality at once instead of retrying the same one for 15 seconds.
 - Changing channels quickly no longer says another device may be using your connection: a channel connects only once
   the last one has let go, and asks again if the provider hasn't noticed yet.
 - Changing channels quickly while live TV is kept for pausing no longer closes the app now and then.

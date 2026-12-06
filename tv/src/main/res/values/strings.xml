@@ -275,6 +275,7 @@
     <string name="failure_server">The provider had a problem with this stream.</string>
     <string name="failure_interrupted">The stream stopped responding.</string>
     <string name="failure_unplayable">This TV can\'t play this stream.</string>
+    <string name="failure_not_video">The provider isn\'t sending video for this right now.</string>
 
     <string name="error_address">That server address isn\'t valid.</string>
     <string name="error_login">The provider rejected these details.</string>

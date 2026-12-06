@@ -327,6 +327,20 @@ internal class PlayerViewModelTest : ViewModelTest() {
         }
 
     @Test
+    fun aQualityThatSendsNoVideoMovesOnToAnother() =
+        test {
+            val viewModel = viewModel(firstId = 1, from = grouped)
+            advanceUntilIdle()
+            viewModel.onFailed(PlaybackFailure.NotVideo)
+            advanceUntilIdle()
+            assertEquals(
+                testKey(2),
+                viewModel.state.value.channel
+                    ?.key,
+            )
+        }
+
+    @Test
     fun aRefusalDoesNotTryOtherQualities() =
         test {
             val viewModel = viewModel(firstId = 1, from = grouped)
