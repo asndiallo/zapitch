@@ -46,15 +46,21 @@ fun SettingsPlace(
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PlaceTitle(stringResource(R.string.settings))
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            val shown = remember { FocusRequester() }
             LazyColumn(
-                Modifier.width(230.dp).focusRestorer(),
+                // Back from another screen there's no topic to return to: the one whose settings are open, not the
+                // one level with the setting the user was on.
+                Modifier.width(230.dp).focusRestorer(shown),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items(SettingsTopic.entries, key = { it.name }) { entry ->
                     TvRow(
                         title = stringResource(entry.label),
                         onClick = { onTopic(entry) },
-                        modifier = Modifier.rememberFocus("topic/$entry"),
+                        modifier =
+                            Modifier
+                                .rememberFocus("topic/$entry")
+                                .then(if (entry == topic) Modifier.focusRequester(shown) else Modifier),
                         selected = entry == topic,
                     )
                 }

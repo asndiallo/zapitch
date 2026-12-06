@@ -21,6 +21,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Zapitch shares the sound: it goes quiet while another app speaks, and pauses when another app plays or headphones
   are unplugged.
 
+### Fixed
+
+- Back in Settings after adding or editing something, Left returns to the topic you were in rather than the one
+  beside it.
+
 ## [0.7.0] - 2026-12-05
 
 More like this, Recently added on Home, My list sorted your way, Live TV as tiles, and days in the guide.

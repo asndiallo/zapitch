@@ -5,6 +5,8 @@ import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsSelected
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.tv.material3.Text
 import app.zapitch.domain.model.AppRelease
 import app.zapitch.domain.model.Category
 import app.zapitch.domain.model.CategoryGroup
@@ -1005,5 +1008,35 @@ class PlacesTest : RemoteTest() {
         assertFocused("Edit")
         press(listOf(up))
         assertFocused("Add source")
+    }
+
+    @Test
+    fun leftAfterComingBackToASettingReturnsToItsTopic() {
+        var away by mutableStateOf(false)
+        show {
+            // As navigation does: the screen leaves while another is open, and is built again from what it saved.
+            val saved = rememberSaveableStateHolder()
+            if (away) {
+                Text("Editor")
+            } else {
+                saved.SaveableStateProvider("settings") {
+                    ShellScreen(Place.Settings, profile, inFront = true, {}, {}) {
+                        SettingsPlace(SettingsTopic.Profiles, {}) {
+                            ProfilesPane(listOf(profile), {}, { away = true })
+                        }
+                    }
+                }
+            }
+        }
+        val add = compose.activity.getString(R.string.add_profile)
+        press(listOf(right, down))
+        assertFocused(add)
+        press(listOf(ok))
+        compose.waitForIdle()
+        away = false
+        assertFocused(add)
+        // It's level with another topic, but Left goes back to the one it belongs to.
+        press(listOf(left))
+        assertFocused("Profiles")
     }
 }
