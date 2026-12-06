@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.zapitch.tv.player.PlayerTracks
 import app.zapitch.tv.player.TrackChoice
+import app.zapitch.tv.player.soundLayout
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +43,24 @@ class TrackChoiceTest {
     }
 
     private fun PlayerTracks.selectedSound() = audio.single { it.selected }.label.substringBefore(" ")
+
+    @Test
+    fun aSoundsLayoutIsNamedInTheAppsOwnWords() {
+        lateinit var player: ExoPlayer
+        lateinit var choice: TrackChoice
+        onMain {
+            player = ExoPlayer.Builder(context).build()
+            choice = TrackChoice(player)
+            player.setMediaItem(clip("languages-a.ts"))
+            player.prepare()
+        }
+        val english = choice.awaitSound().audio.first { it.language?.startsWith("en") == true }
+        onMain { player.release() }
+        // Mono sound: the name comes from strings.xml, so it's translated with the rest.
+        assertEquals("English", english.label)
+        assertEquals(context.getString(R.string.sound_mono), context.getString(soundLayout(english.channels)!!))
+        assertEquals("Mono", context.getString(soundLayout(1)!!))
+    }
 
     @Test
     fun aChosenLanguageCarriesOnToTheNextChannel() {

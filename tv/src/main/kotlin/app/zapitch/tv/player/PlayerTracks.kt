@@ -12,10 +12,13 @@ data class PlayerTrack(
     val type: Int,
     val group: TrackGroup,
     val index: Int,
+    /** Its language and the stream's own name for it, as far as the stream says. */
     val label: String,
     val selected: Boolean,
     /** An IETF tag, if the stream says. */
     val language: String? = null,
+    /** Its sound channels, or [Format.NO_VALUE]: named on screen, in the user's words. */
+    val channels: Int = Format.NO_VALUE,
 )
 
 /** The audio and subtitles of a file that this device can play. */
@@ -51,6 +54,7 @@ data class PlayerTracks(
                         label = label(format),
                         selected = group.isTrackSelected(index),
                         language = format.language?.takeIf { it != C.LANGUAGE_UNDETERMINED },
+                        channels = format.channelCount,
                     )
                 }
             }
@@ -62,18 +66,10 @@ data class PlayerTracks(
                 listOfNotNull(
                     language?.let { Locale.forLanguageTag(it).displayLanguage },
                     format.label,
-                    channels(format.channelCount),
                 )
-            return parts.distinct().joinToString("  ·  ")
+            return parts.distinct().joinToString(SEPARATOR)
         }
 
-        private fun channels(count: Int): String? =
-            when (count) {
-                1 -> "Mono"
-                2 -> "Stereo"
-                6 -> "5.1"
-                8 -> "7.1"
-                else -> null
-            }
+        const val SEPARATOR = "  ·  "
     }
 }

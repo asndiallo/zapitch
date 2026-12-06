@@ -95,6 +95,10 @@
     <string name="audio">Audio</string>
     <string name="subtitles">Subtitles</string>
     <string name="unnamed_track">Unnamed</string>
+    <string name="sound_mono">Mono</string>
+    <string name="sound_stereo">Stereo</string>
+    <string name="sound_5_1">5.1</string>
+    <string name="sound_7_1">7.1</string>
     <string name="audio_unsupported">This TV can\'t play this file\'s sound.</string>
     <string name="all_movies">All movies</string>
     <string name="all_shows">All shows</string>
