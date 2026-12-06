@@ -38,6 +38,9 @@ CREATE TABLE title (
 -- Newest first without reading every title. Only dated titles, which are those of the last months, so it stays small.
 CREATE INDEX newestTitle ON title(addedAt) WHERE addedAt IS NOT NULL;
 
+-- Search's order, shortest names first, so it stops once it has enough rather than sorting every title that matches.
+CREATE INDEX titleByName ON title(length(name), name);
+
 CREATE TABLE titleInCategory (
   sourceId INTEGER NOT NULL,
   kind TEXT NOT NULL,
@@ -210,11 +213,12 @@ WHERE titleInCategory.sourceId = ? AND titleInCategory.kind = ? AND titleInCateg
 ORDER BY titleInCategory.position;
 
 -- A title shows when one of its categories does. One without any shows while its source hides nothing. Names are
--- matched first, so whether a title shows is asked only of those that match, not of every title.
+-- matched first, so whether a title shows is asked only of those that match, not of every title. Titles come in
+-- titleByName's order, so it stops at :max; CROSS JOIN keeps that order on every SQLite a TV may have.
 searchTitles:
-SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM profileSource
-JOIN title ON title.sourceId = profileSource.sourceId
-WHERE profileSource.profileId = :profileId AND title.kind IN :kinds AND title.name LIKE :pattern ESCAPE '\'
+SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM title
+CROSS JOIN profileSource ON profileSource.sourceId = title.sourceId AND profileSource.profileId = :profileId
+WHERE title.kind IN :kinds AND title.name LIKE :pattern ESCAPE '\'
   AND EXISTS (
     SELECT 1 FROM visibleTitle
     WHERE visibleTitle.profileId = :profileId AND visibleTitle.sourceId = title.sourceId

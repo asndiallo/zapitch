@@ -182,11 +182,11 @@ JOIN channel ON channel.sourceId = channelCategory.sourceId AND channel.id = cha
 WHERE channelCategory.sourceId = :sourceId AND channelCategory.categoryId = :categoryId
 ORDER BY channel.position;
 
+-- Channels come in channelByName's order, so it stops at :max; CROSS JOIN keeps that order on every SQLite a TV may have.
 searchChannels:
-SELECT channel.* FROM profileSource
-JOIN channel ON channel.sourceId = profileSource.sourceId
-WHERE profileSource.profileId = :profileId
-  AND channel.name LIKE :pattern ESCAPE '\'
+SELECT channel.* FROM channel
+CROSS JOIN profileSource ON profileSource.sourceId = channel.sourceId AND profileSource.profileId = :profileId
+WHERE channel.name LIKE :pattern ESCAPE '\'
   AND EXISTS (
     SELECT 1 FROM channelCategory
     JOIN visibleCategory

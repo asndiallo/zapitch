@@ -1,0 +1,4 @@
+-- Search reads channels, films and shows in the order it shows them, and stops once it has enough.
+CREATE INDEX channelByName ON channel(name);
+
+CREATE INDEX titleByName ON title(length(name), name);

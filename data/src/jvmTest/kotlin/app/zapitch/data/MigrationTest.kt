@@ -302,6 +302,46 @@ class MigrationTest {
         }
 
     @Test
+    fun version16FindsTheSameChannelsAndFilmsInTheSameOrder() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile (id, name, color) VALUES (6, 'P', 'Sky')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO selectedGroup VALUES (6, 4, 'EN')",
+                    "INSERT INTO category VALUES (4, '1', 'EN| NEWS', 'EN', 0)",
+                    "INSERT INTO category VALUES (4, '2', 'FR| INFO', 'FR', 1)",
+                    "INSERT INTO channel (sourceId, id, name, archiveDays, streamRef, position) VALUES (4, 1, 'Zebra', 0, '1', 0)",
+                    "INSERT INTO channel (sourceId, id, name, archiveDays, streamRef, position) VALUES (4, 2, 'Arte', 0, '2', 1)",
+                    "INSERT INTO channel (sourceId, id, name, archiveDays, streamRef, position) VALUES (4, 3, 'Antenne', 0, '3', 2)",
+                    "INSERT INTO channel (sourceId, id, name, archiveDays, streamRef, position) " +
+                        "VALUES (4, 4, 'Al Jazeera', 0, '4', 3)",
+                    "INSERT INTO channelCategory VALUES (4, '1', 1)",
+                    "INSERT INTO channelCategory VALUES (4, '1', 2)",
+                    "INSERT INTO channelCategory VALUES (4, '2', 3)",
+                    "INSERT INTO channelCategory VALUES (4, '1', 4)",
+                    "INSERT INTO titleCategory VALUES (4, 'Movie', 'A', 'EN| A', 'EN', 0, 0)",
+                    "INSERT INTO titleCategory VALUES (4, 'Movie', 'B', 'FR| B', 'FR', 1, 0)",
+                    "INSERT INTO title (sourceId, kind, id, name, quality, extension) VALUES (4, 'Movie', 1, 'Avatar', '', 'mkv')",
+                    "INSERT INTO title (sourceId, kind, id, name, quality, extension) VALUES (4, 'Movie', 2, 'Alien', '', 'mkv')",
+                    "INSERT INTO title (sourceId, kind, id, name, quality, extension) VALUES (4, 'Movie', 3, 'Heat', '', 'mkv')",
+                    "INSERT INTO title (sourceId, kind, id, name, quality, extension) VALUES (4, 'Movie', 4, 'Amour', '', 'mkv')",
+                    "INSERT INTO titleInCategory VALUES (4, 'Movie', 'A', 1, 0)",
+                    "INSERT INTO titleInCategory VALUES (4, 'Movie', 'A', 2, 1)",
+                    "INSERT INTO titleInCategory VALUES (4, 'Movie', 'A', 3, 2)",
+                    "INSERT INTO titleInCategory VALUES (4, 'Movie', 'B', 4, 0)",
+                    from = 16,
+                )
+            val profile = ProfileId(6)
+
+            val channels = SqlCatalogReader(db, profile, io).channels(ChannelQuery.Search("a")).first()
+            assertEquals(listOf("Al Jazeera", "Arte", "Zebra"), channels.map { it.name })
+            val films = SqlTitleReader(db, profile, io).search("a", setOf(TitleKind.Movie)).first()
+            assertEquals(listOf("Heat", "Alien", "Avatar"), films.map { it.name })
+        }
+
+    @Test
     fun version14KeepsTheGuideFindableAndFoldsAccentsOnceItLoadsAgain() =
         runTest {
             val db =

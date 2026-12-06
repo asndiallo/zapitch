@@ -35,6 +35,10 @@ CREATE INDEX channelByStem ON channel(sourceId, stem);
 -- A programme's channels, for search, which starts from programmes.
 CREATE INDEX channelByGuide ON channel(sourceId, guideId);
 
+-- Search reads names in the order it shows them, so it stops once it has enough rather than sorting every channel that
+-- matches: a single letter matches nearly all of them.
+CREATE INDEX channelByName ON channel(name);
+
 CREATE TABLE channelCategory (
   sourceId INTEGER NOT NULL,
   categoryId TEXT NOT NULL,
