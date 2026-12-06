@@ -72,6 +72,13 @@ abstract class RemoteTest {
         compose.onNode(isFocused() and named).assertIsFocused()
     }
 
+    /** Waits for what's shown only after a moment, such as placeholders. */
+    protected fun awaitDescribed(text: String) {
+        compose.waitUntil(
+            WAIT_MILLIS,
+        ) { compose.onAllNodes(hasContentDescription(text)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     protected fun key(id: Long) = ChannelKey(SourceId(1), id)
 
     protected fun channel(id: Long) = Channel(key(id), "Channel $id", null, null, 0, StreamSpec(""))

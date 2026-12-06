@@ -249,6 +249,35 @@ class PlacesTest : RemoteTest() {
     }
 
     @Test
+    fun liveTvShowsPlaceholdersForChannelsStillLoadingAndKeepsFocusOnTheCategory() {
+        val categories = listOf("News", "Kids").map { Category(CategoryKey(SourceId(1), it), it, "US") }
+        val ready = ChannelBrowserUiState(true, listOf("US"), "US", categories, categories.first().key, stations(3))
+        var state by mutableStateOf(ready)
+        showIn(Place.LiveTv) {
+            ChannelBrowser(
+                state,
+                lastPlayed = null,
+                onGroup = {},
+                onCategory = {
+                    events += it.name
+                    state = ready.copy(category = it.key, stations = emptyList(), loadingStations = true)
+                },
+                onPlay = { _, station -> events += station.name },
+                onToggleFavorite = {},
+            )
+        }
+        press(listOf(down, down, ok))
+        assertEquals(listOf("Kids"), events)
+        // Placeholders appear only once loading takes a moment, and never take focus from the category.
+        awaitDescribed("Loading channels…")
+        assertFocused("Kids")
+        state = ready.copy(category = categories.last().key)
+        compose.onNodeWithContentDescription("Loading channels…").assertDoesNotExist()
+        press(listOf(right, ok))
+        assertEquals(true, events.last().startsWith("Channel"))
+    }
+
+    @Test
     fun liveTvSwitchesToTilesAndKeepsTheWayAround() {
         val categories = listOf("News", "Kids").map { Category(CategoryKey(SourceId(1), it), it, "US") }
         var view by mutableStateOf(ChannelView.List)
@@ -362,7 +391,7 @@ class PlacesTest : RemoteTest() {
                 onToggleFavorite = {},
             )
         }
-        compose.onNodeWithContentDescription("Searching").assertExists()
+        awaitDescribed("Searching")
         compose.onNodeWithText("Nothing found", substring = true).assertDoesNotExist()
         press(listOf(down))
         // The field keeps focus: placeholders can't take it.

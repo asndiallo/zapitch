@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -29,8 +35,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val PULSE_MILLIS = 900
+private const val APPEAR_MILLIS = 150
 private const val FAINT = 0.06f
 private const val BRIGHT = 0.14f
 
@@ -59,14 +68,28 @@ internal fun Modifier.placeholder(
         drawRoundRect(Color.White.copy(alpha = pulse.value), cornerRadius = CornerRadius(corner.toPx()))
     }
 
-/** Rows like [TvRow]'s, with a picture of [picture] on the left, while what [label] says is happening. */
+/**
+ * Shows [content] only once a wait has lasted [APPEAR_MILLIS]: most reads end sooner, and a grey flash would be worse
+ * than the moment of nothing it replaces.
+ */
+@Composable
+private fun AfterAMoment(content: @Composable () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(APPEAR_MILLIS.milliseconds)
+        shown = true
+    }
+    if (shown) content()
+}
+
+/** Rows like [TvRow]'s, with a picture of [picture] on the left unless null, while what [label] says is happening. */
 @Composable
 internal fun PlaceholderRows(
     label: String,
     modifier: Modifier = Modifier,
     count: Int = 5,
-    picture: DpSize = DpSize(32.dp, 32.dp),
-) {
+    picture: DpSize? = DpSize(32.dp, 32.dp),
+) = AfterAMoment {
     val pulse = rememberPlaceholderPulse()
     Column(modifier.semantics { contentDescription = label }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         repeat(count) { row ->
@@ -75,8 +98,46 @@ internal fun PlaceholderRows(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(picture).placeholder(pulse, corner = 4.dp))
-                Box(Modifier.fillMaxWidth(WIDTHS[row % WIDTHS.size]).height(18.dp).placeholder(pulse))
+                picture?.let { Box(Modifier.size(it).placeholder(pulse, corner = 4.dp)) }
+                Box(
+                    Modifier
+                        .fillMaxWidth(
+                            WIDTHS[row % WIDTHS.size] +
+                                if (picture ==
+                                    null
+                                ) {
+                                    0.3f
+                                } else {
+                                    0f
+                                },
+                        ).height(18.dp)
+                        .placeholder(pulse),
+                )
+            }
+        }
+    }
+}
+
+/** Cards like [StationTiles]', at least [minWidth] wide and as many as fit across, while what [label] says is happening. */
+@Composable
+internal fun PlaceholderTiles(
+    label: String,
+    modifier: Modifier = Modifier,
+    minWidth: Dp = 170.dp,
+    height: Dp = 100.dp,
+    rows: Int = 3,
+) = AfterAMoment {
+    val pulse = rememberPlaceholderPulse()
+    val gap = 14.dp
+    BoxWithConstraints(
+        modifier.padding(start = 6.dp, top = 8.dp, end = 6.dp).semantics { contentDescription = label },
+    ) {
+        val columns = maxOf(1, ((maxWidth + gap) / (minWidth + gap)).toInt())
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            repeat(rows) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(columns) { Box(Modifier.weight(1f).height(height).placeholder(pulse, corner = 10.dp)) }
+                }
             }
         }
     }
@@ -90,7 +151,7 @@ internal fun PlaceholderPosters(
     modifier: Modifier = Modifier,
     rows: Int = 2,
     padding: PaddingValues = PaddingValues(start = 6.dp, top = 8.dp, end = 6.dp),
-) {
+) = AfterAMoment {
     val pulse = rememberPlaceholderPulse()
     Column(
         modifier.padding(padding).semantics { contentDescription = label },

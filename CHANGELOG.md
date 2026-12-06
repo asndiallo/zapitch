@@ -10,6 +10,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - While a search runs, Search and the search in Movies and Shows show the shape of what's coming instead of what the
   last words found, so those results are never mistaken for the new ones.
 
+### Live TV
+
+- Countries and categories show at once, and a category's channels show their shape while they load, as a list or as
+  tiles. Placeholders appear only when loading takes more than a moment, so quick lists don't flash.
+
 ## [0.8.0] - 2026-12-05
 
 Steadier players: channels change without being refused, the remote's media keys and the assistant work, and the
