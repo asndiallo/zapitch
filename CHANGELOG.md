@@ -5,11 +5,6 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Search
-
-- Programmes in the guide are found several times faster in a large guide, and whatever the case or accents typed:
-  "pokemon" finds "Pokémon", and "ete" finds "ÉTÉ".
-
 ## [0.9.0] - 2026-12-05
 
 No more waiting on a blank or stale screen: Search, Live TV, Home, Movies and Shows show the shape of what's coming
@@ -17,6 +12,8 @@ while it loads.
 
 ### Search
 
+- Programmes in the guide are found several times faster in a large guide, and whatever the case or accents typed:
+  "pokemon" finds "Pokémon", and "ete" finds "ÉTÉ".
 - While a search runs, Search and the search in Movies and Shows show the shape of what's coming instead of what the
   last words found, so those results are never mistaken for the new ones.
 
