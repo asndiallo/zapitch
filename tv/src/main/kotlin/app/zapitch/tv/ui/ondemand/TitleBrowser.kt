@@ -26,6 +26,9 @@ import app.zapitch.presentation.ondemand.TitleBrowserUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.OperationMessage
 import app.zapitch.tv.ui.component.PlaceTitle
+import app.zapitch.tv.ui.component.PlaceholderPosters
+import app.zapitch.tv.ui.component.PlaceholderRows
+import app.zapitch.tv.ui.component.PlaceholderSegments
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.component.TvRow
@@ -47,16 +50,23 @@ fun TitleBrowser(
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PlaceTitle(title)
         if (state.loading == Operation.Done && state.groups.isEmpty()) SoftText(stringResource(R.string.no_titles))
-        Segments("group", state.groups, state.group, label = { it }, onSelect = onGroup)
+        if (state.groups.isEmpty() && state.loading == Operation.Running) {
+            PlaceholderSegments()
+        } else {
+            Segments("group", state.groups, state.group, label = { it }, onSelect = onGroup)
+        }
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SearchRow(state, onSearch)
                 Categories(state, onCategory)
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val loading = stringResource(R.string.loading_titles)
                 // Titles already there stay on screen while newer ones load.
-                if (state.titles.isEmpty() || state.loading is Operation.Failed) {
-                    OperationMessage(state.loading, running = stringResource(R.string.loading_titles))
+                when {
+                    state.titles.isNotEmpty() && state.loading !is Operation.Failed -> Unit
+                    state.loading == Operation.Running -> PlaceholderPosters(loading, COLUMNS)
+                    else -> OperationMessage(state.loading, running = loading)
                 }
                 TitleGrid(state.titles, state.category, COLUMNS, onOpen)
             }
@@ -84,6 +94,10 @@ private fun Categories(
     state: TitleBrowserUiState,
     onCategory: (TitleCategory) -> Unit,
 ) {
+    if (state.categories.isEmpty() && state.loading == Operation.Running) {
+        PlaceholderRows(stringResource(R.string.loading_titles), count = 6, picture = null)
+        return
+    }
     val list = rememberLazyListState()
     val memory = LocalFocusMemory.current
     LaunchedEffect(state.group) { if (!memory.restoring) list.scrollToItem(0) }

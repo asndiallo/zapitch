@@ -20,6 +20,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Home shows the shape of its rows until it has read them, and while the channels of an empty Home download, rather
   than a blank screen or the welcome to someone new.
 
+### Movies and shows
+
+- Movies and Shows show the shape of their categories and posters while they load, in place of "Loading…".
+
 ## [0.8.0] - 2026-12-05
 
 Steadier players: channels change without being refused, the remote's media keys and the assistant work, and the

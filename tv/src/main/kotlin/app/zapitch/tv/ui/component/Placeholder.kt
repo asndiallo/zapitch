@@ -146,6 +146,18 @@ internal fun PlaceholderTiles(
     }
 }
 
+/** A row of pills like [Segments]', holding its place so what's below doesn't move when the real one comes. */
+@Composable
+internal fun PlaceholderSegments(
+    modifier: Modifier = Modifier,
+    count: Int = 3,
+) = AfterAMoment {
+    val pulse = rememberPlaceholderPulse()
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(count) { Box(Modifier.size(56.dp, 32.dp).placeholder(pulse, corner = 16.dp)) }
+    }
+}
+
 /** Rows of cards like [CardRow]'s, each under a heading, while what [label] says is happening. */
 @Composable
 internal fun PlaceholderCardRows(
