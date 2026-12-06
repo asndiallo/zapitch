@@ -118,7 +118,13 @@ fun PlayerScreen(
         aside = panel
     }
 
-    PlayStream(player, state.stream, onReload, stop = { stop() }, open = { open(it.location) })
+    PlayStream(
+        player,
+        state.stream,
+        onReload,
+        stop = { stop() },
+        open = { open(it.location, state.station?.name.orEmpty()) },
+    )
     LaunchedEffect(state.channel?.key) { visible = true }
     LaunchedEffect(pause.paused) {
         // Paused, the controls stay, as they say how to carry on.
@@ -193,7 +199,8 @@ fun PlayerScreen(
                     if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) type(digit)
                     return@onPreviewKeyEvent true
                 }
-                if (key.keyCode in pauseKeys && pause.available) {
+                // Paused by another app, a channel without live pause still plays again on these keys.
+                if (key.keyCode in pauseKeys && (pause.available || pause.paused)) {
                     if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
                         when (key.keyCode) {
                             KeyEvent.KEYCODE_MEDIA_PAUSE -> player?.pause()

@@ -110,6 +110,8 @@ dependencies {
     implementation(libs.media3.dash)
     implementation(libs.media3.hls)
     implementation(libs.media3.ui)
+    // What the TV's own controls, the assistant and media keys outside the player screens act on.
+    implementation(libs.media3.session)
     implementation(libs.navigation3.runtime)
     implementation(libs.navigation3.ui)
     implementation(libs.sqldelight.android)
