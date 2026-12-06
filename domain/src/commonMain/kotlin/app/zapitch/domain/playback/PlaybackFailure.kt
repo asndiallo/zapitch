@@ -9,8 +9,14 @@ public enum class PlaybackFailure(
     ServerError(retryable = true),
     Interrupted(retryable = true),
 
-    /** This TV can't read or decode it. Asking again can't help, but another quality may play. */
+    /** This TV can't decode it. Asking again can't help, but another quality may play. */
     Unplayable(retryable = false),
+
+    /**
+     * The provider sent something that isn't video, as many do for a channel that's down. It's no use asking again
+     * at once, but another quality may play.
+     */
+    NotVideo(retryable = false),
     ;
 
     public companion object {
