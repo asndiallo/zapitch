@@ -349,6 +349,32 @@ class PlacesTest : RemoteTest() {
     }
 
     @Test
+    fun aSearchRunningShowsPlaceholdersThatFocusPassesOverThenWhatItFound() {
+        var state by mutableStateOf(SearchUiState("channel", searching = true))
+        showIn(Place.Search) {
+            SearchPlace(
+                state,
+                {},
+                onFixture = {},
+                onTitle = {},
+                onLoadEverything = {},
+                onPlay = { events += it.name },
+                onToggleFavorite = {},
+            )
+        }
+        compose.onNodeWithContentDescription("Searching").assertExists()
+        compose.onNodeWithText("Nothing found", substring = true).assertDoesNotExist()
+        press(listOf(down))
+        // The field keeps focus: placeholders can't take it.
+        assertFocused("channel")
+        state = SearchUiState("channel", stations = stations(1))
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Searching").assertDoesNotExist()
+        press(listOf(down, ok))
+        assertEquals(listOf("Channel 1"), events)
+    }
+
+    @Test
     fun programmesFoundSayWhenAndWhereAndAreReachable() {
         val now = System.currentTimeMillis()
         val station = stations(1).single().station

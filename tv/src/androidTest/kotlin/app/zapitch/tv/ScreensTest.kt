@@ -921,6 +921,35 @@ class ScreensTest : RemoteTest() {
     }
 
     @Test
+    fun aTitleSearchRunningShowsPlaceholderPostersThenWhatItFound() {
+        var state by mutableStateOf(TitleSearchUiState(text = "title", searching = true))
+        show {
+            TitleSearchScreen(
+                kind = TitleKind.Movie,
+                category = "Drama",
+                state = state,
+                onSearch = {},
+                onScope = {},
+                onDownload = {},
+                onOpen = { events += it.name },
+            )
+        }
+        compose.onNodeWithContentDescription("Searching").assertExists()
+        compose.onNodeWithText("Nothing found").assertDoesNotExist()
+        press(listOf(down, down))
+        // Placeholders can't take focus: it stays on the scopes above them.
+        assertFocused("All movies")
+        state =
+            TitleSearchUiState(
+                text = "title",
+                titles = listOf(Title(TitleKey(SourceId(1), TitleKind.Movie, 1), "Title 1")),
+            )
+        compose.onNodeWithContentDescription("Searching").assertDoesNotExist()
+        press(listOf(down, ok))
+        assertEquals(listOf("Title 1"), events)
+    }
+
+    @Test
     fun titleSearchGoesFromTextToScopeToDownloadToPosters() {
         val found = (1L..20L).map { Title(TitleKey(SourceId(1), TitleKind.Movie, it), "Title $it") }
         var state by mutableStateOf(TitleSearchUiState(titles = found, hasEverything = false))

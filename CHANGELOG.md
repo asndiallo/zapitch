@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Search
+
+- While a search runs, Search and the search in Movies and Shows show the shape of what's coming instead of what the
+  last words found, so those results are never mistaken for the new ones.
+
 ## [0.8.0] - 2026-12-05
 
 Steadier players: channels change without being refused, the remote's media keys and the assistant work, and the

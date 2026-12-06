@@ -1,0 +1,118 @@
+package app.zapitch.tv.ui.component
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+
+private const val PULSE_MILLIS = 900
+private const val FAINT = 0.06f
+private const val BRIGHT = 0.14f
+
+/** Text lengths that vary like real names, so the shapes read as rows and not as a pattern. */
+private val WIDTHS = floatArrayOf(0.42f, 0.3f, 0.36f, 0.24f, 0.33f, 0.4f)
+
+/**
+ * How light placeholders are now. One pulse for a whole screen, read only as they're drawn, so it redraws them without
+ * recomposing anything.
+ */
+@Composable
+internal fun rememberPlaceholderPulse(): State<Float> =
+    rememberInfiniteTransition(label = "placeholder").animateFloat(
+        initialValue = FAINT,
+        targetValue = BRIGHT,
+        animationSpec = infiniteRepeatable(tween(PULSE_MILLIS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse",
+    )
+
+/** The shape of something still to come, lit by [pulse]. */
+internal fun Modifier.placeholder(
+    pulse: State<Float>,
+    corner: Dp = 6.dp,
+): Modifier =
+    drawBehind {
+        drawRoundRect(Color.White.copy(alpha = pulse.value), cornerRadius = CornerRadius(corner.toPx()))
+    }
+
+/** Rows like [TvRow]'s, with a picture of [picture] on the left, while what [label] says is happening. */
+@Composable
+internal fun PlaceholderRows(
+    label: String,
+    modifier: Modifier = Modifier,
+    count: Int = 5,
+    picture: DpSize = DpSize(32.dp, 32.dp),
+) {
+    val pulse = rememberPlaceholderPulse()
+    Column(modifier.semantics { contentDescription = label }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        repeat(count) { row ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(picture).placeholder(pulse, corner = 4.dp))
+                Box(Modifier.fillMaxWidth(WIDTHS[row % WIDTHS.size]).height(18.dp).placeholder(pulse))
+            }
+        }
+    }
+}
+
+/** Posters like [TitleGrid]'s, [columns] to a row, while what [label] says is happening. */
+@Composable
+internal fun PlaceholderPosters(
+    label: String,
+    columns: Int,
+    modifier: Modifier = Modifier,
+    rows: Int = 2,
+    padding: PaddingValues = PaddingValues(start = 6.dp, top = 8.dp, end = 6.dp),
+) {
+    val pulse = rememberPlaceholderPulse()
+    Column(
+        modifier.padding(padding).semantics { contentDescription = label },
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        repeat(rows) { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                repeat(columns) { column ->
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(POSTER_RATIO).placeholder(pulse, corner = 8.dp))
+                        Spacer(Modifier.height(2.dp))
+                        Box(
+                            Modifier
+                                .fillMaxWidth(WIDTHS[(row * columns + column) % WIDTHS.size] + 0.4f)
+                                .height(14.dp)
+                                .placeholder(pulse),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val POSTER_RATIO = 2f / 3f
