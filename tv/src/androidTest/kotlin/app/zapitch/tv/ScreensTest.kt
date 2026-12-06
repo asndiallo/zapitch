@@ -42,6 +42,7 @@ import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleDetails
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
+import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.presentation.catchup.CatchUpUiState
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.UiError
@@ -66,7 +67,6 @@ import app.zapitch.presentation.sports.TeamChoice
 import app.zapitch.tv.player.LiveControls
 import app.zapitch.tv.player.LivePauseControls
 import app.zapitch.tv.player.LivePauseState
-import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.PlayerScreen
 import app.zapitch.tv.player.Sleep

@@ -1,14 +1,11 @@
 package app.zapitch.tv.player
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.ExoPlayer
@@ -19,7 +16,7 @@ import app.zapitch.domain.model.StreamHeaders
 import app.zapitch.domain.model.StreamLocation
 import app.zapitch.domain.playback.BufferPlan
 import app.zapitch.domain.playback.PlaybackFailure
-import app.zapitch.domain.playback.ReconnectPolicy
+import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.tv.player.timeshift.KeptExtractors
 import app.zapitch.tv.player.timeshift.TimeShiftDataSource
 import app.zapitch.tv.player.timeshift.TimeShiftRecorder
@@ -37,37 +34,32 @@ class LivePlayer(
     buffering: Buffering,
     private val livePause: LivePause,
     private val requestStream: () -> Unit,
-    private val reconnectPolicy: ReconnectPolicy = ReconnectPolicy(),
-) : Player.Listener {
-    private val handler = Handler(Looper.getMainLooper())
-    private var reconnecting = false
+) {
+    private val session =
+        PlaybackSession(
+            context,
+            loadControl(BufferPlan.streaming(buffering), local = BufferPlan.kept(buffering)),
+            requestStream,
+            // A live stream that ends has been dropped by the server.
+            onEnded = { recover(PlaybackFailure.Interrupted) },
+            onError = { this@LivePlayer.onError(it) },
+        )
     private var current: StreamLocation? = null
     private var triedAsHls = false
     private var recorder: TimeShiftRecorder? = null
 
-    private val _status = MutableStateFlow<PlaybackStatus>(PlaybackStatus.Loading)
-    val status: StateFlow<PlaybackStatus> = _status.asStateFlow()
+    val status: StateFlow<PlaybackStatus> = session.status
 
     private val _pause = MutableStateFlow(LivePauseState())
     val pause: StateFlow<LivePauseState> = _pause.asStateFlow()
 
-    val player: ExoPlayer =
-        ExoPlayer
-            .Builder(context, renderers(context))
-            .setLoadControl(loadControl(BufferPlan.streaming(buffering), local = BufferPlan.kept(buffering)))
-            .build()
-            .also { it.addListener(this) }
+    val player: ExoPlayer = session.player
 
-    val tracks = TrackChoice(player)
+    val tracks: TrackChoice = session.tracks
 
     /** Plays [location]. Unless it answers a reconnect, it starts with a full set of attempts. */
     fun open(location: StreamLocation) {
-        cancelReconnect()
-        if (!reconnecting) {
-            reconnectPolicy.reset()
-            _status.value = PlaybackStatus.Loading
-        }
-        reconnecting = false
+        session.opening()
         current = location
         triedAsHls = false
         closeRecorder()
@@ -77,13 +69,9 @@ class LivePlayer(
 
     /** Frees the provider connection, for example while the next channel is being found. */
     fun stop() {
-        cancelReconnect()
-        reconnecting = false
         current = null
         closeRecorder()
-        player.stop()
-        player.clearMediaItems()
-        _status.value = PlaybackStatus.Loading
+        session.stop()
         _pause.value = LivePauseState()
     }
 
@@ -93,9 +81,8 @@ class LivePlayer(
     }
 
     fun release() {
-        cancelReconnect()
         closeRecorder()
-        player.release()
+        session.release()
     }
 
     fun togglePause() = if (_pause.value.paused) resume() else pause()
@@ -138,28 +125,7 @@ class LivePlayer(
         return (kept.newestMicros / 1_000 - player.currentPosition).coerceAtLeast(0)
     }
 
-    override fun onPlaybackStateChanged(playbackState: Int) {
-        when (playbackState) {
-            Player.STATE_READY -> {
-                reconnectPolicy.reset()
-                _status.value = PlaybackStatus.Playing
-            }
-
-            Player.STATE_BUFFERING -> {
-                if (reconnectPolicy.attempt == 0) _status.value = PlaybackStatus.Loading
-            }
-
-            // A live stream that ends has been dropped by the server.
-            Player.STATE_ENDED -> {
-                recover(PlaybackFailure.Interrupted)
-            }
-
-            // Idle follows an error or a stop, which are handled where they happen.
-            Player.STATE_IDLE -> {}
-        }
-    }
-
-    override fun onPlayerError(error: PlaybackException) {
+    private fun onError(error: PlaybackException) {
         val location = current
         if (recorder == null && location != null && !triedAsHls && error.isUnknownContainer()) {
             // Many links hide that they're HLS playlists, so the address alone can't tell.
@@ -245,19 +211,8 @@ class LivePlayer(
     private fun recover(failure: PlaybackFailure) {
         closeRecorder()
         _pause.value = _pause.value.copy(paused = false)
-        val delay = reconnectPolicy.next(failure)
-        if (delay == null) {
-            player.stop()
-            _status.value = PlaybackStatus.Failed(failure)
-        } else {
-            _status.value = PlaybackStatus.Reconnecting(reconnectPolicy.attempt)
-            reconnecting = true
-            player.stop()
-            handler.postDelayed(requestStream, delay)
-        }
+        session.fail(failure)
     }
-
-    private fun cancelReconnect() = handler.removeCallbacksAndMessages(null)
 
     private fun PlaybackException.isUnknownContainer() =
         errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED

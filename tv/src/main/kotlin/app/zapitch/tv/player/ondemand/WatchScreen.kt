@@ -28,11 +28,11 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.PictureFit
+import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.presentation.ondemand.UpNext
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.player.MorePanel
 import app.zapitch.tv.player.PlayStream
-import app.zapitch.tv.player.PlaybackStatus
 import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.Sleep
 import app.zapitch.tv.player.TracksPanel

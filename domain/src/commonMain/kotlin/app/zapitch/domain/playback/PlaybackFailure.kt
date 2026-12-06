@@ -8,6 +8,9 @@ public enum class PlaybackFailure(
     NotFound(retryable = false),
     ServerError(retryable = true),
     Interrupted(retryable = true),
+
+    /** This TV can't read or decode it. Asking again can't help, but another quality may play. */
+    Unplayable(retryable = false),
     ;
 
     public companion object {
