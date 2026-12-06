@@ -27,6 +27,7 @@ import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.UiError
+import app.zapitch.presentation.home.HomeUiState
 import app.zapitch.presentation.home.HomeViewModel
 import app.zapitch.presentation.library.LibraryShelf
 import app.zapitch.presentation.library.LibraryViewModel
@@ -175,6 +176,36 @@ internal class PlacesTest : ViewModelTest() {
             val viewModel = home()
             watch(viewModel.state)
             assertEquals(true, viewModel.state.value.loaded && viewModel.state.value.isEmpty)
+        }
+
+    @Test
+    fun homeWaitsUntilItHasReadAndWhileAnEmptyOnesChannelsDownload() =
+        test {
+            assertEquals(true, HomeUiState().waiting)
+            addSource(refreshedAt = world.now - 7 * 60 * 60 * 1000)
+            world.provider.loading = 1.seconds
+            val viewModel = home()
+            watch(viewModel.state)
+            runCurrent()
+            assertEquals(true, viewModel.state.value.loaded)
+            assertEquals(Operation.Running, viewModel.state.value.refresh)
+            // Not the welcome to someone new: channels are on their way.
+            assertEquals(true, viewModel.state.value.waiting)
+            advanceTimeBy(1_001)
+            assertEquals(false, viewModel.state.value.waiting)
+        }
+
+    @Test
+    fun aRefreshDoesNotHideWhatHomeAlreadyHas() =
+        test {
+            catalog.setFavorite(testKey(2), true)
+            addSource(refreshedAt = world.now - 7 * 60 * 60 * 1000)
+            world.provider.loading = 1.seconds
+            val viewModel = home()
+            watch(viewModel.state)
+            runCurrent()
+            assertEquals(Operation.Running, viewModel.state.value.refresh)
+            assertEquals(false, viewModel.state.value.waiting)
         }
 
     @Test

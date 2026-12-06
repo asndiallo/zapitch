@@ -56,6 +56,10 @@ public data class HomeUiState(
         get() =
             events.isEmpty() && unfinished.isEmpty() && recent.isEmpty() && favorites.isEmpty() &&
                 reminders.isEmpty() && myList.isEmpty() && newest.isEmpty()
+
+    /** Nothing read yet, or nothing to show while the channels download: more is coming, not a welcome. */
+    val waiting: Boolean
+        get() = !loaded || (isEmpty && refresh == Operation.Running)
 }
 
 /** What someone most likely came for. */
