@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -615,6 +616,46 @@ class PlacesTest : RemoteTest() {
         assertEquals(true, events.last().startsWith("Title"))
         press(listOf(left))
         assertFocused("Comedy")
+    }
+
+    @Test
+    fun moviesShowPlaceholdersWhileLoadingAndKeepFocusOnTheCategory() {
+        val categories =
+            listOf(
+                "Drama",
+                "Comedy",
+            ).map { TitleCategory(TitleCategoryKey(SourceId(1), TitleKind.Movie, it), it, "EN") }
+        val ready =
+            TitleBrowserUiState(listOf("EN"), "EN", categories, categories.first().key, titles(10), Operation.Done)
+        var state by mutableStateOf(TitleBrowserUiState())
+        showIn(Place.Movies) {
+            TitleBrowser(
+                "Movies",
+                state,
+                onGroup = {},
+                onCategory = {
+                    events += it.name
+                    state = ready.copy(category = it.key, titles = emptyList(), loading = Operation.Running)
+                },
+                onOpen = { events += it.name },
+                onSearch = {},
+            )
+        }
+        // Categories and posters both wait at first, with nothing for focus to land on.
+        awaitDescribed("Loading…")
+        assertEquals(2, compose.onAllNodes(hasContentDescription("Loading…")).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Loading…").assertDoesNotExist()
+        state = ready
+        compose.onNodeWithContentDescription("Loading…").assertDoesNotExist()
+        assertFocused("EN")
+        press(listOf(down, down, down, ok))
+        assertEquals(listOf("Comedy"), events)
+        awaitDescribed("Loading…")
+        assertFocused("Comedy")
+        state = ready.copy(category = categories.last().key)
+        compose.onNodeWithContentDescription("Loading…").assertDoesNotExist()
+        press(listOf(right, ok))
+        assertEquals(true, events.last().startsWith("Title"))
     }
 
     @Test
