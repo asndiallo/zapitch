@@ -56,6 +56,8 @@ import app.zapitch.tv.player.ondemand.ProgressLine
 import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.component.MainAction
 import app.zapitch.tv.ui.component.OperationMessage
+import app.zapitch.tv.ui.component.PlaceholderButton
+import app.zapitch.tv.ui.component.PlaceholderLines
 import app.zapitch.tv.ui.component.RemoveAction
 import app.zapitch.tv.ui.component.ScreenFocus
 import app.zapitch.tv.ui.component.Segments
@@ -153,9 +155,14 @@ private fun TitlePage(
                     ) {
                         Column(Modifier.width(textWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SoftText(facts(title, state.details))
+                            if (state.details == null && state.loading == Operation.Running) {
+                                PlaceholderLines(stringResource(R.string.loading_titles), lines = 3)
+                            }
                             Plot(state.details) { cut = cut || it }
                             Actions(state, first, onPlay, onToggleMyList, onForget, onRetry, { reading = true }, cut)
-                            OperationMessage(state.loading, running = stringResource(R.string.loading_titles))
+                            if (state.loading != Operation.Running) {
+                                OperationMessage(state.loading, running = stringResource(R.string.loading_titles))
+                            }
                             Credits(state.details) { cut = cut || it }
                         }
                         if (backdrop.state == Backdrop.Missing) Poster(title.posterUrl)
@@ -278,6 +285,8 @@ private fun Actions(
                 onRetry,
                 Modifier.focusRequester(first),
             )
+        } else if (state.loading == Operation.Running) {
+            PlaceholderButton()
         }
         IconAction(
             if (state.inMyList) R.drawable.ic_check else R.drawable.ic_add,

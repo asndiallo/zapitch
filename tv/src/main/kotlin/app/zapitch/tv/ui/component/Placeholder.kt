@@ -146,6 +146,32 @@ internal fun PlaceholderTiles(
     }
 }
 
+/** [lines] lines of text, the last one short, while what [label] says is happening. */
+@Composable
+internal fun PlaceholderLines(
+    label: String,
+    lines: Int,
+    modifier: Modifier = Modifier,
+) = AfterAMoment {
+    val pulse = rememberPlaceholderPulse()
+    Column(modifier.semantics { contentDescription = label }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        repeat(lines) { line ->
+            Box(Modifier.fillMaxWidth(if (line == lines - 1) 0.6f else 1f).height(16.dp).placeholder(pulse))
+        }
+    }
+}
+
+/**
+ * The place of a button that comes once something is known, such as Play. Shown at once, unlike the others: it's the
+ * button's place rather than a flash, and keeps the buttons beside it from moving when it comes.
+ */
+@Composable
+internal fun PlaceholderButton(modifier: Modifier = Modifier) {
+    val pulse = rememberPlaceholderPulse()
+    // As wide as Play with an episode code: its width varies with what it says, and this is its usual.
+    Box(modifier.size(118.dp, 48.dp).placeholder(pulse, corner = 24.dp))
+}
+
 /** A row of pills like [Segments]', holding its place so what's below doesn't move when the real one comes. */
 @Composable
 internal fun PlaceholderSegments(

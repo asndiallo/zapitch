@@ -17,6 +17,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -95,6 +96,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Date
+import kotlin.math.abs
 
 /** Screens that open on top of the sidebar. */
 @RunWith(AndroidJUnit4::class)
@@ -324,6 +326,35 @@ class ScreensTest : RemoteTest() {
                 onTitle = { events += "open ${it.name}" },
             )
         }
+
+    @Test
+    fun aTitleLoadingShowsPlaceholdersAndItsButtonsBarelyMoveWhenPlayComes() {
+        var state by mutableStateOf(TitleUiState(title = show, loading = Operation.Running))
+        show {
+            TitleScreen(
+                state,
+                onPlay = { episode, over -> events += "${episode?.id} $over" },
+                onToggleMyList = { events += "list" },
+                onForget = {},
+                onSeason = {},
+                onRetry = {},
+                onTitle = {},
+            )
+        }
+        awaitDescribed("Loading…")
+        compose.onNodeWithText("Loading…").assertDoesNotExist()
+        val myList = compose.onNode(hasContentDescription("Add to my list"))
+        val before = myList.getUnclippedBoundsInRoot().left
+        state = showState()
+        compose.onNodeWithContentDescription("Loading…").assertDoesNotExist()
+        assertFocused("S1 E2")
+        compose.waitForIdle()
+        // Play's width depends on what it says; without its place held, My list would move the whole of it.
+        val moved = (myList.getUnclippedBoundsInRoot().left - before).value
+        assertTrue("My list moved $moved dp", abs(moved) <= 16f)
+        press(listOf(ok))
+        assertEquals(listOf("2 false"), events)
+    }
 
     @Test
     fun aShowStartsAtWhatIsNextAndOffersTheRest() {
