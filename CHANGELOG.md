@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-06
+
 ### Search
 
 - A single letter, or a word in most names, is answered several times faster: channels, films and shows are read in
