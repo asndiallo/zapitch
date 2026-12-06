@@ -22,7 +22,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Movies and shows
 
-- Movies and Shows show the shape of their categories and posters while they load, in place of "Loading…".
+- Movies and Shows show the shape of their categories and posters while they load, in place of "Loading…", and so
+  do film and show pages, whose buttons keep their place while Play comes.
 
 ## [0.8.0] - 2026-12-05
 
