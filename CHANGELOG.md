@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-05
+
+No more waiting on a blank or stale screen: Search, Live TV, Home, Movies and Shows show the shape of what's coming
+while it loads.
+
 ### Search
 
 - While a search runs, Search and the search in Movies and Shows show the shape of what's coming instead of what the
