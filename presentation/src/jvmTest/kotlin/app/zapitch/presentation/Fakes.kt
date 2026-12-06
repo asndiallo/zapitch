@@ -71,11 +71,14 @@ import app.zapitch.domain.usecase.RefreshStaleSources
 import app.zapitch.domain.usecase.RemoveSource
 import app.zapitch.presentation.guide.GuideNow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
+import kotlin.time.Duration
 
 internal val testAccount = ProviderAccount.Xtream("http://tv.example", "user", "s3cret")
 internal val testSource = SourceId(1)
@@ -309,10 +312,14 @@ internal class FakeCatalog(
     val watched: List<Long> get() = recent.value
     val searches = mutableListOf<String>()
 
+    /** How long a category's channels take to read, as a large one does from the database. */
+    var readingCategory: Duration = Duration.ZERO
+
     override fun visibleCategories(): Flow<List<Category>> = categories
 
     override fun channels(query: ChannelQuery): Flow<List<Channel>> {
         if (query is ChannelQuery.Search) searches += query.text
+        val wait = if (query is ChannelQuery.InCategory) readingCategory else Duration.ZERO
         return combine(channels, favorites, recent) { all, favorite, _ ->
             // Newest first, as the database lists them.
             if (query == ChannelQuery.Recent) {
@@ -338,7 +345,7 @@ internal class FakeCatalog(
                     ChannelQuery.Recent -> it.key.id in watched
                 }
             }
-        }
+        }.onStart { delay(wait) }
     }
 
     override suspend fun variantsOf(channels: List<Channel>): List<Channel> {

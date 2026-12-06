@@ -934,7 +934,7 @@ class ScreensTest : RemoteTest() {
                 onOpen = { events += it.name },
             )
         }
-        compose.onNodeWithContentDescription("Searching").assertExists()
+        awaitDescribed("Searching")
         compose.onNodeWithText("Nothing found").assertDoesNotExist()
         press(listOf(down, down))
         // Placeholders can't take focus: it stays on the scopes above them.

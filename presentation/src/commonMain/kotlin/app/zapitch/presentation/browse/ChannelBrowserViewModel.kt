@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -38,6 +39,8 @@ public data class ChannelBrowserUiState(
     val category: CategoryKey? = null,
     val stations: List<StationItem> = emptyList(),
     val view: ChannelView = ChannelView.List,
+    /** The chosen category's channels are still being read. */
+    val loadingStations: Boolean = false,
 )
 
 /** Country, then category, then channel: three short lists in place of one very long one. */
@@ -83,7 +86,10 @@ public class ChannelBrowserViewModel(
                 if (category == null) {
                     flowOf(null to emptyList())
                 } else {
-                    observeStations(ChannelQuery.InCategory(category)).map { category to it }
+                    // Nothing read yet, so the categories show while a large one's channels load.
+                    observeStations(ChannelQuery.InCategory(category))
+                        .map<List<Station>, Pair<CategoryKey?, List<Station>>> { category to it }
+                        .onStart { emit(null to emptyList()) }
                 }
             }
 
@@ -124,6 +130,7 @@ public class ChannelBrowserViewModel(
         // Never shows one category's channels under another's name while the next ones load.
         stations = if (stations.first == place.category) stations.second.marked(favorites) else emptyList(),
         view = view,
+        loadingStations = place.category != null && stations.first != place.category,
     )
 
     private companion object {

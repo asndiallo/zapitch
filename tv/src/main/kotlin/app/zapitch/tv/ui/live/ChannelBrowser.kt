@@ -30,6 +30,8 @@ import app.zapitch.domain.model.Station
 import app.zapitch.presentation.browse.ChannelBrowserUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.HintedAction
+import app.zapitch.tv.ui.component.PlaceholderRows
+import app.zapitch.tv.ui.component.PlaceholderTiles
 import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.component.StationList
@@ -55,8 +57,13 @@ fun ChannelBrowser(
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             CategoryList(state, onCategory)
             val play = { station: Station -> state.category?.let { onPlay(ChannelQuery.InCategory(it), station) } }
-            when (state.view) {
-                ChannelView.List -> {
+            val loading = stringResource(R.string.loading_channels)
+            when {
+                !state.loaded || state.loadingStations -> {
+                    if (state.view == ChannelView.Tiles) PlaceholderTiles(loading) else PlaceholderRows(loading)
+                }
+
+                state.view == ChannelView.List -> {
                     StationList(
                         state.stations,
                         state.category,
@@ -67,7 +74,7 @@ fun ChannelBrowser(
                     )
                 }
 
-                ChannelView.Tiles -> {
+                else -> {
                     StationTiles(
                         state.stations,
                         state.category,
@@ -110,6 +117,10 @@ private fun CategoryList(
     state: ChannelBrowserUiState,
     onCategory: (Category) -> Unit,
 ) {
+    if (!state.loaded) {
+        PlaceholderRows(stringResource(R.string.loading_channels), Modifier.width(250.dp), count = 6, picture = null)
+        return
+    }
     val list = rememberLazyListState()
     val memory = LocalFocusMemory.current
     LaunchedEffect(state.group) { if (!memory.restoring) list.scrollToItem(0) }
