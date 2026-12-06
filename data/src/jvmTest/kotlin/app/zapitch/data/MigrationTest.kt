@@ -5,6 +5,7 @@ import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.data.sql.SqlCatalogReader
 import app.zapitch.data.sql.SqlFollowStore
 import app.zapitch.data.sql.SqlGroupSelection
+import app.zapitch.data.sql.SqlGuideReader
 import app.zapitch.data.sql.SqlGuideWriter
 import app.zapitch.data.sql.SqlPinStore
 import app.zapitch.data.sql.SqlProfileStore
@@ -14,6 +15,7 @@ import app.zapitch.data.sql.SqlTitleReader
 import app.zapitch.data.sql.SqlTitleWriter
 import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.data.sql.SqlWatchStore
+import app.zapitch.domain.model.CatalogProgramme
 import app.zapitch.domain.model.CatalogTitle
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
@@ -21,6 +23,7 @@ import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PinTries
 import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.StreamHeaders
@@ -269,6 +272,39 @@ class MigrationTest {
             // Someone who chose nothing still sees everything, and gets no choice made for them.
             assertEquals(listOf("A", "B"), movies(7))
             assertEquals(false, SqlGroupSelection(db, ProfileId(7), io).groups().first().any { it.selected })
+        }
+
+    @Test
+    fun version14KeepsTheGuideFindableAndFoldsAccentsOnceItLoadsAgain() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99)",
+                    "INSERT INTO profile (id, name, color) VALUES (6, 'P', 'Sky')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    "INSERT INTO category VALUES (4, '10', 'FR| INFO', 'FR', 0)",
+                    "INSERT INTO channel (sourceId, id, name, guideId, archiveDays, streamRef, position) " +
+                        "VALUES (4, 1, 'TF1', 'tf1', 0, '1', 0)",
+                    "INSERT INTO channelCategory VALUES (4, '10', 1)",
+                    "INSERT INTO guide VALUES (4, 2, 99)",
+                    "INSERT INTO programme VALUES (4, 2, 'tf1', 20, 30, 'Le Journal', NULL)",
+                    "INSERT INTO programme VALUES (4, 2, 'tf1', 30, 40, 'LE JOURNAL', 'Late')",
+                    "INSERT INTO programme VALUES (4, 2, 'tf1', 40, 50, 'Été Indien', NULL)",
+                    from = 14,
+                )
+            val reader = SqlGuideReader(db, ProfileId(6), io)
+
+            suspend fun found(text: String) =
+                reader.search(text, fromMillis = 10, limit = 10).map { it.programme.title }
+            assertEquals(listOf("Le Journal", "LE JOURNAL"), found("journal"))
+            assertEquals(listOf("Été Indien"), found("indien"))
+
+            val guide = SqlGuideWriter(db, io)
+            guide.begin(SourceId(4))
+            guide.add(SourceId(4), listOf(CatalogProgramme("tf1", Programme("Été Indien", null, 40, 50))))
+            guide.finish(SourceId(4), 100)
+            assertEquals(listOf("Été Indien"), found("ete"))
+            assertEquals(emptyList(), found("journal"))
         }
 
     @Test

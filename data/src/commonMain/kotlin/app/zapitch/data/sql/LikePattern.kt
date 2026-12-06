@@ -6,10 +6,9 @@ internal object LikePattern {
     private val special = Regex("[\\\\%_]")
 
     fun of(text: String): String =
-        text
-            .trim()
-            .split(whitespace)
-            .joinToString(separator = "%", prefix = "%", postfix = "%", transform = ::literal)
+        words(text).joinToString(separator = "%", prefix = "%", postfix = "%", transform = ::literal)
+
+    fun words(text: String): List<String> = text.trim().split(whitespace).filter { it.isNotEmpty() }
 
     /** Matches text holding [genre], as [GenreText] keeps it. */
     fun genre(genre: String): String = "%${GenreText.SEPARATOR}${literal(genre)}${GenreText.SEPARATOR}%"

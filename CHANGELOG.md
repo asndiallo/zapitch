@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Search
+
+- Programmes in the guide are found several times faster in a large guide, and whatever the case or accents typed:
+  "pokemon" finds "Pokémon", and "ete" finds "ÉTÉ".
+
 ## [0.9.0] - 2026-12-05
 
 No more waiting on a blank or stale screen: Search, Live TV, Home, Movies and Shows show the shape of what's coming

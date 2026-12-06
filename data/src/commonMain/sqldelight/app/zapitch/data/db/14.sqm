@@ -1,0 +1,39 @@
+-- Search reads each programme title once. The guide is kept, since some download it only when asked: SQL can only
+-- lower the case, so accents are dropped from what's searched when the guide next loads.
+CREATE TABLE programmeTitle (
+  id INTEGER NOT NULL PRIMARY KEY,
+  folded TEXT NOT NULL
+);
+
+INSERT INTO programmeTitle(folded) SELECT DISTINCT lower(title) FROM programme;
+
+CREATE INDEX programmeTitleByText ON programmeTitle(folded);
+
+CREATE TABLE programmeWithTitle (
+  sourceId INTEGER NOT NULL,
+  -- Programmes being loaded have the next version, so nobody sees half a guide.
+  version INTEGER NOT NULL,
+  guideId TEXT NOT NULL,
+  startAt INTEGER NOT NULL,
+  endAt INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  -- The id of its title as searched, in programmeTitle.
+  titleId INTEGER NOT NULL,
+  description TEXT,
+  PRIMARY KEY (sourceId, version, guideId, startAt)
+) WITHOUT ROWID;
+
+INSERT INTO programmeWithTitle
+SELECT programme.sourceId, programme.version, programme.guideId, programme.startAt, programme.endAt, programme.title,
+  programmeTitle.id, programme.description
+FROM programme JOIN programmeTitle ON programmeTitle.folded = lower(programme.title);
+
+DROP INDEX programmeTitleByText;
+
+DROP TABLE programme;
+
+ALTER TABLE programmeWithTitle RENAME TO programme;
+
+CREATE INDEX programmeByTitle ON programme(titleId);
+
+CREATE INDEX channelByGuide ON channel(sourceId, guideId);
