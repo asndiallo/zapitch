@@ -6,6 +6,8 @@ struct PlayerActions {
     let next: () -> Void
     let last: (() -> Void)?
     let leave: () -> Void
+    /// Whether the player's window stays above other apps' windows.
+    let floatsOnTop: Binding<Bool>
 }
 
 extension FocusedValues {
@@ -27,6 +29,9 @@ struct PlayerCommands: Commands {
             Button("Last Channel Watched") { player?.last?() }
                 .keyboardShortcut(.delete, modifiers: [])
                 .disabled(player?.last == nil)
+            Divider()
+            Toggle("Float on Top", isOn: player?.floatsOnTop ?? .constant(false))
+                .disabled(player == nil)
             Divider()
             Button("Back to Live TV") { player?.leave() }
                 .keyboardShortcut("[", modifiers: .command)

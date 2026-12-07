@@ -32,9 +32,12 @@ only classes that name concrete implementations.
   stopped. A refusal right after that is the provider still counting it (`ProviderLag`), so it's asked again a few
   times. Players are released when the app leaves the screen. `ReconnectPolicy` alone decides retries of other HTTP
   errors.
-- **The system sees a player only through `SystemControls`.** Its media session lets the TV's controls, the assistant
-  and media keys play and pause the way the screen does, seek only in films, and never choose what plays. It lives
-  and ends with the player, so nothing plays or holds a connection once the app is left.
+- **The system sees a player only through `SystemControls`**, and on the Mac through `NowPlaying`. Its media session
+  lets the TV's controls, the assistant and media keys play and pause the way the screen does, seek only in films, and
+  never choose what plays. It lives and ends with the player, so nothing plays or holds a connection once the app is
+  left.
+- **The Mac app has one window**, so one player: there's no New Window and no tabs. Leaving the player or closing the
+  window ends it at once, since SwiftUI keeps a closed window's views.
 - **Live TV is paused by keeping it, not by asking the provider.** A recorder holds the one connection and writes what
   arrives in segments of about two seconds, cut at keyframes, to the cache; the player reads them as one MPEG-TS
   stream, waiting at its end as it would for the provider. The same TS reader as for a channel played directly keeps

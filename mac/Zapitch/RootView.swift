@@ -28,6 +28,11 @@ struct RootView: View {
                     .id(watching.profile.id)
             }
         }
+        // Once SwiftUI has centered the window, which it does after it's shown.
+        .background(
+            HostWindow { window in
+                DispatchQueue.main.async { window.map(WindowPlace.keep) }
+            })
     }
 }
 

@@ -8,6 +8,8 @@ struct PlayerView: View {
     @State private var controlsShown = true
     @State private var hideControls: Task<Void, Never>?
     @State private var escape: Any?
+    @State private var window: NSWindow?
+    @State private var floatsOnTop = false
     private static let escapeKey: UInt16 = 53
 
     init(
@@ -20,10 +22,10 @@ struct PlayerView: View {
     }
 
     var body: some View {
-        Observing(session.model.state, session.playback.status) { state, status in
+        Observing(session.model.state, session.playback.status, session.playback.pauseState) { state, status, pause in
             ZStack {
                 VideoView(player: session.player, moved: showControls) {
-                    NSApp.keyWindow?.toggleFullScreen(nil)
+                    window?.toggleFullScreen(nil)
                 }
                 .opacity(session.showsPicture ? 1 : 0)
                 .ignoresSafeArea()
@@ -34,8 +36,17 @@ struct PlayerView: View {
                 }
             }
             .focusedSceneValue(\.player, actions(state))
+            .task(id: NowPlayingInfo(state: state, pause: pause)) {
+                let info = NowPlayingInfo(state: state, pause: pause)
+                session.nowPlaying.show(
+                    title: info.title, subtitle: info.subtitle, canPause: info.canPause, paused: info.paused)
+            }
         }
         .background(.black)
+        .background(HostWindow { window = $0 })
+        .onChange(of: floatsOnTop) { _, floats in
+            window?.level = floats ? .floating : .normal
+        }
         .onAppear {
             showControls()
             // Esc isn't a shortcut a menu can take, so it's caught here while the player shows.
@@ -46,8 +57,12 @@ struct PlayerView: View {
             }
         }
         .onDisappear {
+            // Left, or its window closed.
+            session.end()
             if let escape { NSEvent.removeMonitor(escape) }
             escape = nil
+            // Only while watching: Live TV's list is an ordinary window.
+            window?.level = .normal
         }
     }
 
@@ -59,7 +74,7 @@ struct PlayerView: View {
                     .help("Back to Live TV (Esc or ⌘[)")
                 Spacer()
                 Button {
-                    NSApp.keyWindow?.toggleFullScreen(nil)
+                    window?.toggleFullScreen(nil)
                 } label: {
                     Label("Full screen", systemImage: "arrow.up.left.and.arrow.down.right")
                 }
@@ -101,16 +116,31 @@ struct PlayerView: View {
         let model = session.model
         return PlayerActions(
             previous: model.previous, next: model.next, last: state.last == nil ? nil : model.backToLast,
-            leave: leave)
+            leave: leave, floatsOnTop: $floatsOnTop)
     }
 
     /// Out of full screen first, as a Mac does.
     private func leave() {
-        if let window = NSApp.keyWindow, window.styleMask.contains(.fullScreen) {
+        if let window, window.styleMask.contains(.fullScreen) {
             window.toggleFullScreen(nil)
         } else {
             close()
         }
+    }
+}
+
+/// What the system is shown of the player; a change shows it again.
+private struct NowPlayingInfo: Equatable {
+    let title: String
+    let subtitle: String?
+    let canPause: Bool
+    let paused: Bool
+
+    init(state: PlayerUiState, pause: LivePauseState) {
+        title = state.station?.name ?? ""
+        subtitle = state.guide.now?.title
+        canPause = pause.available
+        paused = pause.paused
     }
 }
 
