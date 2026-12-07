@@ -89,7 +89,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(projects.data)
+    implementation(projects.core)
     implementation(projects.pairing)
     implementation(projects.presentation)
     implementation(platform(libs.compose.bom))

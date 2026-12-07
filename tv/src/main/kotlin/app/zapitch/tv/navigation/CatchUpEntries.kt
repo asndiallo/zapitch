@@ -16,7 +16,7 @@ internal fun CatchUpEntry(
     container: AppContainer,
     onGo: (Route) -> Unit,
 ) {
-    val viewModel = viewModel { CatchUpViewModel(route.channel, container.catchUp) }
+    val viewModel = viewModel { CatchUpViewModel(route.channel, container.core.catchUp) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     CatchUpScreen(
         channel = route.name,
@@ -32,7 +32,7 @@ internal fun RecordingEntry(
     container: AppContainer,
     onExit: () -> Unit,
 ) {
-    val viewModel = viewModel { RecordingViewModel(route.channel, route.programme, container.catchUp) }
+    val viewModel = viewModel { RecordingViewModel(route.channel, route.programme, container.core.catchUp) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     WatchScreen(
         state = state,

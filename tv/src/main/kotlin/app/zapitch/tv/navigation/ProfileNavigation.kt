@@ -19,6 +19,7 @@ import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDe
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.zapitch.core.ProfileServices
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.Reminder
@@ -29,7 +30,6 @@ import app.zapitch.presentation.profile.ProfileEditorViewModel
 import app.zapitch.presentation.reminder.ReminderViewModel
 import app.zapitch.presentation.sports.FixtureViewModel
 import app.zapitch.tv.di.AppContainer
-import app.zapitch.tv.di.ProfileServices
 import app.zapitch.tv.player.PlayerScreen
 import app.zapitch.tv.ui.groups.GroupsScreen
 import app.zapitch.tv.ui.profile.ProfileEditorScreen
@@ -44,7 +44,7 @@ fun ProfileNavigation(
     startWithGroups: Boolean,
     onSwitchProfile: () -> Unit,
 ) {
-    val services = remember { container.servicesFor(profile.id) }
+    val services = remember { container.core.servicesFor(profile.id) }
     val backStack =
         remember {
             mutableStateListOf<Route>(Route.Shell).apply { if (startWithGroups) add(Route.Groups) }
@@ -79,12 +79,12 @@ private fun Reminders(
     onWatch: (Reminder) -> Unit,
 ) {
     val viewModel =
-        viewModel(key = "reminders-${profile.id.value}") { ReminderViewModel(services.reminders, container.clock) }
+        viewModel(key = "reminders-${profile.id.value}") { ReminderViewModel(services.reminders, container.core.clock) }
     val due by viewModel.due.collectAsStateWithLifecycle()
     due?.let {
         ReminderBanner(
             it,
-            nowMillis = container.clock.epochMillis(),
+            nowMillis = container.core.clock.epochMillis(),
             onWatch = { reminder ->
                 viewModel.answer(reminder)
                 onWatch(reminder)
@@ -132,7 +132,7 @@ private fun ProfileScreens(
                     )
                 }
                 entry<Route.Groups> {
-                    val viewModel = viewModel { GroupsViewModel(services.groups, container.sources) }
+                    val viewModel = viewModel { GroupsViewModel(services.groups, container.core.sources) }
                     val sections by viewModel.sections.collectAsStateWithLifecycle()
                     GroupsScreen(sections, viewModel::toggle, viewModel::showAll, onDone = { goBack() })
                 }
@@ -146,7 +146,12 @@ private fun ProfileScreens(
                 entry<Route.EditProfile> { route ->
                     val viewModel =
                         viewModel {
-                            ProfileEditorViewModel(route.id, container.profiles, container.sources, container.changePin)
+                            ProfileEditorViewModel(
+                                route.id,
+                                container.core.profiles,
+                                container.core.sources,
+                                container.core.changePin,
+                            )
                         }
                     val state by viewModel.state.collectAsStateWithLifecycle()
                     LaunchedEffect(state.finished) { if (state.finished) goBack() }
@@ -198,11 +203,11 @@ private fun ProfileScreens(
                                 route.channel,
                                 services.observeStations,
                                 services.library,
-                                container.vault,
-                                container.streamLocator,
-                                container.playbackSettings,
+                                container.core.vault,
+                                container.core.streamLocator,
+                                container.core.playbackSettings,
                                 services.lastPlayed,
-                                container.clock,
+                                container.core.clock,
                                 services.toggleFavorite,
                                 services.guideNow,
                             )

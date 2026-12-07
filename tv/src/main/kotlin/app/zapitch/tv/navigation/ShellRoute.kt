@@ -7,12 +7,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.zapitch.core.ProfileServices
 import app.zapitch.domain.model.LockedAction
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.TitleKind
 import app.zapitch.presentation.lock.LockGate
 import app.zapitch.tv.di.AppContainer
-import app.zapitch.tv.di.ProfileServices
 import app.zapitch.tv.ui.settings.SettingsTopic
 import app.zapitch.tv.ui.shell.Place
 import app.zapitch.tv.ui.shell.ShellScreen
@@ -45,7 +45,7 @@ fun ShellRoute(
     // Nothing plays while this is in front.
     LaunchedEffect(inFront, profile.sources) {
         if (inFront) {
-            container.guideDownloads.startIfDue(profile.sources)
+            container.core.guideDownloads.startIfDue(profile.sources)
             container.updates?.checkIfDue()
         }
     }

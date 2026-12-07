@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.zapitch.core.ProfileServices
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.Reminder
@@ -26,7 +27,6 @@ import app.zapitch.presentation.search.SearchViewModel
 import app.zapitch.presentation.sports.SportsViewModel
 import app.zapitch.tv.R
 import app.zapitch.tv.di.AppContainer
-import app.zapitch.tv.di.ProfileServices
 import app.zapitch.tv.ui.component.PlaceTitle
 import app.zapitch.tv.ui.guide.GuideMoves
 import app.zapitch.tv.ui.guide.GuidePlace
@@ -65,11 +65,11 @@ internal fun HomeEntry(
                 services.library,
                 services.fixtures,
                 services.follows,
-                container.fixtureBoard,
-                container.clock,
+                container.core.fixtureBoard,
+                container.core.clock,
                 services.toggleFavorite,
                 services.watch,
-                container.refreshStaleSources,
+                container.core.refreshStaleSources,
                 profile,
                 services.guideNow,
                 services.reminders,
@@ -144,8 +144,8 @@ internal fun GuideEntry(
                 profile.sources,
                 services.observeStations,
                 services.guide,
-                container.guideDownloads,
-                container.clock,
+                container.core.guideDownloads,
+                container.core.clock,
                 services.reminders,
             )
         }
@@ -169,7 +169,7 @@ internal fun SportsEntry(
 ) {
     val viewModel =
         viewModel(key = "sports") {
-            SportsViewModel(services.fixtures, services.follows, container.fixtureBoard, container.clock)
+            SportsViewModel(services.fixtures, services.follows, container.core.fixtureBoard, container.core.clock)
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(SportsTab.LiveNow) }
@@ -199,14 +199,14 @@ internal fun SearchEntry(
                 services.observeStations,
                 services.fixtures,
                 services.library,
-                container.fixtureBoard,
-                container.clock,
+                container.core.fixtureBoard,
+                container.core.clock,
                 services.toggleFavorite,
                 services.titles,
-                container.titleDownloads,
+                container.core.titleDownloads,
                 profile.sources,
                 services.guideNow,
-                ProgrammeFinder(services.guide, services.observeStations, container.clock),
+                ProgrammeFinder(services.guide, services.observeStations, container.core.clock),
                 services.reminders,
             )
         }

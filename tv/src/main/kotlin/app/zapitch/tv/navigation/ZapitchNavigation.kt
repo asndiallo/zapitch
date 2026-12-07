@@ -18,7 +18,7 @@ import app.zapitch.tv.ui.theme.ScreenFrame
 /** Decides between first run, choosing a profile, and watching. Back never crosses between them. */
 @Composable
 fun ZapitchNavigation(container: AppContainer) {
-    val app = viewModel { AppViewModel(container.profiles, container.activeProfile) }
+    val app = viewModel { AppViewModel(container.core.profiles, container.core.activeProfile) }
     val state by app.state.collectAsStateWithLifecycle()
     var justSignedIn by rememberSaveable { mutableStateOf(false) }
 
