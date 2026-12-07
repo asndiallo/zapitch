@@ -1,6 +1,7 @@
 package app.zapitch.core.player
 
 import app.zapitch.domain.model.StreamLocation
+import app.zapitch.domain.playback.LivePauseState
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.presentation.player.StreamRequest
@@ -170,6 +171,27 @@ class LivePlaybackTest {
             advanceTimeBy(10_000)
             assertEquals(listOf(PlaybackFailure.Refused), failures)
             assertEquals(listOf("open a", "stop", "open b", "stop"), player.calls)
+        }
+
+    @Test
+    fun liveTvIsNotPausedUntilItCanBeKept() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.pause()
+            assertEquals(LivePauseState(available = false, paused = false), playback.pauseState.value)
+            assertEquals(listOf("open a"), player.calls)
+        }
+
+    @Test
+    fun playingAgainResumesThePlayer() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.resume()
+            assertEquals(listOf("open a", "resume"), player.calls)
         }
 
     @Test
