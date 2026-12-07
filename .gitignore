@@ -34,3 +34,7 @@ keystore.properties
 *.log
 hs_err_pid*
 replay_pid*
+
+# The Mac app: its Xcode project is generated from mac/project.yml.
+mac/build/
+mac/Zapitch.xcodeproj/
