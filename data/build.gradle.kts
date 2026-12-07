@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
+
 plugins {
     id("zapitch.multiplatform")
     alias(libs.plugins.kotlin.serialization)
@@ -5,6 +7,11 @@ plugins {
 }
 
 kotlin {
+    // Measurements run as the Mac app does, optimised: scripts/measure-playlist.sh --macos.
+    macosArm64 {
+        binaries.test(listOf(NativeBuildType.RELEASE))
+        testRuns.create("release") { setExecutionSourceFrom(binaries.getTest(NativeBuildType.RELEASE)) }
+    }
     sourceSets {
         commonMain.dependencies {
             api(projects.domain)

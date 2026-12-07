@@ -8,8 +8,9 @@
 | `pairing` | QR sign-in: the local form server and its encryption | `presentation` |
 | `tv` | Compose for TV screens, player, keystore, wiring | all of the above |
 
-`domain`, `data` and `presentation` are Kotlin Multiplatform and contain no Android code. Adding Apple targets means
-adding platform code, not rewriting these modules.
+`domain`, `data` and `presentation` are Kotlin Multiplatform, built for the JVM (Android) and macOS, and contain no
+Android code. Their tests are shared too, so they run on both; what a platform does differently lives in its own source
+set, such as unzipping in `appleMain`.
 
 `AppContainer` is the composition root: the only class that names concrete implementations.
 

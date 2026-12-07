@@ -10,3 +10,12 @@ expect fun sample(path: String): String
 
 /** [bytes] zipped as a server sends a compressed guide. */
 expect fun gzip(bytes: ByteArray): ByteArray
+
+/** An environment variable of the test run. */
+expect fun environment(name: String): String?
+
+/** Memory in use now, as this platform best tells it, after collecting garbage first if [collect]. */
+expect fun memoryInUse(collect: Boolean): Long
+
+/** What [memoryInUse] counts, said in a measurement's report. */
+expect val MEMORY_MEASURE: String

@@ -13,3 +13,13 @@ actual fun sample(path: String): String = checkNotNull(object {}.javaClass.getRe
 
 actual fun gzip(bytes: ByteArray): ByteArray =
     ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()
+
+actual fun environment(name: String): String? = System.getenv(name)
+
+actual fun memoryInUse(collect: Boolean): Long {
+    if (collect) System.gc()
+    val runtime = Runtime.getRuntime()
+    return runtime.totalMemory() - runtime.freeMemory()
+}
+
+actual val MEMORY_MEASURE: String = "allocated"
