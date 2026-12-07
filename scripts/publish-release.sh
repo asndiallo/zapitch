@@ -1,9 +1,11 @@
 #!/bin/sh
 # Tags and publishes the release that scripts/build-release.sh built: an annotated tag on that commit, and a GitHub
 # release with the APK, its checksum and the changelog's notes for the version. Run it on main after trying the APK.
+# When scripts/build-mac-release.sh built the same commit, the release carries the Mac app and its appcast too.
 #   --dry-run   checks everything and prints the notes, without tagging or publishing
 set -eu
 cd "$(dirname "$0")/.."
+dry_run=${1:-}
 
 fail() {
     echo "$1" >&2
@@ -24,6 +26,15 @@ if git rev-parse --quiet --verify "refs/tags/$tag" > /dev/null; then fail "$tag 
 [ -f "$apk" ] || fail "There's no $apk. Run scripts/build-release.sh first."
 [ "$(cat "$out/commit")" = "$(git rev-parse HEAD)" ] || fail "$apk was built from another commit. Build again."
 (cd "$out" && shasum -a 256 -c "zapitch-$version.apk.sha256")
+mac_out=build/release-mac
+mac_zip="$mac_out/Zapitch-$version-mac.zip"
+# What the release carries, as the script's arguments.
+set -- "$apk" "$apk.sha256"
+if [ -f "$mac_zip" ]; then
+    [ "$(cat "$mac_out/commit")" = "$(git rev-parse HEAD)" ] || fail "$mac_zip was built from another commit. Build again."
+    (cd "$mac_out" && shasum -a 256 -c "Zapitch-$version-mac.zip.sha256")
+    set -- "$@" "$mac_zip" "$mac_zip.sha256" "$mac_out/appcast.xml"
+fi
 
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
@@ -43,9 +54,24 @@ Android 8 or newer. The [README](https://github.com/asndiallo/zapitch#install-on
 
 The APK's checksum is in the \`.sha256\` file. Its signing certificate has the SHA-256 fingerprint \`$fingerprint\`.
 NOTES
+if [ -f "$mac_zip" ]; then
+    mac_fingerprint=$(tr 'a-f' 'A-F' < "$mac_out/certificate" | sed 's/../&:/g; s/:$//')
+    cat >> "$notes" <<NOTES
 
-if [ "${1:-}" = --dry-run ]; then
-    echo "Would tag $(git rev-parse --short HEAD) as $tag and publish Zapitch $version with these notes:"
+## Install on a Mac
+
+Download \`Zapitch-$version-mac.zip\`, open it and move Zapitch to Applications. It needs a Mac with Apple silicon and
+macOS 14 or newer. Apple hasn't checked it, which takes a paid membership, so the first time macOS refuses to open it:
+open System Settings, Privacy & Security, and choose **Open Anyway** next to Zapitch. Later versions come through
+Zapitch itself, which offers them and checks they're signed with the release key.
+
+The zip's checksum is in its \`.sha256\` file. The app's signing certificate has the SHA-256 fingerprint
+\`$mac_fingerprint\`.
+NOTES
+fi
+
+if [ "$dry_run" = --dry-run ]; then
+    echo "Would tag $(git rev-parse --short HEAD) as $tag and publish Zapitch $version with $*, and these notes:"
     cat "$notes"
     exit 0
 fi
@@ -54,6 +80,6 @@ fi
 git tag -a "$tag" -m "Zapitch $version"
 git push origin "$tag"
 # A draft first: an immutable release can't take files once it's published.
-gh release create "$tag" "$apk" "$apk.sha256" --verify-tag --draft --title "Zapitch $version" --notes-file "$notes"
+gh release create "$tag" "$@" --verify-tag --draft --title "Zapitch $version" --notes-file "$notes"
 gh release edit "$tag" --draft=false
 gh release view "$tag" --json url --jq .url

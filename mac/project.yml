@@ -11,6 +11,10 @@ packages:
   MPVKit:
     url: https://github.com/mpvkit/MPVKit
     exactVersion: 1.0.0
+  # Updates from GitHub's releases, checked with its own key: macOS's own checks need Apple's paid Developer ID.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -18,8 +22,8 @@ settings:
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     GCC_TREAT_WARNINGS_AS_ERRORS: YES
     SWIFT_EMIT_LOC_STRINGS: YES
-    MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "1"
+    # Only scripts/build-mac-release.sh says where updates are, so other builds never offer to replace themselves.
+    ZAPITCH_FEED_URL: ""
 targets:
   Zapitch:
     type: application
@@ -28,17 +32,27 @@ targets:
       - Zapitch
     dependencies:
       - package: MPVKit
+      - package: Sparkle
     info:
       path: Zapitch/Info.plist
       properties:
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Set from Android's versionName after the build, by scripts/set-version.sh.
+        CFBundleShortVersionString: ""
+        CFBundleVersion: ""
+        SUFeedURL: $(ZAPITCH_FEED_URL)
+        SUPublicEDKey: SPARKLE_PUBLIC_KEY
+        # Once a day, as on Android; never while something plays (Updates.swift).
+        SUEnableAutomaticChecks: true
         # Most providers serve plain http from their own names, as Android's usesCleartextTraffic allows.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
     preBuildScripts:
       - name: Build the shared Kotlin code
         script: scripts/build-core.sh
+        basedOnDependencyAnalysis: false
+    postBuildScripts:
+      - name: Set the version
+        script: scripts/set-version.sh
         basedOnDependencyAnalysis: false
     settings:
       base:
