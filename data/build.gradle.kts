@@ -14,6 +14,9 @@ kotlin {
             implementation(libs.serialization.json.io)
             implementation(libs.sqldelight.coroutines)
         }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.coroutines.test)
