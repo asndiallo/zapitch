@@ -6,6 +6,11 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
+packages:
+  # libmpv with FFmpeg, for what AVPlayer can't play: raw MPEG-TS, MKV, DTS. The LGPL build is enough.
+  MPVKit:
+    url: https://github.com/mpvkit/MPVKit
+    exactVersion: 1.0.0
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -21,6 +26,8 @@ targets:
     platform: macOS
     sources:
       - Zapitch
+    dependencies:
+      - package: MPVKit
     info:
       path: Zapitch/Info.plist
       properties:

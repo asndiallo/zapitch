@@ -3,13 +3,30 @@ import ZapitchCore
 
 /// Country, then category, then channel, side by side as a Mac shows lists.
 struct LiveTvView: View {
+    let container: AppleContainer
+    let profile: Profile
     @StateObject private var browser: Held<ChannelBrowserViewModel>
 
+    /// The channel playing, and the category it was chosen in, which the player zaps through.
+    @State private var playing: (query: ChannelQuery, channel: ChannelKey)?
+
     init(container: AppleContainer, profile: Profile) {
+        self.container = container
+        self.profile = profile
         _browser = StateObject(wrappedValue: Held(container.liveTv(profile: profile)))
     }
 
     var body: some View {
+        if let playing {
+            PlayerView(container: container, profile: profile, query: playing.query, channel: playing.channel) {
+                self.playing = nil
+            }
+        } else {
+            browserView
+        }
+    }
+
+    private var browserView: some View {
         Observing(browser.model.state) { state in
             NavigationSplitView {
                 List(state.groups, id: \.self, selection: groupSelection(state)) { group in
@@ -21,7 +38,11 @@ struct LiveTvView: View {
                     Text(category.name)
                 }
             } detail: {
-                StationList(state: state) { browser.model.toggle(station: $0) }
+                StationList(state: state, toggleFavorite: { browser.model.toggle(station: $0) }) { station in
+                    if let category = state.category {
+                        playing = (ChannelQueryInCategory(category: category), station.preferred.key)
+                    }
+                }
             }
             .overlay {
                 if state.loaded && state.groups.isEmpty {
@@ -51,12 +72,14 @@ struct LiveTvView: View {
 private struct StationList: View {
     let state: ChannelBrowserUiState
     let toggleFavorite: (Station) -> Void
+    let play: (Station) -> Void
+    @State private var selected: String?
 
     var body: some View {
         if state.loadingStations {
             ProgressView("Loading channels…")
         } else {
-            List(state.stations, id: \.station.id) { item in
+            List(state.stations, id: \.station.id, selection: $selected) { item in
                 HStack {
                     VStack(alignment: .leading) {
                         Text(item.station.name).font(.title3)
@@ -74,6 +97,13 @@ private struct StationList: View {
                     .help(item.favorite ? "Remove from favorites" : "Add to favorites")
                 }
                 .padding(.vertical, 4)
+            }
+            // A double-click or Return plays it.
+            .contextMenu(forSelectionType: String.self) { _ in
+            } primaryAction: { ids in
+                if let id = ids.first, let item = state.stations.first(where: { $0.station.id == id }) {
+                    play(item.station)
+                }
             }
         }
     }
