@@ -7,7 +7,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.zapitch.tv.player.PlayerTracks
+import app.zapitch.domain.playback.MediaTracks
 import app.zapitch.tv.player.TrackChoice
 import app.zapitch.tv.player.soundLayout
 import org.junit.Assert.assertEquals
@@ -32,8 +32,8 @@ class TrackChoiceTest {
 
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
-    private fun TrackChoice.awaitSound(): PlayerTracks {
-        val found = AtomicReference<PlayerTracks>()
+    private fun TrackChoice.awaitSound(): MediaTracks {
+        val found = AtomicReference<MediaTracks>()
         repeat(150) {
             onMain { tracks.value.takeIf { it.audio.size == 2 }?.let(found::set) }
             found.get()?.let { return it }
@@ -42,7 +42,7 @@ class TrackChoiceTest {
         error("No sound tracks")
     }
 
-    private fun PlayerTracks.selectedSound() = audio.single { it.selected }.label.substringBefore(" ")
+    private fun MediaTracks.selectedSound() = audio.single { it.selected }.label.substringBefore(" ")
 
     @Test
     fun aSoundsLayoutIsNamedInTheAppsOwnWords() {

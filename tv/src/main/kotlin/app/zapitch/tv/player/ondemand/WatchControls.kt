@@ -36,11 +36,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import app.zapitch.domain.playback.MediaTracks
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.player.MoreEntry
 import app.zapitch.tv.player.PlayerFrame
-import app.zapitch.tv.player.PlayerTracks
 import app.zapitch.tv.player.Sleep
 import app.zapitch.tv.player.onOk
 import app.zapitch.tv.player.sleepEntry
@@ -67,7 +67,7 @@ internal data class WatchProgress(
     val durationMillis: Long,
     val paused: Boolean,
     val failed: Boolean,
-    val tracks: PlayerTracks,
+    val tracks: MediaTracks,
 )
 
 @Composable
