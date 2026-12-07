@@ -40,7 +40,7 @@ targets:
         CFBundleShortVersionString: ""
         CFBundleVersion: ""
         SUFeedURL: $(ZAPITCH_FEED_URL)
-        SUPublicEDKey: SPARKLE_PUBLIC_KEY
+        SUPublicEDKey: GPJmGp6zPcufvVOyI0h7DpQZfr1NuwkQropc3L5t97k=
         # Once a day, as on Android; never while something plays (Updates.swift).
         SUEnableAutomaticChecks: true
         # Most providers serve plain http from their own names, as Android's usesCleartextTraffic allows.
