@@ -1,5 +1,6 @@
 plugins {
     id("zapitch.multiplatform")
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -11,6 +12,7 @@ kotlin {
         commonMain.dependencies {
             api(projects.data)
             api(projects.presentation)
+            implementation(libs.serialization.json)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

@@ -14,7 +14,7 @@ import androidx.media3.ui.PlayerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.PlaybackSettings
-import app.zapitch.tv.platform.PreferencesPlaybackSettings
+import app.zapitch.tv.platform.playbackSettings
 import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.VideoSurface
 import org.junit.Assert.assertEquals
@@ -45,9 +45,14 @@ class PictureTest {
     @Test
     fun theSettingIsKept() {
         val context = compose.activity
-        PreferencesPlaybackSettings(context).update(PlaybackSettings(picture = PictureFit.Stretch))
-        assertEquals(PictureFit.Stretch, PreferencesPlaybackSettings(context).settings.value.picture)
-        PreferencesPlaybackSettings(context).update(PlaybackSettings())
+        context.playbackSettings().update(PlaybackSettings(picture = PictureFit.Stretch))
+        assertEquals(
+            PictureFit.Stretch,
+            context
+                .playbackSettings()
+                .settings.value.picture,
+        )
+        context.playbackSettings().update(PlaybackSettings())
     }
 
     private fun playerView(): PlayerView = find(compose.activity.window.decorView)!!

@@ -20,8 +20,8 @@ import app.zapitch.tv.platform.KeystoreGuideAddresses
 import app.zapitch.tv.platform.LocalNetwork
 import app.zapitch.tv.platform.PackageUpdateInstaller
 import app.zapitch.tv.platform.Pbkdf2PinHasher
-import app.zapitch.tv.platform.PreferencesPlaybackSettings
 import app.zapitch.tv.platform.PreferencesUpdates
+import app.zapitch.tv.platform.playbackSettings
 import app.zapitch.tv.platform.signers
 import app.zapitch.tv.ui.signin.label
 import io.ktor.client.HttpClient
@@ -46,7 +46,7 @@ class AppContainer(
                 http = http,
                 vault = KeystoreAccountVault(context, io),
                 guideAddresses = KeystoreGuideAddresses(context, io),
-                playbackSettings = PreferencesPlaybackSettings(context),
+                playbackSettings = context.playbackSettings(),
                 pinHasher = Pbkdf2PinHasher(),
                 io = io,
                 clock = Clock(System::currentTimeMillis),
