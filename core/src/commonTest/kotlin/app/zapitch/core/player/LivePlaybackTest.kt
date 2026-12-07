@@ -1,0 +1,155 @@
+package app.zapitch.core.player
+
+import app.zapitch.domain.model.StreamLocation
+import app.zapitch.domain.playback.PlaybackFailure
+import app.zapitch.domain.playback.PlaybackStatus
+import app.zapitch.presentation.player.StreamRequest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LivePlaybackTest {
+    private val player = FakePlayer()
+    private val streams = MutableStateFlow<StreamRequest?>(null)
+    private var requests = 0
+    private val failures = mutableListOf<PlaybackFailure>()
+
+    private fun TestScope.playback(): LivePlayback =
+        LivePlayback(player, streams, { requests++ }, { failures += it }, backgroundScope).also {
+            runCurrent()
+            player.calls.clear()
+        }
+
+    @Test
+    fun opensEachStreamAsked() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.ready()
+            assertEquals(listOf("open a"), player.calls)
+            assertEquals(PlaybackStatus.Playing, playback.status.value)
+        }
+
+    @Test
+    fun noStreamFreesTheConnection() =
+        runTest {
+            playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            streams.value = null
+            runCurrent()
+            assertEquals(listOf("open a", "stop"), player.calls)
+        }
+
+    @Test
+    fun aDroppedStreamIsAskedForAgainAfterAWhile() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.ended()
+            assertEquals(PlaybackStatus.Reconnecting(1), playback.status.value)
+            assertEquals(0, requests)
+            advanceTimeBy(1_001)
+            assertEquals(1, requests)
+            assertEquals(listOf("open a", "stop"), player.calls)
+        }
+
+    @Test
+    fun theNewLinkOfAReconnectKeepsCounting() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.failed(httpStatus = 503, notVideo = false)
+            advanceTimeBy(1_001)
+            streams.value = request(2, "a")
+            runCurrent()
+            playback.failed(httpStatus = 503, notVideo = false)
+            assertEquals(PlaybackStatus.Reconnecting(2), playback.status.value)
+        }
+
+    @Test
+    fun aRefusalIsFinalAndTold() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.failed(httpStatus = 403, notVideo = false)
+            advanceTimeBy(60_000)
+            assertEquals(PlaybackStatus.Failed(PlaybackFailure.Refused), playback.status.value)
+            assertEquals(listOf(PlaybackFailure.Refused), failures)
+            assertEquals(0, requests)
+        }
+
+    @Test
+    fun whatIsNotVideoIsFinal() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.failed(httpStatus = null, notVideo = true)
+            assertEquals(listOf(PlaybackFailure.NotVideo), failures)
+        }
+
+    @Test
+    fun anotherChannelCancelsAReconnect() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.ended()
+            // As the player's view model does: the old stream goes before the next one's link is found.
+            streams.value = null
+            runCurrent()
+            streams.value = request(2, "b")
+            runCurrent()
+            advanceTimeBy(10_000)
+            assertEquals(0, requests)
+            assertEquals(PlaybackStatus.Loading, playback.status.value)
+        }
+
+    @Test
+    fun closingFreesTheConnectionAndStopsFollowing() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.close()
+            streams.value = request(2, "b")
+            runCurrent()
+            assertEquals(listOf("open a", "stop"), player.calls)
+        }
+
+    private fun request(
+        number: Int,
+        url: String,
+    ) = StreamRequest(number, StreamLocation(url))
+
+    private class FakePlayer : StreamPlayer {
+        val calls = mutableListOf<String>()
+
+        override fun open(location: StreamLocation) {
+            calls += "open ${location.url}"
+        }
+
+        override fun resume() {
+            calls += "resume"
+        }
+
+        override fun pause() {
+            calls += "pause"
+        }
+
+        override fun stop() {
+            calls += "stop"
+        }
+    }
+}

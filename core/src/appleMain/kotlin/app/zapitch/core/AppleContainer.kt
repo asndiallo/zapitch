@@ -1,16 +1,24 @@
 package app.zapitch.core
 
+import app.zapitch.core.player.LivePlayback
+import app.zapitch.core.player.StreamPlayer
+import app.zapitch.domain.model.ChannelKey
+import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.Section
 import app.zapitch.domain.port.Clock
 import app.zapitch.presentation.app.AppViewModel
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
+import app.zapitch.presentation.player.PlayerViewModel
 import app.zapitch.presentation.signin.SignInViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * The composition root of the Apple apps: what only they have, on top of the [Core] every platform shares. The only
@@ -57,6 +65,43 @@ public class AppleContainer {
             )
         }
     }
+
+    /** Live TV from [channel], zapping through the channels of [query]. */
+    public fun player(
+        profile: Profile,
+        query: ChannelQuery,
+        channel: ChannelKey,
+    ): Screen<PlayerViewModel> {
+        val services = core.servicesFor(profile.id)
+        return screen {
+            PlayerViewModel(
+                query,
+                channel,
+                services.observeStations,
+                services.library,
+                core.vault,
+                core.streamLocator,
+                core.playbackSettings,
+                services.lastPlayed,
+                core.clock,
+                services.toggleFavorite,
+                services.guideNow,
+            )
+        }
+    }
+
+    /** Plays in [player] what [model] asks for, from the main thread, until [LivePlayback.close]. */
+    public fun livePlayback(
+        model: PlayerViewModel,
+        player: StreamPlayer,
+    ): LivePlayback =
+        LivePlayback(
+            player,
+            model.state.map { it.stream }.distinctUntilChanged(),
+            requestStream = model::reload,
+            onFailed = model::onFailed,
+            scope = MainScope(),
+        )
 
     private fun httpClient() =
         HttpClient(Darwin) {
