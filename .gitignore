@@ -35,6 +35,7 @@ keystore.properties
 hs_err_pid*
 replay_pid*
 
-# The Mac app: its Xcode project is generated from mac/project.yml.
+# The Mac app: its Xcode project and Info.plist are generated from mac/project.yml.
 mac/build/
 mac/Zapitch.xcodeproj/
+mac/Zapitch/Info.plist

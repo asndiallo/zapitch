@@ -21,6 +21,14 @@ targets:
     platform: macOS
     sources:
       - Zapitch
+    info:
+      path: Zapitch/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Most providers serve plain http from their own names, as Android's usesCleartextTraffic allows.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
     preBuildScripts:
       - name: Build the shared Kotlin code
         script: scripts/build-core.sh
