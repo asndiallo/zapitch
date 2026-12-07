@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -21,7 +22,7 @@ class LivePlaybackTest {
     private val failures = mutableListOf<PlaybackFailure>()
 
     private fun TestScope.playback(): LivePlayback =
-        LivePlayback(player, streams, { requests++ }, { failures += it }, backgroundScope).also {
+        LivePlayback(player, streams, { requests++ }, { failures += it }, backgroundScope, testTimeSource).also {
             runCurrent()
             player.calls.clear()
         }
@@ -126,6 +127,77 @@ class LivePlaybackTest {
             streams.value = request(2, "b")
             runCurrent()
             assertEquals(listOf("open a", "stop"), player.calls)
+        }
+
+    @Test
+    fun aRefusalJustAfterOurLastStreamClosedIsAskedAgain() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.ready()
+            // As on a change of channel: the provider may still count the stream that just closed.
+            playback.letGo()
+            streams.value = null
+            runCurrent()
+            streams.value = request(2, "b")
+            runCurrent()
+            advanceTimeBy(100)
+            playback.failed(httpStatus = 458, notVideo = false)
+            advanceTimeBy(301)
+            playback.failed(httpStatus = 458, notVideo = false)
+            advanceTimeBy(701)
+            playback.ready()
+            assertEquals(listOf("open a", "stop", "open b", "open b", "open b"), player.calls)
+            assertEquals(emptyList(), failures)
+            assertEquals(PlaybackStatus.Playing, playback.status.value)
+        }
+
+    @Test
+    fun aRefusalLongAfterIsBelieved() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.letGo()
+            streams.value = null
+            runCurrent()
+            advanceTimeBy(5_000)
+            streams.value = request(2, "b")
+            runCurrent()
+            playback.failed(httpStatus = 403, notVideo = false)
+            advanceTimeBy(10_000)
+            assertEquals(listOf(PlaybackFailure.Refused), failures)
+            assertEquals(listOf("open a", "stop", "open b", "stop"), player.calls)
+        }
+
+    @Test
+    fun aStreamThatFailsLettingGoDoesNotMakeItsOwnRefusalLag() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            // The player says a failed stream has let go just before it says it failed.
+            playback.letGo()
+            playback.failed(httpStatus = 403, notVideo = false)
+            advanceTimeBy(10_000)
+            assertEquals(listOf(PlaybackFailure.Refused), failures)
+            assertEquals(listOf("open a", "stop"), player.calls)
+        }
+
+    @Test
+    fun aRefusalStillThereAfterTheWaitsIsBelieved() =
+        runTest {
+            val playback = playback()
+            playback.letGo()
+            streams.value = request(1, "a")
+            runCurrent()
+            repeat(4) {
+                playback.failed(httpStatus = 403, notVideo = false)
+                advanceTimeBy(1_501)
+            }
+            assertEquals(listOf(PlaybackFailure.Refused), failures)
+            assertEquals(listOf("open a", "open a", "open a", "open a", "stop"), player.calls)
         }
 
     private fun request(
