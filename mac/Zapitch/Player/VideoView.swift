@@ -9,7 +9,7 @@ struct VideoView: NSViewRepresentable {
     let doubleClicked: () -> Void
 
     func makeNSView(context: Context) -> LayerView {
-        LayerView(videoLayer: player.layer)
+        LayerView(videoLayer: player.layer) { [weak player] in player?.resized() }
     }
 
     func updateNSView(_ view: LayerView, context: Context) {
@@ -19,11 +19,13 @@ struct VideoView: NSViewRepresentable {
 
     final class LayerView: NSView {
         private let videoLayer: MetalLayer
+        private let resized: () -> Void
         var moved: () -> Void = {}
         var doubleClicked: () -> Void = {}
 
-        init(videoLayer: MetalLayer) {
+        init(videoLayer: MetalLayer, resized: @escaping () -> Void) {
             self.videoLayer = videoLayer
+            self.resized = resized
             super.init(frame: .zero)
             layer = videoLayer
             wantsLayer = true
@@ -44,8 +46,9 @@ struct VideoView: NSViewRepresentable {
             if event.clickCount == 2 { doubleClicked() } else { moved() }
         }
 
-        override func layout() {
-            super.layout()
+        // A view with no subviews isn't laid out again when it's resized, as for full screen.
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
             fit()
         }
 
@@ -58,7 +61,10 @@ struct VideoView: NSViewRepresentable {
             let scale = window?.backingScaleFactor ?? 2
             videoLayer.contentsScale = scale
             videoLayer.frame = bounds
-            videoLayer.drawableSize = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+            let size = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+            guard size != videoLayer.drawableSize else { return }
+            videoLayer.drawableSize = size
+            resized()
         }
     }
 }
