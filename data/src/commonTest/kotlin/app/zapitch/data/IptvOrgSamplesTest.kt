@@ -18,8 +18,7 @@ import kotlin.test.assertEquals
 
 /** Real public data from iptv-org, whose shapes hand-written samples miss. See `resources/iptv-org/README.md`. */
 class IptvOrgSamplesTest {
-    private fun sample(name: String): String =
-        checkNotNull(javaClass.getResource("/iptv-org/$name")) { name }.readText()
+    private fun sample(name: String): String = app.zapitch.data.sample("iptv-org/$name")
 
     private suspend fun channels(): List<CatalogChannel> {
         val playlist = sample("playlist.m3u")

@@ -1,7 +1,6 @@
 package app.zapitch.data
 
 import app.cash.sqldelight.db.QueryResult
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.data.sql.SqlCatalogReader
 import app.zapitch.data.sql.SqlCatalogWriter
@@ -48,7 +47,7 @@ import kotlin.test.assertNull
 
 class SqlStoresTest {
     private val driver =
-        JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { ZapitchDatabase.Schema.create(it) }
+        memoryDriver()
     private val db = ZapitchDatabase(driver)
     private val io = Dispatchers.Unconfined
     private val sources = SqlSourceStore(db, io)

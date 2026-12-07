@@ -1,6 +1,5 @@
 package app.zapitch.data
 
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.data.guide.XmlAttributes
 import app.zapitch.data.guide.XmltvParser
@@ -33,15 +32,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.Buffer
 import kotlinx.io.writeString
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPOutputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class GuideTest {
-    private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { ZapitchDatabase.Schema.create(it) }
+    private val driver = memoryDriver()
     private val db = ZapitchDatabase(driver)
     private val io = Dispatchers.Unconfined
     private val writer = SqlGuideWriter(db, io)
@@ -113,9 +110,6 @@ class GuideTest {
 
     private val xml = "<tv>${programme("<title>A</title>")}</tv>"
 
-    private fun gzip(text: String) =
-        ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.toByteArray()) } }.toByteArray()
-
     private val requested = mutableListOf<String>()
     private val providers =
         Providers(
@@ -138,7 +132,7 @@ class GuideTest {
                         }
 
                         "/one.xml.gz" -> {
-                            respond(gzip(xml))
+                            respond(gzip(xml.encodeToByteArray()))
                         }
 
                         "/two.xml" -> {
