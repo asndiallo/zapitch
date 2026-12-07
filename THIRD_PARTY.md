@@ -10,6 +10,7 @@ be combined with it.
 | [FFmpeg](https://ffmpeg.org) 6.0.1, its AC-3, E-AC-3, DTS, TrueHD and MP3 decoders | LGPL-2.1-or-later | `tv/libs/media3-decoder-ffmpeg-*.aar` |
 | [Media3's FFmpeg decoder](https://github.com/androidx/media/tree/release/libraries/decoder_ffmpeg) | Apache-2.0 | `tv/libs/media3-decoder-ffmpeg-*.aar` |
 | [MPVKit](https://github.com/mpvkit/MPVKit) 1.0.0, its LGPL build: [libmpv](https://mpv.io), [FFmpeg](https://ffmpeg.org), libplacebo, MoltenVK, libass and the libraries it lists | LGPL-3.0 (MPVKit), LGPL-2.1-or-later (libmpv, FFmpeg, libplacebo), Apache-2.0 (MoltenVK), ISC (libass) and others | Downloaded by Xcode while building the Mac app, linked into it |
+| [Sparkle](https://sparkle-project.org) 2.10.1 | MIT | Downloaded by Xcode while building the Mac app, part of it |
 
 Libraries such as Kotlin, Jetpack Compose, Media3, Ktor, SQLDelight, Coil and ZXing are downloaded while building and
 become part of the app. `gradle/libs.versions.toml` lists them.

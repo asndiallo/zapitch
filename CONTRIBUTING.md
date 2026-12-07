@@ -68,12 +68,26 @@ About shows both.
    `versionName` in `tv/build.gradle.kts` and increase `versionCode`.
 2. Once it's merged, run `scripts/build-release.sh` on `main`. It needs the release key, which only the maintainer has,
    and it never leaves their computer.
+   For the Mac app, run `scripts/build-mac-release.sh` on the same commit. It needs the Mac release certificate and
+   Sparkle's private key, which only the maintainer has (see below).
 3. Install that APK over the previous release on a TV and try it. Once published, every TV running a release offers
    it within a day, so this is the last chance to stop it. Its `versionCode` must be higher than any build installed
    on a TV, or the TVs that have that build will refuse it.
 4. Run `scripts/publish-release.sh --dry-run` to read the release notes, then `scripts/publish-release.sh`. It checks
    that the APK was built from `main` as it is on GitHub, tags that commit `v` and the version with an annotated tag,
    and publishes a GitHub release with the APK, its checksum and the changelog's section as notes. Git signs the tag
-   too when `tag.gpgSign` is set.
+   too when `tag.gpgSign` is set. When the Mac app was built from the same commit, the release carries its zip, the
+   zip's checksum and `appcast.xml`, which the Mac apps read to offer the update, and the notes say how to install it.
+
+The Mac app is signed with a self-signed certificate rather than Apple's Developer ID, which needs a paid membership.
+Each release must be signed with the same one, so macOS lets the new version read the login the last one saved, and
+the same Sparkle key, or the Mac apps refuse the update. Make both once and keep them as safe as the APK's key:
+
+1. `scripts/create-mac-identity.sh <path>.p12` writes the certificate, and puts its password in the Keychain.
+   `scripts/build-mac-release.sh` reads it from `ZAPITCH_MAC_IDENTITY`.
+2. Build the Mac app once, then run Sparkle's `generate_keys`, which Xcode downloaded into
+   `~/Library/Developer/Xcode/DerivedData/Zapitch-*/SourcePackages/artifacts/sparkle/Sparkle/bin`. It keeps the private
+   key in the Keychain; `generate_keys -x <file>` makes a copy to back up. Put the public key it prints in
+   `SUPublicEDKey` in `mac/project.yml` and commit it.
 
 Release tags can't be moved or deleted, and a published release's files can't be replaced.
