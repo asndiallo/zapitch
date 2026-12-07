@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Live TV no longer closes the app when "Group qualities of a channel" is off and a channel comes in several
+  qualities.
+
 ## [0.9.1] - 2026-12-06
 
 ### Search

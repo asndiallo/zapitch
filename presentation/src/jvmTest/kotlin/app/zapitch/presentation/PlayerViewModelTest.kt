@@ -392,6 +392,14 @@ internal class PlayerViewModelTest : ViewModelTest() {
         }
 
     @Test
+    fun ungroupedQualitiesHaveIdsOfTheirOwn() =
+        test {
+            grouped.settings.update(PlaybackSettings(groupQualities = false))
+            val stations = grouped.observeStations(ChannelQuery.Exactly((1L..3L).map(::testKey))).first()
+            assertEquals(3, stations.map { it.id }.distinct().size)
+        }
+
+    @Test
     fun theStarFollowsTheStationAndCanBeToggled() =
         test {
             val viewModel = viewModel(firstId = 1)
