@@ -13,8 +13,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.zapitch.domain.playback.ConnectionGate
 import app.zapitch.domain.playback.PlaybackFailure
-import app.zapitch.tv.player.ConnectionGate
 import app.zapitch.tv.player.GatedDataSource
 import app.zapitch.tv.player.timeshift.KeptExtractors
 import app.zapitch.tv.player.timeshift.TimeShiftDataSource

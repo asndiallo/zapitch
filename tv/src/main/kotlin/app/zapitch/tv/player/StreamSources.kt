@@ -7,6 +7,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import app.zapitch.domain.model.StreamHeaders
+import app.zapitch.domain.playback.ConnectionGate
 
 @OptIn(UnstableApi::class)
 internal object StreamSources {
