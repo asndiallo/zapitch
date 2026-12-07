@@ -1,10 +1,10 @@
-package app.zapitch.tv.player.ondemand
+package app.zapitch.domain.playback
 
 /** Holding a key moves faster and faster. */
-internal object SeekSteps {
+public object SeekSteps {
     private const val SECOND = 1_000L
 
-    fun next(
+    public fun next(
         from: Long,
         repeats: Int,
         forward: Boolean,
