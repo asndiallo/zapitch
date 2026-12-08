@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.zapitch.core.ProfileServices
 import app.zapitch.domain.catalog.GroupPrefix
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.Profile
@@ -16,7 +17,6 @@ import app.zapitch.presentation.ondemand.TitleViewModel
 import app.zapitch.presentation.ondemand.WatchViewModel
 import app.zapitch.tv.R
 import app.zapitch.tv.di.AppContainer
-import app.zapitch.tv.di.ProfileServices
 import app.zapitch.tv.player.ondemand.WatchScreen
 import app.zapitch.tv.ui.ondemand.TitleBrowser
 import app.zapitch.tv.ui.ondemand.TitleScreen
@@ -32,7 +32,7 @@ internal fun TitleBrowserEntry(
 ) {
     val viewModel =
         viewModel(key = "titles-$kind-${profile.sources}") {
-            TitleBrowserViewModel(kind, profile.sources, services.titles, container.loadTitles)
+            TitleBrowserViewModel(kind, profile.sources, services.titles, container.core.loadTitles)
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
     TitleBrowser(
@@ -56,7 +56,7 @@ internal fun TitleSearchEntry(
     val category = route.category
     val viewModel =
         viewModel {
-            TitleSearchViewModel(category.key, profile.sources, services.titles, container.titleDownloads)
+            TitleSearchViewModel(category.key, profile.sources, services.titles, container.core.titleDownloads)
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
     TitleSearchScreen(
@@ -82,10 +82,10 @@ internal fun TitleEntry(
             TitleViewModel(
                 route.key,
                 services.titles,
-                container.titleDetails,
+                container.core.titleDetails,
                 FindSimilarTitles(services.titles),
                 services.watch,
-                container.clock,
+                container.core.clock,
             )
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -115,13 +115,13 @@ internal fun WatchEntry(
                 route.playable,
                 route.fromBeginning,
                 services.titles,
-                container.titleDetails,
+                container.core.titleDetails,
                 services.watch,
-                container.vault,
-                container.onDemand,
-                container.clock,
-                container.playbackSettings,
-                container.scope,
+                container.core.vault,
+                container.core.onDemand,
+                container.core.clock,
+                container.core.playbackSettings,
+                container.core.scope,
             )
         }
     val state by viewModel.state.collectAsStateWithLifecycle()

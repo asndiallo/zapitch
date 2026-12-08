@@ -33,6 +33,9 @@ import app.zapitch.domain.model.Channel
 import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.Station
+import app.zapitch.domain.playback.LivePauseState
+import app.zapitch.domain.playback.MediaTrack
+import app.zapitch.domain.playback.MediaTracks
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.presentation.catchup.recorded
@@ -256,7 +259,7 @@ fun PlayerScreen(
                 ?.tracks
                 ?.tracks
                 ?.collectAsStateWithLifecycle()
-                ?.value ?: PlayerTracks()
+                ?.value ?: MediaTracks()
         player?.let {
             val status by it.status.collectAsStateWithLifecycle()
             LaunchedEffect(status) { (status as? PlaybackStatus.Failed)?.let { failed -> onFailed(failed.failure) } }

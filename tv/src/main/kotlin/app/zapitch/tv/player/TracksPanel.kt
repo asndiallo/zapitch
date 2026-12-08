@@ -21,6 +21,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
+import app.zapitch.domain.playback.MediaTrack
+import app.zapitch.domain.playback.MediaTracks
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.component.TvRow
@@ -28,9 +30,9 @@ import app.zapitch.tv.ui.component.checkedTitle
 
 @Composable
 internal fun TracksPanel(
-    tracks: PlayerTracks,
-    onAudio: (PlayerTrack) -> Unit,
-    onSubtitles: (PlayerTrack?) -> Unit,
+    tracks: MediaTracks,
+    onAudio: (MediaTrack) -> Unit,
+    onSubtitles: (MediaTrack?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val first = remember { FocusRequester() }
@@ -81,14 +83,14 @@ private fun Heading(
 }
 
 @Composable
-private fun trackLabel(track: PlayerTrack): String {
+private fun trackLabel(track: MediaTrack): String {
     val layout = soundLayout(track.channels)?.let { stringResource(it) }
     val parts = listOfNotNull(track.label.ifEmpty { null }, layout).distinct()
-    return parts.joinToString(PlayerTracks.SEPARATOR).ifEmpty { stringResource(R.string.unnamed_track) }
+    return parts.joinToString(MediaTracks.SEPARATOR).ifEmpty { stringResource(R.string.unnamed_track) }
 }
 
 /** The usual names of sound layouts; other counts go unnamed rather than as a bare number. */
-internal fun soundLayout(channels: Int): Int? =
+internal fun soundLayout(channels: Int?): Int? =
     when (channels) {
         1 -> R.string.sound_mono
         2 -> R.string.sound_stereo

@@ -114,12 +114,27 @@ app, from the TV's settings.
 | `INSUFFICIENT_STORAGE` | Remove apps you don't use |
 | Not in the TV's apps | Look under **Settings → Apps**, or restart the TV |
 
+## Install on a Mac
+
+The Mac app needs a Mac with Apple silicon and macOS 14 or newer. It's newer than the TV app and does less: live TV,
+without the guide, films or series yet.
+
+1. Download `Zapitch-…-mac.zip` from the [latest release](https://github.com/asndiallo/zapitch/releases/latest), open
+   it, and move Zapitch to Applications.
+2. Open it. Apple hasn't checked it, which needs a paid membership, so macOS refuses the first time: open
+   **System Settings → Privacy & Security** and choose **Open Anyway** next to Zapitch.
+
+It looks for a new release once a day, never while something plays, and offers it; **Zapitch → Check for Updates…**
+looks now. It installs only a release signed with the project's key, and you stay signed in.
+
 ## Develop
 
 Builds for trying things out: `./gradlew :tv:installDebug`. Checks:
 
     ./gradlew ktlintCheck jvmTest :tv:lintDebug
     ./gradlew :tv:connectedDebugAndroidTest   # needs an Android TV device or emulator; resets app data
+    ./gradlew macosArm64Test                  # the shared code on macOS; needs Xcode
+    cd mac && xcodegen && open Zapitch.xcodeproj   # the Mac app, a work in progress; needs XcodeGen
 
 See [CHANGELOG.md](CHANGELOG.md), [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 Report security problems as described in [SECURITY.md](SECURITY.md).

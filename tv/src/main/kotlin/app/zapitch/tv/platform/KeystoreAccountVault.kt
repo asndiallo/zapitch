@@ -2,12 +2,12 @@ package app.zapitch.tv.platform
 
 import android.content.Context
 import androidx.core.content.edit
+import app.zapitch.core.StoredText
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.port.AccountVault
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import org.json.JSONException
 
 /** Keeps logins encrypted on this device only. */
 class KeystoreAccountVault(
@@ -30,7 +30,7 @@ class KeystoreAccountVault(
         account: ProviderAccount,
     ) {
         withContext(ioDispatcher) {
-            val encrypted = sealed.seal(AccountCodec.encode(account))
+            val encrypted = sealed.seal(StoredText.of(account))
             preferences.edit(commit = true) {
                 putString(key(source), encrypted)
                 if (source == LEGACY_SOURCE) remove(LEGACY_LOGIN)
@@ -52,12 +52,7 @@ class KeystoreAccountVault(
         if (source == LEGACY_SOURCE) preferences.getString(LEGACY_LOGIN, null) else null
 
     /** An unreadable login, for example after the keystore was reset, means signing in again. */
-    private fun decrypt(stored: String): ProviderAccount? =
-        try {
-            sealed.open(stored)?.let(AccountCodec::decode)
-        } catch (_: JSONException) {
-            null
-        }
+    private fun decrypt(stored: String): ProviderAccount? = sealed.open(stored)?.let(StoredText::account)
 
     private fun key(source: SourceId) = "source-${source.value}"
 

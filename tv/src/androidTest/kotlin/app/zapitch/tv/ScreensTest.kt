@@ -43,6 +43,7 @@ import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleDetails
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
+import app.zapitch.domain.playback.LivePauseState
 import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.presentation.catchup.CatchUpUiState
 import app.zapitch.presentation.common.Operation
@@ -67,13 +68,11 @@ import app.zapitch.presentation.sports.FixtureUiState
 import app.zapitch.presentation.sports.TeamChoice
 import app.zapitch.tv.player.LiveControls
 import app.zapitch.tv.player.LivePauseControls
-import app.zapitch.tv.player.LivePauseState
 import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.PlayerScreen
 import app.zapitch.tv.player.Sleep
 import app.zapitch.tv.player.SleepWarning
 import app.zapitch.tv.player.VideoOptions
-import app.zapitch.tv.player.ondemand.SeekSteps
 import app.zapitch.tv.player.ondemand.UpNextCard
 import app.zapitch.tv.player.ondemand.WatchScreen
 import app.zapitch.tv.player.ondemand.remainingClock
@@ -507,14 +506,6 @@ class ScreensTest : RemoteTest() {
         assertFocused("Try again")
         press(listOf(ok))
         assertEquals(listOf("retry"), events)
-    }
-
-    @Test
-    fun holdingAKeySeeksFasterAndStaysInsideTheFile() {
-        assertEquals(40_000, SeekSteps.next(30_000, repeats = 0, forward = true, durationMillis = 100_000))
-        assertEquals(60_000, SeekSteps.next(30_000, repeats = 5, forward = true, durationMillis = 100_000))
-        assertEquals(100_000, SeekSteps.next(90_000, repeats = 30, forward = true, durationMillis = 100_000))
-        assertEquals(0, SeekSteps.next(5_000, repeats = 0, forward = false, durationMillis = 100_000))
     }
 
     @Test

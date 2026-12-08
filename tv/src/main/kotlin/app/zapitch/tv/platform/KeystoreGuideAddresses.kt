@@ -2,12 +2,11 @@ package app.zapitch.tv.platform
 
 import android.content.Context
 import androidx.core.content.edit
+import app.zapitch.core.StoredText
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.port.GuideAddresses
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONException
 
 /** Encrypted like logins, since a guide's address can carry a personal key. */
 class KeystoreGuideAddresses(
@@ -21,12 +20,11 @@ class KeystoreGuideAddresses(
 
     override suspend fun of(source: SourceId): List<String> =
         withContext(ioDispatcher) {
-            val text = preferences.getString(key(source), null)?.let(sealed::open) ?: return@withContext emptyList()
-            try {
-                JSONArray(text).let { array -> List(array.length(), array::getString) }
-            } catch (_: JSONException) {
-                emptyList()
-            }
+            preferences
+                .getString(key(source), null)
+                ?.let(sealed::open)
+                ?.let(StoredText::addresses)
+                .orEmpty()
         }
 
     override suspend fun save(
@@ -38,7 +36,7 @@ class KeystoreGuideAddresses(
                 if (addresses.isEmpty()) {
                     remove(key(source))
                 } else {
-                    putString(key(source), sealed.seal(JSONArray(addresses).toString()))
+                    putString(key(source), sealed.seal(StoredText.of(addresses)))
                 }
             }
         }

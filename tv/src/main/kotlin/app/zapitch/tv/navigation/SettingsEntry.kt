@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.zapitch.core.ProfileServices
 import app.zapitch.domain.model.LockedAction
 import app.zapitch.domain.model.Profile
 import app.zapitch.presentation.common.Operation
@@ -17,7 +18,6 @@ import app.zapitch.presentation.source.SourceEditorViewModel
 import app.zapitch.presentation.source.SourcesViewModel
 import app.zapitch.presentation.sports.FollowsViewModel
 import app.zapitch.tv.di.AppContainer
-import app.zapitch.tv.di.ProfileServices
 import app.zapitch.tv.player.offersOtherRefreshRates
 import app.zapitch.tv.ui.groups.GroupsPane
 import app.zapitch.tv.ui.profile.ProfilesPane
@@ -58,7 +58,7 @@ private fun Profiles(
     gate: LockGate,
     onGo: (Route) -> Unit,
 ) {
-    val profiles by remember { container.profiles.profiles() }.collectAsStateWithLifecycle(emptyList())
+    val profiles by remember { container.core.profiles.profiles() }.collectAsStateWithLifecycle(emptyList())
     ProfilesPane(
         profiles = profiles,
         onEdit = { edited -> gate.run(LockedAction.Edit(edited, watching.id)) { onGo(Route.EditProfile(edited.id)) } },
@@ -73,7 +73,7 @@ private fun Sources(
 ) {
     val viewModel =
         viewModel(key = "sources") {
-            SourcesViewModel(container.sources, container.refreshSource, container.removeSource)
+            SourcesViewModel(container.core.sources, container.core.refreshSource, container.core.removeSource)
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
     SourcesPane(
@@ -93,8 +93,13 @@ internal fun EditSourceEntry(
 ) {
     val viewModel =
         viewModel {
-            SourceEditorViewModel(route.id, container.sources, container.editSource, container.guideAddresses) {
-                container.guideDownloads.start(setOf(route.id))
+            SourceEditorViewModel(
+                route.id,
+                container.core.sources,
+                container.core.editSource,
+                container.core.guideAddresses,
+            ) {
+                container.core.guideDownloads.start(setOf(route.id))
             }
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -116,7 +121,7 @@ private fun Countries(
     container: AppContainer,
     services: ProfileServices,
 ) {
-    val viewModel = viewModel(key = "countries") { GroupsViewModel(services.groups, container.sources) }
+    val viewModel = viewModel(key = "countries") { GroupsViewModel(services.groups, container.core.sources) }
     val sections by viewModel.sections.collectAsStateWithLifecycle()
     GroupsPane(sections, viewModel::toggle, viewModel::showAll)
 }
@@ -143,7 +148,7 @@ private fun About(container: AppContainer) {
 
 @Composable
 private fun Playback(container: AppContainer) {
-    val viewModel = viewModel(key = "playback") { SettingsViewModel(container.playbackSettings) }
+    val viewModel = viewModel(key = "playback") { SettingsViewModel(container.core.playbackSettings) }
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val context = LocalContext.current
     PlaybackPane(

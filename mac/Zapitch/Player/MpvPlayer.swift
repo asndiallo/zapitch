@@ -1,0 +1,324 @@
+import AppKit
+import Libmpv
+import ZapitchCore
+
+/// One libmpv player, drawing into [layer], so at most one provider connection is open. It tells [playback] what
+/// happens to the stream. Used from the main thread; mpv's own threads only wake it.
+@MainActor
+final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
+    let layer = MetalLayer()
+
+    /// False from opening a stream until its first picture, so the last channel's isn't shown meanwhile.
+    @Published private(set) var showsPicture = false
+    weak var playback: LivePlayback?
+    private(set) var tracks = Tracks()
+    var onTracks: (() -> Void)?
+
+    private var mpv: OpaquePointer?
+    private let waker = Waker()
+    private var defaultUserAgent = ""
+
+    /// The status the provider answered the last stream with while it opened, from mpv's log: libmpv doesn't report
+    /// it otherwise.
+    private var httpStatus: Int?
+
+    /// From asking mpv to load a stream until it says the stream has ended, which it does once the connection is closed.
+    private var loaded = false
+
+    /// What to open once the stream that's loaded has let go of its connection.
+    private var waiting: StreamLocation?
+
+    private var settle: Task<Void, Never>?
+
+    override init() {
+        super.init()
+        layer.backgroundColor = NSColor.black.cgColor
+        layer.framebufferOnly = true
+        guard let mpv = mpv_create() else { return }
+        self.mpv = mpv
+        // Drawn with Metal through MoltenVK, decoded by the Mac's hardware where it can. mpv takes the layer's address.
+        var target = Int64(Int(bitPattern: Unmanaged.passUnretained(layer).toOpaque()))
+        mpv_set_option(mpv, "wid", MPV_FORMAT_INT64, &target)
+        for (name, value) in Self.options {
+            mpv_set_option_string(mpv, name, value)
+        }
+        mpv_request_log_messages(mpv, "warn")
+        guard mpv_initialize(mpv) >= 0 else {
+            mpv_terminate_destroy(mpv)
+            self.mpv = nil
+            return
+        }
+        defaultUserAgent = string("user-agent") ?? ""
+        mpv_observe_property(mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG)
+        mpv_observe_property(mpv, 0, "track-list", MPV_FORMAT_NONE)
+        waker.player = self
+        mpv_set_wakeup_callback(mpv, Self.wake, Unmanaged.passUnretained(waker).toOpaque())
+    }
+
+    isolated deinit { destroy() }
+
+    /// Lets go of the stream and of mpv. Nothing can be played afterwards.
+    func destroy() {
+        guard let mpv else { return }
+        mpv_set_wakeup_callback(mpv, nil, nil)
+        self.mpv = nil
+        mpv_terminate_destroy(mpv)
+    }
+
+    // MARK: StreamPlayer
+
+    /// mpv stops a stream in the background, so the next one waits: a provider may allow only one connection.
+    func open(location: StreamLocation) {
+        showsPicture = false
+        guard mpv != nil else {
+            // libmpv didn't start: nothing will ever play, and saying so is better than loading forever. Told once the
+            // caller is done asking, as a player tells of a failure.
+            Task { [weak self] in self?.playback?.failed(httpStatus: nil, notVideo: false) }
+            return
+        }
+        if loaded {
+            waiting = location
+            command("stop")
+        } else {
+            load(location)
+        }
+    }
+
+    func resume() { set("pause", "no") }
+
+    func pause() { set("pause", "yes") }
+
+    func stop() {
+        waiting = nil
+        showsPicture = false
+        command("stop")
+    }
+
+    private func load(_ location: StreamLocation) {
+        httpStatus = nil
+        loaded = true
+        playback?.opening()
+        set("user-agent", location.headers.userAgent ?? defaultUserAgent)
+        set("referrer", location.headers.referrer ?? "")
+        set("pause", "no")
+        command("loadfile", location.url, "replace")
+    }
+
+    /// The video's place changed size. MPVKit's Metal context reads the size only when mpv sets up the video, which a
+    /// new aspect setting makes it do; the one given is the video's own, so nothing else changes. Done once the size has
+    /// settled, as during a resize it changes on every frame.
+    func resized() {
+        settle?.cancel()
+        settle = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, let self, self.showsPicture else { return }
+            let overridden = Double(self.string("video-aspect-override") ?? "") ?? -1
+            if overridden < 0, let aspect = self.string("video-params/aspect") {
+                self.set("video-aspect-override", aspect)
+            } else {
+                self.set("video-aspect-override", "-1")
+            }
+        }
+    }
+
+    // MARK: Tracks
+
+    /// Plays [track], and starts the next channel in its language.
+    func choose(_ track: Track) {
+        set(track.kind.property, String(track.id))
+        if let language = track.language { set(track.kind.languages, language) }
+    }
+
+    func subtitlesOff() { set("sid", "no") }
+
+    // MARK: Events
+
+    /// Reaches the player from mpv's threads, and finds it gone if it went before the events were read.
+    private final class Waker: @unchecked Sendable {
+        weak var player: MpvPlayer?
+    }
+
+    /// Called on one of mpv's threads, never after [destroy], which waits for them.
+    private static let wake: @convention(c) (UnsafeMutableRawPointer?) -> Void = { context in
+        guard let context else { return }
+        let waker = Unmanaged<Waker>.fromOpaque(context).takeUnretainedValue()
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { waker.player?.readEvents() }
+        }
+    }
+
+    private func readEvents() {
+        while let mpv, let event = mpv_wait_event(mpv, 0)?.pointee, event.event_id != MPV_EVENT_NONE {
+            switch event.event_id {
+            case MPV_EVENT_PLAYBACK_RESTART:
+                // An error logged while it opened was overcome.
+                httpStatus = nil
+                showsPicture = true
+                playback?.ready()
+            case MPV_EVENT_END_FILE:
+                loaded = false
+                // A refusal of the next stream may be the provider still counting this one.
+                playback?.letGo()
+                if let next = waiting {
+                    // What ended was let go of for this one.
+                    waiting = nil
+                    load(next)
+                } else if let ended = event.data?.assumingMemoryBound(to: mpv_event_end_file.self).pointee {
+                    endFile(ended)
+                }
+            case MPV_EVENT_PROPERTY_CHANGE:
+                if let property = event.data?.assumingMemoryBound(to: mpv_event_property.self).pointee {
+                    propertyChanged(property)
+                }
+            case MPV_EVENT_LOG_MESSAGE:
+                if let message = event.data?.assumingMemoryBound(to: mpv_event_log_message.self).pointee,
+                    let text = message.text
+                {
+                    // Only while it opens: one logged once it plays, by a subtitle say, isn't the stream's.
+                    if !showsPicture { httpStatus = Self.httpStatus(in: String(cString: text)) ?? httpStatus }
+                }
+            default:
+                break
+            }
+        }
+    }
+
+    private func endFile(_ ended: mpv_event_end_file) {
+        switch ended.reason {
+        case MPV_END_FILE_REASON_EOF:
+            playback?.ended()
+        case MPV_END_FILE_REASON_ERROR:
+            let notVideo = ended.error == MPV_ERROR_UNKNOWN_FORMAT.rawValue && httpStatus == nil
+            playback?.failed(httpStatus: httpStatus.map { KotlinInt(int: Int32($0)) }, notVideo: notVideo)
+        default:
+            // Stopped, or replaced by the next stream.
+            break
+        }
+    }
+
+    private func propertyChanged(_ property: mpv_event_property) {
+        switch String(cString: property.name) {
+        case "paused-for-cache":
+            guard property.format == MPV_FORMAT_FLAG,
+                let waiting = property.data?.assumingMemoryBound(to: Int32.self).pointee
+            else { return }
+            if waiting != 0 { playback?.buffering() } else { playback?.ready() }
+        case "track-list":
+            tracks = readTracks()
+            onTracks?()
+        default:
+            break
+        }
+    }
+
+    /// The status in FFmpeg's "HTTP error 403 Forbidden". The message also names the address, which is never kept.
+    nonisolated static func httpStatus(in message: String) -> Int? {
+        guard let found = message.range(of: "HTTP error ") else { return nil }
+        let digits = message[found.upperBound...].prefix(3)
+        guard digits.count == 3, digits.allSatisfy(\.isASCII), let status = Int(digits) else { return nil }
+        return status
+    }
+
+    private func readTracks() -> Tracks {
+        let count = Int(string("track-list/count") ?? "") ?? 0
+        var found = Tracks()
+        for index in 0..<count {
+            let at = "track-list/\(index)"
+            guard let kind = string("\(at)/type").flatMap(Track.Kind.init(rawValue:)),
+                let id = Int(string("\(at)/id") ?? "")
+            else { continue }
+            let track = Track(
+                kind: kind, id: id,
+                language: string("\(at)/lang"),
+                title: string("\(at)/title"),
+                channels: Int(string("\(at)/demux-channel-count") ?? ""),
+                selected: string("\(at)/selected") == "yes")
+            switch kind {
+            case .audio: found.audio.append(track)
+            case .subtitles: found.subtitles.append(track)
+            }
+        }
+        return found
+    }
+
+    // MARK: libmpv
+
+    private func string(_ name: String) -> String? {
+        guard let mpv, let value = mpv_get_property_string(mpv, name) else { return nil }
+        defer { mpv_free(value) }
+        return String(cString: value)
+    }
+
+    private func set(_ name: String, _ value: String) {
+        guard let mpv else { return }
+        mpv_set_property_string(mpv, name, value)
+    }
+
+    private func command(_ arguments: String...) {
+        guard let mpv else { return }
+        var pointers: [UnsafePointer<CChar>?] = arguments.map { UnsafePointer(strdup($0)) }
+        pointers.append(nil)
+        defer {
+            for pointer in pointers { free(UnsafeMutablePointer(mutating: pointer)) }
+        }
+        mpv_command(mpv, &pointers)
+    }
+
+    private static let options: KeyValuePairs<String, String> = [
+        "vo": "gpu-next",
+        "gpu-api": "vulkan",
+        "gpu-context": "moltenvk",
+        "hwdec": "videotoolbox",
+        // The app draws its own controls and takes its own keys.
+        "osc": "no",
+        "input-default-bindings": "no",
+        "input-vo-keyboard": "no",
+        "input-media-keys": "no",
+        "load-scripts": "no",
+        "ytdl": "no",
+        "idle": "yes",
+        "keep-open": "no",
+        "audio-client-name": "Zapitch",
+        "subs-fallback": "yes",
+        // Live TV isn't rewound yet, so nothing behind what plays is kept, and a few seconds ahead are enough, where
+        // mpv's default would keep up to 150 MB of a stream with no end.
+        "demuxer-max-back-bytes": "0",
+        "demuxer-max-bytes": "32MiB",
+        // Simpler scaling, as a TV's player does: it took a third of the graphics memory, 57 MB, and a quarter of the CPU.
+        "profile": "fast",
+    ]
+}
+
+/// What a stream offers to listen to and read.
+struct Tracks {
+    var audio: [Track] = []
+    var subtitles: [Track] = []
+}
+
+struct Track: Identifiable, Hashable {
+    enum Kind: String {
+        case audio
+        case subtitles = "sub"
+
+        var property: String { self == .audio ? "aid" : "sid" }
+        var languages: String { self == .audio ? "alang" : "slang" }
+    }
+
+    let kind: Kind
+    let id: Int
+    let language: String?
+    let title: String?
+    let channels: Int?
+    let selected: Bool
+}
+
+/// Works around MoltenVK setting the drawable to 1×1 to finish presenting, which flickers.
+/// See https://github.com/mpv-player/mpv/pull/13651.
+final class MetalLayer: CAMetalLayer {
+    override var drawableSize: CGSize {
+        get { super.drawableSize }
+        set {
+            if newValue.width > 1 && newValue.height > 1 { super.drawableSize = newValue }
+        }
+    }
+}

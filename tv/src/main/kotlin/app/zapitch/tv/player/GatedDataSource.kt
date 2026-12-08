@@ -5,41 +5,51 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
-import app.zapitch.domain.playback.PlaybackFailure
-import app.zapitch.domain.playback.ProviderLag
+import app.zapitch.domain.playback.ConnectionGate
+import app.zapitch.domain.playback.GatedConnection
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
+import java.io.InterruptedIOException
 
 /**
- * A provider connection of [stream] that opens through [gate], so that it's the only stream connected. Refused just
- * after the last stream let go, it asks again a few times: the provider may still be counting that one.
+ * A provider connection of [stream] that opens through [gate], as [GatedConnection] says. The player opens it on a
+ * loading thread of its own and closes it from any thread, so the wait blocks that thread and a close ends it.
  */
 @OptIn(UnstableApi::class)
 internal class GatedDataSource(
     private val upstream: DataSource,
-    private val gate: ConnectionGate,
-    private val stream: Any,
+    gate: ConnectionGate,
+    stream: Any,
 ) : DataSource by upstream {
-    private val held = AtomicBoolean()
+    private val connection = GatedConnection(gate, stream)
 
     @Volatile private var closed = false
 
+    @Volatile private var opening: Job? = null
+
     override fun open(dataSpec: DataSpec): Long {
         closed = false
-        val sinceLetGo = gate.enter(stream) { closed }
-        held.set(true)
-        var waits: ArrayDeque<Long>? = null
-        while (true) {
-            try {
-                return upstream.open(dataSpec)
-            } catch (refusal: HttpDataSource.InvalidResponseCodeException) {
-                val left =
-                    waits ?: ArrayDeque(ProviderLag.waitsAfter(PlaybackFailure.of(refusal.responseCode), sinceLetGo))
-                waits = left
-                val wait = left.removeFirstOrNull() ?: throw refusal
-                upstream.close()
-                gate.rest(wait) { closed }
+        connection.reset()
+        try {
+            return runBlocking {
+                opening = coroutineContext.job
+                // A close() that came before there was a wait to cancel.
+                if (closed) throw IOException("Closed")
+                connection.open(
+                    refusalStatus = { (it as? HttpDataSource.InvalidResponseCodeException)?.responseCode },
+                    discard = upstream::close,
+                ) { upstream.open(dataSpec) }
             }
+        } catch (interrupted: InterruptedException) {
+            throw interrupted(interrupted)
+        } catch (cancelled: CancellationException) {
+            if (Thread.currentThread().isInterrupted) throw interrupted(cancelled)
+            throw IOException("Closed", cancelled)
+        } finally {
+            opening = null
         }
     }
 
@@ -59,12 +69,18 @@ internal class GatedDataSource(
     /** From any thread: ends a wait to connect, and a read in progress or the next one. */
     override fun close() {
         closed = true
-        gate.wake()
+        opening?.cancel()
         try {
             upstream.close()
         } finally {
-            if (held.getAndSet(false)) gate.leave(stream)
+            connection.close()
         }
+    }
+
+    /** The player cancels a load by interrupting it, and expects to be told so. */
+    private fun interrupted(cause: Throwable): InterruptedIOException {
+        Thread.currentThread().interrupt()
+        return InterruptedIOException().apply { initCause(cause) }
     }
 
     /** Makes the connections of one stream. */

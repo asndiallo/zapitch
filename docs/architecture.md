@@ -5,13 +5,18 @@
 | `domain` | Models, interfaces (`port`), use cases, reconnect rules | Coroutines only |
 | `data` | Xtream client, SQLite storage | `domain` |
 | `presentation` | View models and UI state | `domain` |
+| `core` | The wiring every platform shares: stores, use cases, per-profile services | `data`, `presentation` |
 | `pairing` | QR sign-in: the local form server and its encryption | `presentation` |
-| `tv` | Compose for TV screens, player, keystore, wiring | all of the above |
+| `tv` | Compose for TV screens, player, keystore, Android's wiring | all of the above |
+| `mac` | The Mac app: SwiftUI screens on `core`, built as the `ZapitchCore` framework with SKIE | `core` |
 
-`domain`, `data` and `presentation` are Kotlin Multiplatform and contain no Android code. Adding Apple targets means
-adding platform code, not rewriting these modules.
+`domain`, `data` and `presentation` are Kotlin Multiplatform, built for the JVM (Android) and macOS, and contain no
+Android code. Their tests are shared too, so they run on both; what a platform does differently lives in its own source
+set, such as unzipping in `appleMain`.
 
-`AppContainer` is the composition root: the only class that names concrete implementations.
+`Core` is the composition root every platform shares, built from what a `Platform` gives: its database driver, HTTP
+client, vault, PIN hasher and settings. Each app adds only what it alone has: on Android, `AppContainer`. They are the
+only classes that name concrete implementations.
 
 ## Decisions
 
@@ -27,9 +32,12 @@ adding platform code, not rewriting these modules.
   stopped. A refusal right after that is the provider still counting it (`ProviderLag`), so it's asked again a few
   times. Players are released when the app leaves the screen. `ReconnectPolicy` alone decides retries of other HTTP
   errors.
-- **The system sees a player only through `SystemControls`.** Its media session lets the TV's controls, the assistant
-  and media keys play and pause the way the screen does, seek only in films, and never choose what plays. It lives
-  and ends with the player, so nothing plays or holds a connection once the app is left.
+- **The system sees a player only through `SystemControls`**, and on the Mac through `NowPlaying`. Its media session
+  lets the TV's controls, the assistant and media keys play and pause the way the screen does, seek only in films, and
+  never choose what plays. It lives and ends with the player, so nothing plays or holds a connection once the app is
+  left.
+- **The Mac app has one window**, so one player: there's no New Window and no tabs. Leaving the player or closing the
+  window ends it at once, since SwiftUI keeps a closed window's views.
 - **Live TV is paused by keeping it, not by asking the provider.** A recorder holds the one connection and writes what
   arrives in segments of about two seconds, cut at keyframes, to the cache; the player reads them as one MPEG-TS
   stream, waiting at its end as it would for the provider. The same TS reader as for a channel played directly keeps
