@@ -46,7 +46,7 @@ public class LivePlayback(
     private var lagRetry: Job? = null
     private var letGoAt: TimeMark? = null
 
-    /** How long before [opened] was asked for our last stream let go: a stream that fails also lets go, later. */
+    /** How long before [opened] was opened our last stream let go: a stream that fails also lets go, later. */
     private var openedSinceLetGo: Long? = null
     private val following = scope.launch { streams.collect(::follow) }
 
@@ -63,6 +63,15 @@ public class LivePlayback(
     /** A stream that had connected has closed its connection, as far as this side knows. */
     public fun letGo() {
         letGoAt = time.markNow()
+    }
+
+    /**
+     * The player opens the stream it was asked for. A player that lets go of the last stream first, as libmpv does,
+     * opens it later than it was asked, and how long before this our last stream let go is what a refusal is
+     * measured by.
+     */
+    public fun opening() {
+        openedSinceLetGo = letGoAt?.elapsedNow()?.inWholeMilliseconds
     }
 
     /** The stream failed, answered with [httpStatus] if there was one; [notVideo] when what arrived isn't video. */
@@ -124,6 +133,7 @@ public class LivePlayback(
         lagRetry = null
         lagWaits = null
         opened = null
+        openedSinceLetGo = null
     }
 
     /** What [session] asks of the player. Never asked to keep a stream, since it's made with live pause off. */
@@ -134,7 +144,6 @@ public class LivePlayback(
         ) {
             forgetOpened()
             opened = location
-            openedSinceLetGo = letGoAt?.elapsedNow()?.inWholeMilliseconds
             // The player finds out on its own what a stream holds.
             player.open(location)
         }
@@ -165,6 +174,8 @@ public class LivePlayback(
         }
 
         override fun fail(failure: PlaybackFailure) {
+            // The stream was stopped when the reconnect began: a failure now is the same one, told late.
+            if (reconnect?.isActive == true) return
             forgetOpened()
             player.stop()
             val wait = recovery.failed(failure)

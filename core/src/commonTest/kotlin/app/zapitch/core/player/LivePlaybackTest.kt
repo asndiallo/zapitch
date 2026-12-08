@@ -23,6 +23,7 @@ class LivePlaybackTest {
 
     private fun TestScope.playback(): LivePlayback =
         LivePlayback(player, streams, { requests++ }, { failures += it }, backgroundScope, testTimeSource).also {
+            player.playback = it
             runCurrent()
             player.calls.clear()
         }
@@ -200,16 +201,56 @@ class LivePlaybackTest {
             assertEquals(listOf("open a", "open a", "open a", "open a", "stop"), player.calls)
         }
 
+    @Test
+    fun aRefusalIsMeasuredFromWhenThePlayerOpensTheStream() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.ready()
+            // A change of channel as libmpv makes it: asked for b, it lets go of a, and only then opens b.
+            player.opensAtOnce = false
+            streams.value = request(2, "b")
+            runCurrent()
+            advanceTimeBy(200)
+            playback.letGo()
+            playback.opening()
+            advanceTimeBy(100)
+            playback.failed(httpStatus = 458, notVideo = false)
+            advanceTimeBy(301)
+            playback.ready()
+            assertEquals(emptyList(), failures)
+            assertEquals(listOf("open a", "open b", "open b"), player.calls)
+            assertEquals(PlaybackStatus.Playing, playback.status.value)
+        }
+
+    @Test
+    fun aSecondFailureWhileReconnectingAsksOnce() =
+        runTest {
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.failed(httpStatus = 503, notVideo = false)
+            playback.ended()
+            assertEquals(PlaybackStatus.Reconnecting(1), playback.status.value, "counted once")
+            advanceTimeBy(5_000)
+            assertEquals(1, requests)
+        }
+
     private fun request(
         number: Int,
         url: String,
     ) = StreamRequest(number, StreamLocation(url))
 
+    /** Opens what it's asked at once, as when nothing plays, unless [opensAtOnce] is off. */
     private class FakePlayer : StreamPlayer {
         val calls = mutableListOf<String>()
+        var playback: LivePlayback? = null
+        var opensAtOnce = true
 
         override fun open(location: StreamLocation) {
             calls += "open ${location.url}"
+            if (opensAtOnce) playback?.opening()
         }
 
         override fun resume() {

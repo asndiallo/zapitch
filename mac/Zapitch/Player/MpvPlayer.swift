@@ -18,7 +18,8 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
     private let waker = Waker()
     private var defaultUserAgent = ""
 
-    /// The status the provider answered the last stream with, from mpv's log: libmpv doesn't report it otherwise.
+    /// The status the provider answered the last stream with while it opened, from mpv's log: libmpv doesn't report
+    /// it otherwise.
     private var httpStatus: Int?
 
     /// From asking mpv to load a stream until it says the stream has ended, which it does once the connection is closed.
@@ -67,6 +68,12 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
     /// mpv stops a stream in the background, so the next one waits: a provider may allow only one connection.
     func open(location: StreamLocation) {
         showsPicture = false
+        guard mpv != nil else {
+            // libmpv didn't start: nothing will ever play, and saying so is better than loading forever. Told once the
+            // caller is done asking, as a player tells of a failure.
+            Task { [weak self] in self?.playback?.failed(httpStatus: nil, notVideo: false) }
+            return
+        }
         if loaded {
             waiting = location
             command("stop")
@@ -88,6 +95,7 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
     private func load(_ location: StreamLocation) {
         httpStatus = nil
         loaded = true
+        playback?.opening()
         set("user-agent", location.headers.userAgent ?? defaultUserAgent)
         set("referrer", location.headers.referrer ?? "")
         set("pause", "no")
@@ -124,6 +132,8 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
         while let mpv, let event = mpv_wait_event(mpv, 0)?.pointee, event.event_id != MPV_EVENT_NONE {
             switch event.event_id {
             case MPV_EVENT_PLAYBACK_RESTART:
+                // An error logged while it opened was overcome.
+                httpStatus = nil
                 showsPicture = true
                 playback?.ready()
             case MPV_EVENT_END_FILE:
@@ -145,7 +155,8 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
                 if let message = event.data?.assumingMemoryBound(to: mpv_event_log_message.self).pointee,
                     let text = message.text
                 {
-                    httpStatus = Self.httpStatus(in: String(cString: text)) ?? httpStatus
+                    // Only while it opens: one logged once it plays, by a subtitle say, isn't the stream's.
+                    if !showsPicture { httpStatus = Self.httpStatus(in: String(cString: text)) ?? httpStatus }
                 }
             default:
                 break
