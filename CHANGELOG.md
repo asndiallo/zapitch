@@ -5,8 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Mac
+
 - A Mac app, for Macs with Apple silicon and macOS 14 or newer, published with each release. It offers new releases
   itself, never while something plays.
+
+### Fixed
+
+- Live TV no longer closes the app when "Group qualities of a channel" is off and a channel comes in several
+  qualities.
 
 ## [0.9.1] - 2026-12-06
 
