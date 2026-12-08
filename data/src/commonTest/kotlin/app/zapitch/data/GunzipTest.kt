@@ -900,6 +900,13 @@ class GunzipTest {
     }
 
     @Test
+    fun whatFollowsTheLastPartIsIgnoredUnlessItIsAnotherPart() {
+        // Some servers pad a file with zeros; the JVM's reader stops at bytes that don't start a part.
+        assertEquals("first part, second part", (parts + ByteArray(512)).unzipped())
+        assertEquals("first part, second part", (parts + byteArrayOf(31)).unzipped())
+    }
+
+    @Test
     fun aGuideThatIsntZippedIsReadAsItIs() {
         assertEquals("<tv></tv>", "<tv></tv>".encodeToByteArray().unzipped())
     }

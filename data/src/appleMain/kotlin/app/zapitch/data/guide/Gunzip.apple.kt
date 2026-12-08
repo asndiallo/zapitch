@@ -7,7 +7,9 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.free
+import kotlinx.cinterop.get
 import kotlinx.cinterop.nativeHeap
+import kotlinx.cinterop.plus
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.sizeOf
@@ -18,6 +20,7 @@ import kotlinx.io.RawSource
 import kotlinx.io.Source
 import kotlinx.io.buffered
 import platform.posix.memcpy
+import platform.posix.memmove
 import platform.zlib.MAX_WBITS
 import platform.zlib.ZLIB_VERSION
 import platform.zlib.Z_BUF_ERROR
@@ -78,10 +81,29 @@ private class GzipSource(
         }
     }
 
-    /** After a part's end, another may follow it. */
+    /**
+     * After a part's end, another may follow it. Anything else, such as the zeros some servers pad a file with, is
+     * ignored, as the JVM's reader does.
+     */
     private fun nextPart(): Boolean {
-        if (stream.avail_in == 0u && !refill()) return false
+        if (!holds(2)) return false
+        val next = stream.next_in ?: return false
+        if (next[0] != GZIP_FIRST || next[1] != GZIP_SECOND) return false
         inflateReset(stream.ptr)
+        return true
+    }
+
+    /** Whether at least [count] bytes are ready to inflate, reading more if needed, the unread ones kept first. */
+    private fun holds(count: Int): Boolean {
+        while (stream.avail_in.toInt() < count) {
+            val kept = stream.avail_in.toInt()
+            if (kept > 0) memmove(input, stream.next_in, kept.convert())
+            val read = upstream.readAtMostTo(chunk, 0, BUFFER - kept)
+            if (read <= 0) return false
+            chunk.usePinned { memcpy(input + kept, it.addressOf(0), read.convert()) }
+            stream.next_in = input
+            stream.avail_in = (kept + read).convert()
+        }
         return true
     }
 
@@ -110,5 +132,9 @@ private class GzipSource(
 
     private companion object {
         const val BUFFER = 64 * 1024
+
+        // What every gzip part starts with.
+        val GZIP_FIRST: UByte = 0x1fu
+        val GZIP_SECOND: UByte = 0x8bu
     }
 }
