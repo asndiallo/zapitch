@@ -11,5 +11,6 @@ struct ZapitchApp: App {
             RootView(container: container)
                 .frame(minWidth: 720, minHeight: 480)
         }
+        .commands { PlayerCommands() }
     }
 }

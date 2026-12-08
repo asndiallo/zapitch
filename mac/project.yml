@@ -6,6 +6,11 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
+packages:
+  # libmpv with FFmpeg, for what AVPlayer can't play: raw MPEG-TS, MKV, DTS. The LGPL build is enough.
+  MPVKit:
+    url: https://github.com/mpvkit/MPVKit
+    exactVersion: 1.0.0
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -21,6 +26,8 @@ targets:
     platform: macOS
     sources:
       - Zapitch
+    dependencies:
+      - package: MPVKit
     info:
       path: Zapitch/Info.plist
       properties:
@@ -40,7 +47,9 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Zapitch
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment
-        ENABLE_HARDENED_RUNTIME: YES
+        # Signed ad hoc there's no team for library validation to match, so the hardened runtime would refuse the
+        # Kotlin framework and the app would close at launch. It comes back with a Developer ID, which notarizing needs.
+        ENABLE_HARDENED_RUNTIME: NO
         # The build script runs Gradle, which writes outside the places a sandboxed script may.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         CODE_SIGN_IDENTITY: "-"
