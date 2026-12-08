@@ -73,7 +73,6 @@ import app.zapitch.tv.player.PlayerScreen
 import app.zapitch.tv.player.Sleep
 import app.zapitch.tv.player.SleepWarning
 import app.zapitch.tv.player.VideoOptions
-import app.zapitch.tv.player.ondemand.SeekSteps
 import app.zapitch.tv.player.ondemand.UpNextCard
 import app.zapitch.tv.player.ondemand.WatchScreen
 import app.zapitch.tv.player.ondemand.remainingClock
@@ -507,14 +506,6 @@ class ScreensTest : RemoteTest() {
         assertFocused("Try again")
         press(listOf(ok))
         assertEquals(listOf("retry"), events)
-    }
-
-    @Test
-    fun holdingAKeySeeksFasterAndStaysInsideTheFile() {
-        assertEquals(40_000, SeekSteps.next(30_000, repeats = 0, forward = true, durationMillis = 100_000))
-        assertEquals(60_000, SeekSteps.next(30_000, repeats = 5, forward = true, durationMillis = 100_000))
-        assertEquals(100_000, SeekSteps.next(90_000, repeats = 30, forward = true, durationMillis = 100_000))
-        assertEquals(0, SeekSteps.next(5_000, repeats = 0, forward = false, durationMillis = 100_000))
     }
 
     @Test

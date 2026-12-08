@@ -9,6 +9,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import app.zapitch.domain.playback.PlaybackFailure
+import app.zapitch.domain.timeshift.RecordingRules
 import app.zapitch.domain.timeshift.Segment
 import app.zapitch.domain.timeshift.SegmentSink
 import app.zapitch.domain.timeshift.TimeShiftWindow
@@ -24,7 +25,7 @@ import kotlin.concurrent.withLock
 
 /**
  * Holds the provider connection for a live channel and keeps what arrives in [directory], as segments a player reads
- * through [TimeShiftDataSource]. Up to [MAX_MILLIS] are kept, less when the TV is short of space.
+ * through [TimeShiftDataSource]. Up to [RecordingRules.MAX_MILLIS] are kept, less when the TV is short of space.
  *
  * It reads on a thread of its own and tells [listener] on the main thread what happened. A player asking for what
  * isn't written yet waits for it. [close] ends the connection and deletes everything it kept.
@@ -62,7 +63,7 @@ internal class TimeShiftRecorder(
     /** Guards the window and what's written, and wakes readers waiting for more. */
     private val lock = ReentrantLock()
     private val more = lock.newCondition()
-    private val window = TimeShiftWindow(MAX_MILLIS)
+    private val window = TimeShiftWindow(RecordingRules.MAX_MILLIS)
     private val retired = ArrayDeque<Segment>()
 
     /** How much of the stream is on disk, counted from its start: readers can have all of it. */
@@ -138,7 +139,7 @@ internal class TimeShiftRecorder(
         previous = null
         try {
             directory.mkdirs()
-            if (spaceFor() < MIN_BYTES) {
+            if (spaceFor() < RecordingRules.MIN_BYTES) {
                 post { listener.onNotRecordable() }
                 return
             }
@@ -160,13 +161,13 @@ internal class TimeShiftRecorder(
 
     private fun record() {
         val buffer = ByteArray(BUFFER)
-        val head = readFully(buffer, SNIFF)
-        if (head < SNIFF || buffer[0] != SYNC || buffer[PACKET] != SYNC) {
+        val head = readFully(buffer, RecordingRules.SNIFF_BYTES)
+        if (!RecordingRules.isMpegTs(buffer, head)) {
             post { listener.onNotRecordable() }
             return
         }
         val writer = Writer()
-        val segmenter = TsSegmenter(writer, targetMillis = TARGET_MILLIS)
+        val segmenter = TsSegmenter(writer, targetMillis = RecordingRules.TARGET_MILLIS)
         var read = head
         while (read >= 0 && !closed) {
             segmenter.write(buffer, 0, read)
@@ -193,13 +194,12 @@ internal class TimeShiftRecorder(
         return filled
     }
 
-    /** Free space it may use: what it has plus what's free, less what the TV needs to keep working. */
+    /** Free space it may use, as [RecordingRules.usableBytes] says. */
     private fun spaceFor(): Long {
         // StatFs fails on a folder that's gone, as this one is once it closes: any folder above it is the same disk.
         val existing = generateSequence(directory) { it.parentFile }.firstOrNull { it.exists() } ?: return 0
         val stat = StatFs(existing.path)
-        val margin = maxOf(MIN_FREE_BYTES, stat.totalBytes / 10)
-        return stat.availableBytes - margin + lock.withLock { window.bytes }
+        return RecordingRules.usableBytes(stat.availableBytes, stat.totalBytes, lock.withLock { window.bytes })
     }
 
     private fun post(action: () -> Unit) {
@@ -261,20 +261,9 @@ internal class TimeShiftRecorder(
         PlaybackFailure.of((this as? HttpDataSource.InvalidResponseCodeException)?.responseCode)
 
     companion object {
-        const val MAX_MILLIS = 30 * 60 * 1_000L
-
-        /** Segments of about two seconds, which is how finely a pause can be rewound. */
-        private const val TARGET_MILLIS = 2_000L
         private const val EXTENSION = ".ts"
-        private const val PACKET = 188
-        private const val SNIFF = PACKET * 2
-        private const val SYNC: Byte = 0x47
         private const val BUFFER = 64 * 1024
         private const val RETIRED_KEPT = 3
-
-        /** Less than about a minute of HD isn't worth pausing with. */
-        private const val MIN_BYTES = 64L * 1024 * 1024
-        private const val MIN_FREE_BYTES = 512L * 1024 * 1024
 
         private val count = AtomicInteger()
         private var latest: TimeShiftRecorder? = null
