@@ -1,0 +1,77 @@
+package app.zapitch.core
+
+import app.zapitch.domain.model.Profile
+import app.zapitch.domain.model.Section
+import app.zapitch.domain.port.Clock
+import app.zapitch.presentation.app.AppViewModel
+import app.zapitch.presentation.browse.ChannelBrowserViewModel
+import app.zapitch.presentation.signin.SignInViewModel
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.darwin.Darwin
+import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+
+/**
+ * The composition root of the Apple apps: what only they have, on top of the [Core] every platform shares. The only
+ * place that names their implementations.
+ */
+public class AppleContainer {
+    private val io = Dispatchers.IO
+
+    public val core: Core =
+        Core(
+            Platform(
+                database = appleDatabase(FOLDER),
+                http = httpClient(),
+                vault = KeychainAccountVault(io),
+                guideAddresses = KeychainGuideAddresses(io),
+                playbackSettings = StoredPlaybackSettings(UserDefaultsFile()),
+                pinHasher = CommonCryptoPinHasher(),
+                io = io,
+                clock =
+                    Clock {
+                        kotlin.time.Clock.System
+                            .now()
+                            .toEpochMilliseconds()
+                    },
+            ),
+        )
+
+    public fun app(): Screen<AppViewModel> = screen { AppViewModel(core.profiles, core.activeProfile) }
+
+    /** Adds the first source, and with it a first profile called [firstProfileName]. */
+    public fun signIn(firstProfileName: String): Screen<SignInViewModel> =
+        screen { SignInViewModel(core.addSource, profile = null, firstProfileName = firstProfileName) }
+
+    public fun liveTv(profile: Profile): Screen<ChannelBrowserViewModel> {
+        val services = core.servicesFor(profile.id)
+        return screen {
+            ChannelBrowserViewModel(
+                Section.LiveTv,
+                services.catalog,
+                services.observeStations,
+                services.library,
+                services.toggleFavorite,
+                services.guideNow,
+            )
+        }
+    }
+
+    private fun httpClient() =
+        HttpClient(Darwin) {
+            install(HttpTimeout) {
+                connectTimeoutMillis = CONNECT_MILLIS
+                socketTimeoutMillis = READ_MILLIS
+            }
+        }
+
+    private companion object {
+        /** In Application Support, named as the app is. */
+        const val FOLDER = "Zapitch"
+
+        // As on Android: a provider that doesn't answer is down, but a large list may take a while to arrive.
+        const val CONNECT_MILLIS = 8_000L
+        const val READ_MILLIS = 60_000L
+    }
+}

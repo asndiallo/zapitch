@@ -5,14 +5,18 @@
 | `domain` | Models, interfaces (`port`), use cases, reconnect rules | Coroutines only |
 | `data` | Xtream client, SQLite storage | `domain` |
 | `presentation` | View models and UI state | `domain` |
+| `core` | The wiring every platform shares: stores, use cases, per-profile services | `data`, `presentation` |
 | `pairing` | QR sign-in: the local form server and its encryption | `presentation` |
-| `tv` | Compose for TV screens, player, keystore, wiring | all of the above |
+| `tv` | Compose for TV screens, player, keystore, Android's wiring | all of the above |
+| `mac` | The Mac app: SwiftUI screens on `core`, built as the `ZapitchCore` framework with SKIE | `core` |
 
 `domain`, `data` and `presentation` are Kotlin Multiplatform, built for the JVM (Android) and macOS, and contain no
 Android code. Their tests are shared too, so they run on both; what a platform does differently lives in its own source
 set, such as unzipping in `appleMain`.
 
-`AppContainer` is the composition root: the only class that names concrete implementations.
+`Core` is the composition root every platform shares, built from what a `Platform` gives: its database driver, HTTP
+client, vault, PIN hasher and settings. Each app adds only what it alone has: on Android, `AppContainer`. They are the
+only classes that name concrete implementations.
 
 ## Decisions
 

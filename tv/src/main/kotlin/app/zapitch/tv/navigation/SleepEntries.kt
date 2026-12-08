@@ -11,8 +11,8 @@ import app.zapitch.tv.player.SleepWarning
 /** The sleep timer, which every player shows. */
 @Composable
 internal fun AppContainer.sleep(): Sleep {
-    val state by sleepTimer.state.collectAsStateWithLifecycle()
-    return Sleep(state, sleepTimer::next)
+    val state by core.sleepTimer.state.collectAsStateWithLifecycle()
+    return Sleep(state, core.sleepTimer::next)
 }
 
 /**
@@ -24,9 +24,13 @@ internal fun SleepTimerEnd(
     container: AppContainer,
     onStop: () -> Unit,
 ) {
-    val state by container.sleepTimer.state.collectAsStateWithLifecycle()
-    LaunchedEffect(container) { container.sleepTimer.expired.collect { onStop() } }
-    if (state.warning) SleepWarning(onKeepWatching = container.sleepTimer::cancel)
+    val state by container.core.sleepTimer.state
+        .collectAsStateWithLifecycle()
+    LaunchedEffect(container) {
+        container.core.sleepTimer.expired
+            .collect { onStop() }
+    }
+    if (state.warning) SleepWarning(onKeepWatching = container.core.sleepTimer::cancel)
 }
 
 /** Closes the player on top, if there's one. */

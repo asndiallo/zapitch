@@ -1,0 +1,48 @@
+# The Mac app's Xcode project is generated from this file: run `xcodegen` here after changing it, and don't commit the
+# .xcodeproj.
+name: Zapitch
+options:
+  bundleIdPrefix: app.zapitch
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Zapitch:
+    type: application
+    platform: macOS
+    sources:
+      - Zapitch
+    info:
+      path: Zapitch/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Most providers serve plain http from their own names, as Android's usesCleartextTraffic allows.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    preBuildScripts:
+      - name: Build the shared Kotlin code
+        script: scripts/build-core.sh
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.zapitch.mac
+        PRODUCT_NAME: Zapitch
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Zapitch
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment
+        ENABLE_HARDENED_RUNTIME: YES
+        # The build script runs Gradle, which writes outside the places a sandboxed script may.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        CODE_SIGN_IDENTITY: "-"
+        FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../core/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: -framework ZapitchCore

@@ -24,7 +24,7 @@ fun SignInRoute(
     onDone: () -> Unit = {},
 ) {
     val firstProfileName = stringResource(R.string.first_profile_name)
-    val signIn = viewModel(key = "sign-in") { SignInViewModel(container.addSource, profile, firstProfileName) }
+    val signIn = viewModel(key = "sign-in") { SignInViewModel(container.core.addSource, profile, firstProfileName) }
     val pairing = viewModel(key = "pairing") { PairingViewModel(container.pairingHost) }
     val operation by signIn.operation.collectAsStateWithLifecycle()
     val pairingState by pairing.state.collectAsStateWithLifecycle()

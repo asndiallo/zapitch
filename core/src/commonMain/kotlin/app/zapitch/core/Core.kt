@@ -1,0 +1,134 @@
+package app.zapitch.core
+
+import app.zapitch.data.db.ZapitchDatabase
+import app.zapitch.data.provider.Providers
+import app.zapitch.data.sql.SqlCatalogReader
+import app.zapitch.data.sql.SqlCatalogWriter
+import app.zapitch.data.sql.SqlEventReader
+import app.zapitch.data.sql.SqlFollowStore
+import app.zapitch.data.sql.SqlGroupSelection
+import app.zapitch.data.sql.SqlGuideReader
+import app.zapitch.data.sql.SqlGuideWriter
+import app.zapitch.data.sql.SqlPinStore
+import app.zapitch.data.sql.SqlProfileStore
+import app.zapitch.data.sql.SqlProgrammeReader
+import app.zapitch.data.sql.SqlRecordingAddresses
+import app.zapitch.data.sql.SqlReminderStore
+import app.zapitch.data.sql.SqlSourceStore
+import app.zapitch.data.sql.SqlTitleReader
+import app.zapitch.data.sql.SqlTitleWriter
+import app.zapitch.data.sql.SqlUserLibrary
+import app.zapitch.data.sql.SqlWatchStore
+import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.port.AccountVault
+import app.zapitch.domain.port.Clock
+import app.zapitch.domain.port.GuideAddresses
+import app.zapitch.domain.port.OnDemandSource
+import app.zapitch.domain.port.PlaybackSettingsStore
+import app.zapitch.domain.port.ProfileStore
+import app.zapitch.domain.port.SourceStore
+import app.zapitch.domain.port.StreamLocator
+import app.zapitch.domain.sports.FixtureBoard
+import app.zapitch.domain.usecase.AddSource
+import app.zapitch.domain.usecase.CatchUp
+import app.zapitch.domain.usecase.ChangePin
+import app.zapitch.domain.usecase.CheckPin
+import app.zapitch.domain.usecase.EditSource
+import app.zapitch.domain.usecase.GetTitleDetails
+import app.zapitch.domain.usecase.LargeWork
+import app.zapitch.domain.usecase.LoadTitles
+import app.zapitch.domain.usecase.ObserveFixtures
+import app.zapitch.domain.usecase.ObserveStations
+import app.zapitch.domain.usecase.RecoverPin
+import app.zapitch.domain.usecase.RefreshGuide
+import app.zapitch.domain.usecase.RefreshSource
+import app.zapitch.domain.usecase.RefreshStaleSources
+import app.zapitch.domain.usecase.RemoveSource
+import app.zapitch.domain.usecase.ToggleFavorite
+import app.zapitch.presentation.app.ActiveProfile
+import app.zapitch.presentation.guide.GuideDownloads
+import app.zapitch.presentation.guide.GuideNow
+import app.zapitch.presentation.ondemand.TitleDownloads
+import app.zapitch.presentation.sleep.SleepTimer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.shareIn
+
+/**
+ * The composition root every platform shares: it names the implementations that aren't a platform's own, and builds
+ * them on what [platform] gives. A platform's own container adds only what it alone has.
+ */
+public class Core(
+    platform: Platform,
+) {
+    private val io = platform.io
+
+    /** Outlives any screen. */
+    public val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val db = ZapitchDatabase(platform.database)
+    private val providers = Providers(platform.http, io)
+
+    public val clock: Clock = platform.clock
+    public val vault: AccountVault = platform.vault
+    public val guideAddresses: GuideAddresses = platform.guideAddresses
+    public val playbackSettings: PlaybackSettingsStore = platform.playbackSettings
+    public val sources: SourceStore = SqlSourceStore(db, io)
+    public val profiles: ProfileStore = SqlProfileStore(db, io)
+    public val streamLocator: StreamLocator = providers
+    public val onDemand: OnDemandSource = providers
+    public val fixtureBoard: FixtureBoard = FixtureBoard()
+    public val activeProfile: ActiveProfile = ActiveProfile()
+    public val sleepTimer: SleepTimer = SleepTimer(clock, scope)
+
+    private val work = LargeWork()
+    public val refreshSource: RefreshSource = RefreshSource(providers, SqlCatalogWriter(db, io), vault, clock, work)
+    public val refreshStaleSources: RefreshStaleSources = RefreshStaleSources(sources, refreshSource, clock)
+    public val addSource: AddSource = AddSource(providers, sources, profiles, vault, refreshSource)
+    private val titleWriter = SqlTitleWriter(db, io)
+    public val loadTitles: LoadTitles = LoadTitles(providers, titleWriter, vault, clock, work)
+    public val titleDownloads: TitleDownloads = TitleDownloads(loadTitles, scope)
+    public val guideDownloads: GuideDownloads =
+        GuideDownloads(
+            RefreshGuide(providers, SqlGuideWriter(db, io), vault, clock, guideAddresses, providers, work),
+            playbackSettings,
+            scope,
+        )
+    public val titleDetails: GetTitleDetails = GetTitleDetails(providers, vault, titleWriter)
+    public val editSource: EditSource = EditSource(providers, sources, vault, refreshSource)
+    public val catchUp: CatchUp =
+        CatchUp(providers, SqlProgrammeReader(db, io), SqlRecordingAddresses(db, io), vault, playbackSettings, clock)
+    public val removeSource: RemoveSource = RemoveSource(sources, vault, guideAddresses)
+
+    private val pins = SqlPinStore(db, io)
+    public val checkPin: CheckPin = CheckPin(pins, platform.pinHasher, clock)
+    public val changePin: ChangePin = ChangePin(pins, platform.pinHasher)
+    public val recoverPin: RecoverPin = RecoverPin(vault, pins)
+
+    public fun servicesFor(profile: ProfileId): ProfileServices {
+        val catalog = SqlCatalogReader(db, profile, io)
+        val library = SqlUserLibrary(db, profile, io)
+        val guide = SqlGuideReader(db, profile, io)
+        return ProfileServices(
+            catalog = catalog,
+            library = library,
+            groups = SqlGroupSelection(db, profile, io),
+            observeStations = ObserveStations(catalog, library, playbackSettings),
+            toggleFavorite = ToggleFavorite(library),
+            titles = SqlTitleReader(db, profile, io),
+            watch = SqlWatchStore(db, profile, io),
+            guide = guide,
+            guideNow = GuideNow(guide, clock),
+            follows = SqlFollowStore(db, profile, io),
+            reminders = SqlReminderStore(db, profile, io),
+            fixtures =
+                ObserveFixtures(SqlEventReader(db, profile, io), Dispatchers.Default)()
+                    .shareIn(scope, SharingStarted.WhileSubscribed(FIXTURES_KEPT_MILLIS), replay = 1),
+        )
+    }
+
+    private companion object {
+        const val FIXTURES_KEPT_MILLIS = 60_000L
+    }
+}

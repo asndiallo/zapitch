@@ -32,7 +32,7 @@ internal fun PinEntry(
     // A new prompt for each question, so none is still unlocked from the last one.
     val prompt =
         remember(profile.id) {
-            PinPrompt(profile, container.checkPin, container.recoverPin, container.clock, scope)
+            PinPrompt(profile, container.core.checkPin, container.core.recoverPin, container.core.clock, scope)
         }
     val state by prompt.state.collectAsStateWithLifecycle()
     val unlocked by rememberUpdatedState(onUnlocked)

@@ -9,6 +9,6 @@ import app.zapitch.tv.di.AppContainer
 /** The TV's picture setting, which every player follows. */
 @Composable
 internal fun AppContainer.picture(): PictureFit {
-    val settings by playbackSettings.settings.collectAsStateWithLifecycle()
+    val settings by core.playbackSettings.settings.collectAsStateWithLifecycle()
     return settings.picture
 }

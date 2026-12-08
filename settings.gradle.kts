@@ -17,4 +17,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "zapitch"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
-include(":domain", ":data", ":presentation", ":pairing", ":tv")
+include(":domain", ":data", ":presentation", ":core", ":pairing", ":tv")

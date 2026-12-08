@@ -1,4 +1,4 @@
-package app.zapitch.tv.di
+package app.zapitch.core
 
 import app.zapitch.domain.model.Fixture
 import app.zapitch.domain.port.CatalogReader
@@ -16,19 +16,19 @@ import app.zapitch.presentation.player.LastPlayed
 import kotlinx.coroutines.flow.Flow
 
 /** What belongs to one profile while it's being used. */
-class ProfileServices(
-    val catalog: CatalogReader,
-    val library: UserLibrary,
-    val groups: GroupSelection,
-    val observeStations: ObserveStations,
-    val toggleFavorite: ToggleFavorite,
-    val titles: TitleReader,
-    val watch: WatchStore,
-    val guide: GuideReader,
-    val guideNow: GuideNow,
-    val follows: FollowStore,
-    val reminders: ReminderStore,
+public class ProfileServices(
+    public val catalog: CatalogReader,
+    public val library: UserLibrary,
+    public val groups: GroupSelection,
+    public val observeStations: ObserveStations,
+    public val toggleFavorite: ToggleFavorite,
+    public val titles: TitleReader,
+    public val watch: WatchStore,
+    public val guide: GuideReader,
+    public val guideNow: GuideNow,
+    public val follows: FollowStore,
+    public val reminders: ReminderStore,
     /** Shared, because working them out takes a moment. */
-    val fixtures: Flow<List<Fixture>>,
-    val lastPlayed: LastPlayed = LastPlayed(),
+    public val fixtures: Flow<List<Fixture>>,
+    public val lastPlayed: LastPlayed = LastPlayed(),
 )
