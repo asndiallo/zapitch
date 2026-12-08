@@ -120,6 +120,7 @@ Builds for trying things out: `./gradlew :tv:installDebug`. Checks:
 
     ./gradlew ktlintCheck jvmTest :tv:lintDebug
     ./gradlew :tv:connectedDebugAndroidTest   # needs an Android TV device or emulator; resets app data
+    ./gradlew macosArm64Test                  # the shared code on macOS; needs Xcode
 
 See [CHANGELOG.md](CHANGELOG.md), [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 Report security problems as described in [SECURITY.md](SECURITY.md).
