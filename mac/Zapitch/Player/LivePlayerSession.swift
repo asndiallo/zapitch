@@ -14,6 +14,10 @@ final class LivePlayerSession: ObservableObject {
     private var awake: NSObjectProtocol?
     private var ended = false
 
+    /// Whether a player is open, so updates wait for the end of what plays.
+    static var anyOpen: Bool { open > 0 }
+    private static var open = 0
+
     var model: PlayerViewModel { screen.model }
 
     init(container: AppleContainer, profile: Profile, query: ChannelQuery, channel: ChannelKey) {
@@ -27,6 +31,7 @@ final class LivePlayerSession: ObservableObject {
             tracks = player.tracks
         }
         player.$showsPicture.assign(to: &$showsPicture)
+        Self.open += 1
         // Nobody touches the Mac while watching, so the display mustn't sleep.
         awake = ProcessInfo.processInfo.beginActivity(
             options: [.idleDisplaySleepDisabled, .userInitiated], reason: "Playing live TV")
@@ -37,6 +42,7 @@ final class LivePlayerSession: ObservableObject {
     func end() {
         guard !ended else { return }
         ended = true
+        Self.open -= 1
         if let awake { ProcessInfo.processInfo.endActivity(awake) }
         nowPlaying.end()
         playback.close()

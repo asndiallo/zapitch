@@ -5,6 +5,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- A Mac app, for Macs with Apple silicon and macOS 14 or newer, published with each release. It offers new releases
+  itself, never while something plays.
+
 ## [0.9.1] - 2026-12-06
 
 ### Search

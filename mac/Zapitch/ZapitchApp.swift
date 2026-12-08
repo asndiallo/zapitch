@@ -5,6 +5,7 @@ import ZapitchCore
 struct ZapitchApp: App {
     /// One for the app's whole life: it holds the database and the provider connections.
     private let container = AppleContainer()
+    @StateObject private var updates = Updates()
 
     init() {
         // Tabs would be windows too.
@@ -20,6 +21,7 @@ struct ZapitchApp: App {
             // One window, so one player: a provider may allow one connection.
             CommandGroup(replacing: .newItem) {}
             PlayerCommands()
+            UpdateCommands(updates: updates)
         }
     }
 }
