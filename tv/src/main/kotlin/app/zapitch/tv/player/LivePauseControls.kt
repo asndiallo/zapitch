@@ -1,5 +1,7 @@
 package app.zapitch.tv.player
 
+import app.zapitch.domain.playback.LivePauseState
+
 /** What the live controls need to pause and go back to live. */
 internal data class LivePauseControls(
     val state: LivePauseState = LivePauseState(),
