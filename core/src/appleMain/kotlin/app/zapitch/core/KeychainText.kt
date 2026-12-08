@@ -13,6 +13,7 @@ import platform.CoreFoundation.CFDictionaryAddValue
 import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFDictionaryRef
 import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.CFStringRef
 import platform.CoreFoundation.CFTypeRef
 import platform.CoreFoundation.CFTypeRefVar
 import platform.CoreFoundation.kCFBooleanTrue
@@ -28,6 +29,7 @@ import platform.Foundation.dataUsingEncoding
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
+import platform.Security.SecItemUpdate
 import platform.Security.errSecItemNotFound
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessible
@@ -47,7 +49,14 @@ import platform.Security.kSecValueData
  */
 internal class KeychainText(
     private val service: String,
+    /** How each item is kept. Only tests give others, to see what a refused save leaves. */
+    private val kept: List<Pair<CFStringRef?, CFTypeRef?>>,
 ) {
+    constructor(service: String) : this(
+        service,
+        listOf(kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly),
+    )
+
     /** Null when there's none, or it can't be read, which means signing in again. */
     fun read(key: String): String? =
         memScoped {
@@ -61,22 +70,17 @@ internal class KeychainText(
             NSString.create(data, NSUTF8StringEncoding)?.toString()
         }
 
+    /** Replaces the item in place, so a refused save leaves the one before. */
     fun write(
         key: String,
         text: String,
     ) {
-        delete(key)
         val data = NSString.create(string = text).dataUsingEncoding(NSUTF8StringEncoding) ?: return
         val value = CFBridgingRetain(data)
         try {
-            val status =
-                withQuery(
-                    key,
-                    kSecValueData to value,
-                    kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-                ) {
-                    SecItemAdd(it, null)
-                }
+            val item = listOf<Pair<CFTypeRef?, CFTypeRef?>>(kSecValueData to value) + kept
+            var status = withDictionary(item) { changes -> withQuery(key) { SecItemUpdate(it, changes) } }
+            if (status == errSecItemNotFound) status = withQuery(key, *item.toTypedArray()) { SecItemAdd(it, null) }
             check(status == errSecSuccess) { "The Keychain refused to save ($status)" }
         } finally {
             CFRelease(value)
@@ -95,7 +99,25 @@ internal class KeychainText(
     ): T {
         val service = CFBridgingRetain(NSString.create(string = service))
         val account = CFBridgingRetain(NSString.create(string = key))
-        val query =
+        try {
+            val query =
+                listOf<Pair<CFTypeRef?, CFTypeRef?>>(
+                    kSecClass to kSecClassGenericPassword,
+                    kSecAttrService to service,
+                    kSecAttrAccount to account,
+                ) + more
+            return withDictionary(query, use)
+        } finally {
+            CFRelease(account)
+            CFRelease(service)
+        }
+    }
+
+    private inline fun <T> withDictionary(
+        entries: List<Pair<CFTypeRef?, CFTypeRef?>>,
+        use: (CFDictionaryRef?) -> T,
+    ): T {
+        val dictionary =
             CFDictionaryCreateMutable(
                 null,
                 0.convert(),
@@ -103,15 +125,10 @@ internal class KeychainText(
                 kCFTypeDictionaryValueCallBacks.ptr,
             )
         try {
-            CFDictionaryAddValue(query, kSecClass, kSecClassGenericPassword)
-            CFDictionaryAddValue(query, kSecAttrService, service)
-            CFDictionaryAddValue(query, kSecAttrAccount, account)
-            more.forEach { (name, value) -> CFDictionaryAddValue(query, name, value) }
-            return use(query)
+            for ((name, value) in entries) CFDictionaryAddValue(dictionary, name, value)
+            return use(dictionary)
         } finally {
-            CFRelease(query)
-            CFRelease(account)
-            CFRelease(service)
+            CFRelease(dictionary)
         }
     }
 }

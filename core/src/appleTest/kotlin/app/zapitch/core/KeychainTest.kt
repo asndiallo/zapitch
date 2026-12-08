@@ -1,12 +1,18 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
 package app.zapitch.core
 
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.SourceId
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import platform.CoreFoundation.kCFBooleanTrue
+import platform.Security.kSecAttrSynchronizable
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertNull
 
 /** In the login Keychain, under a service of the tests' own, which they leave empty. */
@@ -30,6 +36,15 @@ class KeychainTest {
             vault.remove(source)
             assertNull(vault.load(source))
         }
+
+    @Test
+    fun aRefusedSaveKeepsTheLoginBefore() {
+        keychain.write(source.key, "before")
+        // Kept in iCloud, which a test isn't entitled to: the Keychain refuses to save, but not to delete.
+        val refusing = KeychainText("app.zapitch.test", listOf(kSecAttrSynchronizable to kCFBooleanTrue))
+        assertFails { refusing.write(source.key, "after") }
+        assertEquals("before", keychain.read(source.key))
+    }
 
     @Test
     fun noLoginAndRemovingNoneAreFine() =
