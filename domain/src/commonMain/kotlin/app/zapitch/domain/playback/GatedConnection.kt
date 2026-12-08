@@ -9,7 +9,7 @@ import kotlin.concurrent.Volatile
  * One provider connection of [stream], opened through [gate] so that it's the only stream connected. Refused just after
  * the last stream let go, it asks again a few times: the provider may still be counting that one.
  *
- * It may be opened again after it's closed, as players reuse their sources.
+ * It may be opened again after it's closed, as players reuse their sources: [reset] first.
  */
 public class GatedConnection(
     private val gate: ConnectionGate,
@@ -30,7 +30,6 @@ public class GatedConnection(
         discard: () -> Unit,
         connect: () -> T,
     ): T {
-        closed = false
         val sinceLetGo = gate.enter(stream)
         held.value = true
         // Closed while it entered: what close() found not yet held is let go here.
@@ -52,6 +51,14 @@ public class GatedConnection(
                 if (closed) throw CancellationException("Closed")
             }
         }
+    }
+
+    /**
+     * Forgets a [close], to [open] it again. Called where the caller's own opening begins, never in [open]: a close
+     * from another thread just before it would be forgotten, and the stream would connect after it was closed.
+     */
+    public fun reset() {
+        closed = false
     }
 
     /** From any thread: it no longer counts in the gate. */

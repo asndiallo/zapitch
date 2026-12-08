@@ -32,6 +32,7 @@ internal class GatedDataSource(
 
     override fun open(dataSpec: DataSpec): Long {
         closed = false
+        connection.reset()
         try {
             return runBlocking {
                 opening = coroutineContext.job

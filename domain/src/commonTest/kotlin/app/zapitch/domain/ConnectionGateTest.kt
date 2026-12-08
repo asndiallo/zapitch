@@ -242,9 +242,28 @@ class ConnectionGateTest {
             val connection = Stream(gate).connection()
             connection.open(Provider())
             connection.close()
+            connection.reset()
             val again = Provider()
             connection.open(again)
             assertTrue(again.open)
             assertFalse(testScheduler.currentTime > 0)
+        }
+
+    @Test
+    fun aCloseBeforeTheOpenItRacedIsNotLost() =
+        runTest {
+            // The player's opening thread is past its own check when another thread closes it: the gate is free, so
+            // nothing would suspend to notice.
+            val gate = gate()
+            val connection = Stream(gate).connection()
+            connection.reset()
+            connection.close()
+            val provider = Provider()
+            assertFailsWith<CancellationException> { connection.open(provider) }
+            assertEquals(0, provider.tries, "connected after it was closed")
+            val next = Provider()
+            Stream(gate).connection().open(next)
+            assertTrue(next.open, "the closed connection still counts in the gate")
+            assertEquals(0L, testScheduler.currentTime)
         }
 }
