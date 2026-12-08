@@ -2,6 +2,7 @@ package app.zapitch.core.player
 
 import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.StreamLocation
+import app.zapitch.domain.playback.LivePauseState
 import app.zapitch.domain.playback.LiveSession
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.domain.playback.PlaybackRecovery
@@ -51,6 +52,14 @@ public class LivePlayback(
     private val following = scope.launch { streams.collect(::follow) }
 
     public val status: StateFlow<PlaybackStatus> = recovery.status
+
+    /** Whether it can be paused now, and whether it is: never, until live TV is kept to be paused. */
+    public val pauseState: StateFlow<LivePauseState> = session.pause
+
+    /** As the screen would, for the system's controls. Does nothing while it can't be paused. */
+    public fun pause(): Unit = session.pause()
+
+    public fun resume(): Unit = session.resume()
 
     /** Playing, or carrying on after waiting for more. */
     public fun ready(): Unit = recovery.ready()

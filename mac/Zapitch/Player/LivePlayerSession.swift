@@ -1,16 +1,18 @@
 import Foundation
 import ZapitchCore
 
-/// What a player screen holds while it's open: the shared view model, mpv, and what plays one in the other. Closing it
+/// What a player screen holds while it's open: the shared view model, mpv, and what plays one in the other. Ending it
 /// frees the provider connection.
 @MainActor
 final class LivePlayerSession: ObservableObject {
     let screen: Screen<PlayerViewModel>
     let player = MpvPlayer()
     let playback: LivePlayback
+    let nowPlaying: NowPlaying
     @Published private(set) var tracks = Tracks()
     @Published private(set) var showsPicture = false
     private var awake: NSObjectProtocol?
+    private var ended = false
 
     var model: PlayerViewModel { screen.model }
 
@@ -18,6 +20,8 @@ final class LivePlayerSession: ObservableObject {
         screen = container.player(profile: profile, query: query, channel: channel)
         playback = container.livePlayback(model: screen.model, player: player)
         player.playback = playback
+        let playback = playback
+        nowPlaying = NowPlaying(play: { playback.resume() }, pause: { playback.pause() })
         player.onTracks = { [weak self] in
             guard let self else { return }
             tracks = player.tracks
@@ -28,10 +32,17 @@ final class LivePlayerSession: ObservableObject {
             options: [.idleDisplaySleepDisabled, .userInitiated], reason: "Playing live TV")
     }
 
-    isolated deinit {
+    /// Lets go of the stream, mpv and the screen's work at once. SwiftUI keeps a closed window's views, and lets go of
+    /// others only a moment later, while the provider would still count the connection.
+    func end() {
+        guard !ended else { return }
+        ended = true
         if let awake { ProcessInfo.processInfo.endActivity(awake) }
+        nowPlaying.end()
         playback.close()
         player.destroy()
         screen.close()
     }
+
+    isolated deinit { end() }
 }

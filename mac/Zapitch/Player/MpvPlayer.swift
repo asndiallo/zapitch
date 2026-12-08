@@ -28,6 +28,8 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
     /// What to open once the stream that's loaded has let go of its connection.
     private var waiting: StreamLocation?
 
+    private var settle: Task<Void, Never>?
+
     override init() {
         super.init()
         layer.backgroundColor = NSColor.black.cgColor
@@ -100,6 +102,23 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
         set("referrer", location.headers.referrer ?? "")
         set("pause", "no")
         command("loadfile", location.url, "replace")
+    }
+
+    /// The video's place changed size. MPVKit's Metal context reads the size only when mpv sets up the video, which a
+    /// new aspect setting makes it do; the one given is the video's own, so nothing else changes. Done once the size has
+    /// settled, as during a resize it changes on every frame.
+    func resized() {
+        settle?.cancel()
+        settle = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, let self, self.showsPicture else { return }
+            let overridden = Double(self.string("video-aspect-override") ?? "") ?? -1
+            if overridden < 0, let aspect = self.string("video-params/aspect") {
+                self.set("video-aspect-override", aspect)
+            } else {
+                self.set("video-aspect-override", "-1")
+            }
+        }
     }
 
     // MARK: Tracks
