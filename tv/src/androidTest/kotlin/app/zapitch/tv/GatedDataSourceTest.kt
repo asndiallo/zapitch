@@ -9,7 +9,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
 import androidx.media3.datasource.TransferListener
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.zapitch.tv.player.ConnectionGate
+import app.zapitch.domain.playback.ConnectionGate
 import app.zapitch.tv.player.GatedDataSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,10 +21,13 @@ import java.io.InterruptedIOException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
-/** Most providers allow one connection per account: what the player and the live recorder open goes through one gate. */
+/**
+ * The gate's rules are tested in `domain`. These check what the player's loading threads add: a wait blocks the thread,
+ * and a close from another thread or an interrupt ends it.
+ */
 @OptIn(UnstableApi::class)
 @RunWith(AndroidJUnit4::class)
-class ConnectionGateTest {
+class GatedDataSourceTest {
     private val gate = ConnectionGate(patienceMillis = 5_000)
     private val spec = DataSpec(Uri.EMPTY)
 
@@ -100,19 +103,6 @@ class ConnectionGateTest {
     }
 
     @Test
-    fun oneStreamMayHoldSeveralConnections() {
-        // An HLS playlist and its segments, or audio and video loaded apart.
-        val stream = Stream()
-        val (_, playlist) = stream.source()
-        val (segments, segment) = stream.source()
-        playlist.open(spec)
-        segment.open(spec)
-        assertTrue(segments.open)
-        segment.close()
-        playlist.close()
-    }
-
-    @Test
     fun aWaitEndsWithoutConnectingWhenTheSourceIsClosed() {
         val (_, first) = Stream().source()
         first.open(spec)
@@ -142,17 +132,6 @@ class ConnectionGateTest {
         assertEquals(0, provider.tries.get())
         next.close()
         first.close()
-    }
-
-    @Test
-    fun aConnectionThatNeverClosesIsWaitedForOnlySoLong() {
-        val gate = ConnectionGate(patienceMillis = 300)
-        GatedDataSource(Provider(), gate, Any()).open(spec)
-        val provider = Provider()
-        val started = System.currentTimeMillis()
-        GatedDataSource(provider, gate, Any()).open(spec)
-        assertTrue(provider.open)
-        assertTrue(System.currentTimeMillis() - started in 300L..3_000L)
     }
 
     @Test
