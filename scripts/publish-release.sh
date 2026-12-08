@@ -1,7 +1,8 @@
 #!/bin/sh
-# Tags and publishes the release that scripts/build-release.sh built: an annotated tag on that commit, and a GitHub
-# release with the APK, its checksum and the changelog's notes for the version. Run it on main after trying the APK.
-# When scripts/build-mac-release.sh built the same commit, the release carries the Mac app and its appcast too.
+# Tags and publishes the release that scripts/build-release.sh and scripts/build-mac-release.sh built: an annotated
+# tag on that commit, and a GitHub release with the APK, the Mac app, their checksums, the appcast and the changelog's
+# notes for the version. Run it on main after trying both. Every release carries the Mac app: Mac apps read the latest
+# release's appcast, and without one they'd stop finding updates.
 #   --dry-run   checks everything and prints the notes, without tagging or publishing
 set -eu
 cd "$(dirname "$0")/.."
@@ -28,13 +29,11 @@ if git rev-parse --quiet --verify "refs/tags/$tag" > /dev/null; then fail "$tag 
 (cd "$out" && shasum -a 256 -c "zapitch-$version.apk.sha256")
 mac_out=build/release-mac
 mac_zip="$mac_out/Zapitch-$version-mac.zip"
+[ -f "$mac_zip" ] || fail "There's no $mac_zip. Run scripts/build-mac-release.sh first."
+[ "$(cat "$mac_out/commit")" = "$(git rev-parse HEAD)" ] || fail "$mac_zip was built from another commit. Build again."
+(cd "$mac_out" && shasum -a 256 -c "Zapitch-$version-mac.zip.sha256")
 # What the release carries, as the script's arguments.
-set -- "$apk" "$apk.sha256"
-if [ -f "$mac_zip" ]; then
-    [ "$(cat "$mac_out/commit")" = "$(git rev-parse HEAD)" ] || fail "$mac_zip was built from another commit. Build again."
-    (cd "$mac_out" && shasum -a 256 -c "Zapitch-$version-mac.zip.sha256")
-    set -- "$@" "$mac_zip" "$mac_zip.sha256" "$mac_out/appcast.xml"
-fi
+set -- "$apk" "$apk.sha256" "$mac_zip" "$mac_zip.sha256" "$mac_out/appcast.xml"
 
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
@@ -54,9 +53,8 @@ Android 8 or newer. The [README](https://github.com/asndiallo/zapitch#install-on
 
 The APK's checksum is in the \`.sha256\` file. Its signing certificate has the SHA-256 fingerprint \`$fingerprint\`.
 NOTES
-if [ -f "$mac_zip" ]; then
-    mac_fingerprint=$(tr 'a-f' 'A-F' < "$mac_out/certificate" | sed 's/../&:/g; s/:$//')
-    cat >> "$notes" <<NOTES
+mac_fingerprint=$(tr 'a-f' 'A-F' < "$mac_out/certificate" | sed 's/../&:/g; s/:$//')
+cat >> "$notes" <<NOTES
 
 ## Install on a Mac
 
@@ -68,7 +66,6 @@ Zapitch itself, which offers them and checks they're signed with the release key
 The zip's checksum is in its \`.sha256\` file. The app's signing certificate has the SHA-256 fingerprint
 \`$mac_fingerprint\`.
 NOTES
-fi
 
 if [ "$dry_run" = --dry-run ]; then
     echo "Would tag $(git rev-parse --short HEAD) as $tag and publish Zapitch $version with $*, and these notes:"
