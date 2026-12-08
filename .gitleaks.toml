@@ -1,0 +1,12 @@
+# gitleaks' own rules, and one exception.
+[extend]
+useDefault = true
+
+# Sparkle's public key looks like an API key, but it's meant to be public: every copy of the Mac app carries it, to
+# check that an update was signed with the private key, which never leaves the maintainer's computer.
+[[allowlists]]
+description = "Sparkle's public key"
+condition = "AND"
+paths = ['''^mac/project\.yml$''']
+regexTarget = "line"
+regexes = ['''^\s*SUPublicEDKey: [A-Za-z0-9+/]{43}=$''']
