@@ -29,11 +29,30 @@ internal class SettingsTest : ViewModelTest() {
         test {
             val viewModel = SettingsViewModel(FakeSettings())
             val seen =
-                List(5) {
+                List(6) {
                     viewModel.playback.value.picture
                         .also { viewModel.nextPicture() }
                 }
             assertEquals(PictureFit.entries + PictureFit.Whole, seen)
+        }
+
+    @Test
+    fun aPictureThatWouldLookLikeAnotherIsSkipped() =
+        test {
+            val viewModel = SettingsViewModel(FakeSettings(), PictureFit.entries - PictureFit.SixteenNine)
+            viewModel.choosePicture(PictureFit.Stretch)
+            viewModel.nextPicture()
+            assertEquals(PictureFit.FourThree, viewModel.playback.value.picture)
+        }
+
+    @Test
+    fun aPictureCanBeChosenDirectly() =
+        test {
+            val viewModel = SettingsViewModel(FakeSettings())
+            viewModel.toggleMatchFrameRate()
+            viewModel.choosePicture(PictureFit.FourThree)
+            assertEquals(PictureFit.FourThree, viewModel.playback.value.picture)
+            assertEquals(true, viewModel.playback.value.matchFrameRate)
         }
 
     @Test

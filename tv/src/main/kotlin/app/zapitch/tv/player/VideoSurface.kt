@@ -57,11 +57,13 @@ internal val PictureFit.resizeMode: Int
 
             PictureFit.Fill -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
 
-            // At 4:3 the view itself has that shape, and the video fills it.
-            PictureFit.Stretch, PictureFit.FourThree -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+            // At a given shape the view itself has it, and the video fills it.
+            PictureFit.Stretch, PictureFit.SixteenNine, PictureFit.FourThree -> AspectRatioFrameLayout.RESIZE_MODE_FILL
         }
 
 private fun Modifier.shapedFor(picture: PictureFit): Modifier =
-    if (picture == PictureFit.FourThree) wrapContentSize().aspectRatio(FOUR_THREE) else this
-
-private const val FOUR_THREE = 4f / 3f
+    when (picture) {
+        PictureFit.Whole, PictureFit.Fill, PictureFit.Stretch -> this
+        PictureFit.SixteenNine -> wrapContentSize().aspectRatio(16f / 9f)
+        PictureFit.FourThree -> wrapContentSize().aspectRatio(4f / 3f)
+    }

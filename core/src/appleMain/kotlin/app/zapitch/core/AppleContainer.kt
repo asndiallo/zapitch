@@ -10,6 +10,7 @@ import app.zapitch.domain.port.Clock
 import app.zapitch.presentation.app.AppViewModel
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
 import app.zapitch.presentation.player.PlayerViewModel
+import app.zapitch.presentation.settings.SettingsViewModel
 import app.zapitch.presentation.signin.SignInViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
@@ -65,6 +66,8 @@ public class AppleContainer {
             )
         }
     }
+
+    public fun settings(): Screen<SettingsViewModel> = screen { SettingsViewModel(core.playbackSettings) }
 
     /** Live TV from [channel], zapping through the channels of [query]. */
     public fun player(

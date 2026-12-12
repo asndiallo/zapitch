@@ -6,6 +6,7 @@ import ZapitchCore
 @MainActor
 final class LivePlayerSession: ObservableObject {
     let screen: Screen<PlayerViewModel>
+    private let settingsScreen: Screen<SettingsViewModel>
     let player = MpvPlayer()
     let playback: LivePlayback
     let nowPlaying: NowPlaying
@@ -19,9 +20,11 @@ final class LivePlayerSession: ObservableObject {
     private static var open = 0
 
     var model: PlayerViewModel { screen.model }
+    var settings: SettingsViewModel { settingsScreen.model }
 
     init(container: AppleContainer, profile: Profile, query: ChannelQuery, channel: ChannelKey) {
         screen = container.player(profile: profile, query: query, channel: channel)
+        settingsScreen = container.settings()
         playback = container.livePlayback(model: screen.model, player: player)
         player.playback = playback
         let playback = playback
@@ -48,6 +51,7 @@ final class LivePlayerSession: ObservableObject {
         playback.close()
         player.destroy()
         screen.close()
+        settingsScreen.close()
     }
 
     isolated deinit { end() }

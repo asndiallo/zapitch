@@ -9,6 +9,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A Mac app, for Macs with Apple silicon and macOS 14 or newer, published with each release. It offers new releases
   itself, never while something plays.
+- Picture, next to Quality and in the Channel menu: whole, filling the window, stretched, 16:9 or 4:3.
 
 ### Player
 

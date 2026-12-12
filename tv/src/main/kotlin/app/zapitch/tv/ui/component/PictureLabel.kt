@@ -10,5 +10,6 @@ internal val PictureFit.label: Int
             PictureFit.Whole -> R.string.picture_whole
             PictureFit.Fill -> R.string.picture_fill
             PictureFit.Stretch -> R.string.picture_stretch
+            PictureFit.SixteenNine -> R.string.picture_sixteen_nine
             PictureFit.FourThree -> R.string.picture_four_three
         }

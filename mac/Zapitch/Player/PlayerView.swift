@@ -22,7 +22,10 @@ struct PlayerView: View {
     }
 
     var body: some View {
-        Observing(session.model.state, session.playback.status, session.playback.pauseState) { state, status, pause in
+        Observing(
+            session.model.state, session.playback.status, session.playback.pauseState, session.settings.playback
+        ) { state, status, pause, settings in
+            let picture = Binding(get: { settings.picture }, set: { session.settings.choosePicture(picture: $0) })
             ZStack {
                 VideoView(player: session.player, moved: showControls) {
                     window?.toggleFullScreen(nil)
@@ -31,11 +34,12 @@ struct PlayerView: View {
                 .ignoresSafeArea()
                 StatusView(status: status, error: state.error, retry: session.model.reload)
                 if controlsShown {
-                    controls(state)
+                    controls(state, picture)
                         .transition(.opacity)
                 }
             }
-            .focusedSceneValue(\.player, actions(state))
+            .focusedSceneValue(\.player, actions(state, picture))
+            .onChange(of: settings.picture, initial: true) { _, picture in session.player.picture = picture }
             .task(id: NowPlayingInfo(state: state, pause: pause)) {
                 let info = NowPlayingInfo(state: state, pause: pause)
                 session.nowPlaying.show(
@@ -66,7 +70,7 @@ struct PlayerView: View {
         }
     }
 
-    private func controls(_ state: PlayerUiState) -> some View {
+    private func controls(_ state: PlayerUiState, _ picture: Binding<PictureFit>) -> some View {
         VStack {
             HStack {
                 Button(action: close) { Label("Live TV", systemImage: "chevron.backward") }
@@ -84,7 +88,7 @@ struct PlayerView: View {
             HStack(alignment: .bottom, spacing: 16) {
                 About(state: state)
                 Spacer()
-                Buttons(state: state, session: session)
+                Buttons(state: state, session: session, picture: picture)
             }
         }
         .padding(20)
@@ -112,11 +116,11 @@ struct PlayerView: View {
         }
     }
 
-    private func actions(_ state: PlayerUiState) -> PlayerActions {
+    private func actions(_ state: PlayerUiState, _ picture: Binding<PictureFit>) -> PlayerActions {
         let model = session.model
         return PlayerActions(
             previous: model.previous, next: model.next, last: state.last == nil ? nil : model.backToLast,
-            leave: leave, floatsOnTop: $floatsOnTop)
+            leave: leave, floatsOnTop: $floatsOnTop, picture: picture)
     }
 
     /// Out of full screen first, as a Mac does.
@@ -180,6 +184,7 @@ private struct About: View {
 private struct Buttons: View {
     let state: PlayerUiState
     @ObservedObject var session: LivePlayerSession
+    @Binding var picture: PictureFit
 
     var body: some View {
         HStack(spacing: 8) {
@@ -217,6 +222,14 @@ private struct Buttons: View {
                 .fixedSize()
                 .help("Quality")
             }
+            Menu {
+                PicturePicker(picture: $picture).pickerStyle(.inline)
+            } label: {
+                Label("Picture", systemImage: "aspectratio")
+            }
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Picture")
             TracksMenu(tracks: session.tracks, player: session.player)
         }
     }

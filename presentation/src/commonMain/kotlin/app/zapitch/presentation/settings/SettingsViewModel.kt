@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 /** Playback settings belong to the TV, so every profile shares them. */
 public class SettingsViewModel(
     private val store: PlaybackSettingsStore,
+    /** What [nextPicture] goes through, for a screen on which some would look the same. */
+    private val pictures: List<PictureFit> = PictureFit.entries,
 ) : ViewModel() {
     public val playback: StateFlow<PlaybackSettings> = store.settings
 
@@ -36,9 +38,11 @@ public class SettingsViewModel(
         store.update(current.copy(guideDownload = GuideDownload.entries.after(current.guideDownload)))
     }
 
-    public fun nextPicture() {
-        val current = playback.value
-        store.update(current.copy(picture = PictureFit.entries.after(current.picture)))
+    public fun nextPicture(): Unit = choosePicture(pictures.after(playback.value.picture))
+
+    /** For a menu that lists them all, as on a Mac. */
+    public fun choosePicture(picture: PictureFit) {
+        store.update(playback.value.copy(picture = picture))
     }
 
     public fun toggleMatchFrameRate() {

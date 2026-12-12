@@ -76,6 +76,7 @@ import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.ondemand.UpNextCard
 import app.zapitch.tv.player.ondemand.WatchScreen
 import app.zapitch.tv.player.ondemand.remainingClock
+import app.zapitch.tv.player.tvPictures
 import app.zapitch.tv.ui.catchup.CatchUpScreen
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.groups.GroupsScreen
@@ -874,7 +875,7 @@ class ScreensTest : RemoteTest() {
                 onCatchUp = { _, _ -> },
                 onReload = {},
                 onFailed = {},
-                videoOptions = VideoOptions(picture) { picture = PictureFit.entries[picture.ordinal + 1] },
+                videoOptions = VideoOptions(picture) { picture = tvPictures[tvPictures.indexOf(picture) + 1] },
                 sleep = Sleep(),
             )
         }
@@ -887,7 +888,7 @@ class ScreensTest : RemoteTest() {
     fun thePictureIsChosenInMoreOnATitleWhichStaysOpen() {
         var picture by mutableStateOf(PictureFit.Whole)
         showPlayer(next = null) {
-            VideoOptions(picture) { picture = PictureFit.entries[picture.ordinal + 1] }
+            VideoOptions(picture) { picture = tvPictures[tvPictures.indexOf(picture) + 1] }
         }
         press(listOf(right, right, ok, down))
         assertPictureIsChosenInMore()
