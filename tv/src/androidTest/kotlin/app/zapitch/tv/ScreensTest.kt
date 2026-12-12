@@ -76,6 +76,7 @@ import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.ondemand.UpNextCard
 import app.zapitch.tv.player.ondemand.WatchScreen
 import app.zapitch.tv.player.ondemand.remainingClock
+import app.zapitch.tv.player.tvPictures
 import app.zapitch.tv.ui.catchup.CatchUpScreen
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.groups.GroupsScreen
@@ -571,6 +572,7 @@ class ScreensTest : RemoteTest() {
     private fun showPlayer(
         next: Episode?,
         seasons: List<Season> = emptyList(),
+        videoOptions: () -> VideoOptions = { VideoOptions() },
     ) = show {
         WatchScreen(
             WatchUiState(name = "The Show", episode = episodes[0], next = next, seasons = seasons),
@@ -579,7 +581,7 @@ class ScreensTest : RemoteTest() {
             onNext = { events += "next" },
             onReload = {},
             onExit = { events += "exit" },
-            videoOptions = VideoOptions(),
+            videoOptions = videoOptions(),
             sleep = Sleep(),
             onEpisode = { events += it.name },
         )
@@ -652,6 +654,8 @@ class ScreensTest : RemoteTest() {
         assertFocused("More")
         compose.onNodeWithContentDescription("Start over").assertDoesNotExist()
         press(listOf(ok, down))
+        assertFocused("Picture")
+        press(listOf(down))
         assertFocused("Sleep timer")
         pressBack()
         assertFocused("More")
@@ -700,7 +704,7 @@ class ScreensTest : RemoteTest() {
         assertFocused("Catch up")
         press(listOf(ok))
         // Each choice closes More, so the controls come back with OK.
-        press(listOf(ok, right, ok, down, down, down))
+        press(listOf(ok, right, ok, down, down, down, down))
         press(listOf(ok))
         assertEquals(listOf("star", "catch up Channel 2", "Channel 2"), events)
         press(listOf(up, down))
@@ -842,7 +846,7 @@ class ScreensTest : RemoteTest() {
                     },
             )
         }
-        press(listOf(ok, right, ok))
+        press(listOf(ok, right, ok, down))
         assertFocused("Sleep timer")
         compose.onNodeWithText("Off").assertExists()
         press(listOf(ok))
@@ -852,6 +856,51 @@ class ScreensTest : RemoteTest() {
         // More stays open, so another press picks the next time.
         assertFocused("Sleep timer")
         compose.onNodeWithText(compose.activity.getString(R.string.sleep_stops_at, time)).assertExists()
+    }
+
+    @Test
+    fun thePictureIsChosenInMoreOnLiveTvWhichStaysOpen() {
+        var picture by mutableStateOf(PictureFit.Whole)
+        show {
+            PlayerScreen(
+                PlayerUiState(Station("Channel 1", listOf(channel(1)), channel(1)), channel(1)),
+                onNext = {},
+                onPrevious = {},
+                onLastChannel = {},
+                onQuality = {},
+                onToggleFavorite = {},
+                channels = flowOf(emptyList()),
+                onChoose = {},
+                onToggleFavoriteOf = {},
+                onCatchUp = { _, _ -> },
+                onReload = {},
+                onFailed = {},
+                videoOptions = VideoOptions(picture) { picture = tvPictures[tvPictures.indexOf(picture) + 1] },
+                sleep = Sleep(),
+            )
+        }
+        press(listOf(ok, right, ok))
+        assertPictureIsChosenInMore()
+        assertEquals(PictureFit.FourThree, picture)
+    }
+
+    @Test
+    fun thePictureIsChosenInMoreOnATitleWhichStaysOpen() {
+        var picture by mutableStateOf(PictureFit.Whole)
+        showPlayer(next = null) {
+            VideoOptions(picture) { picture = tvPictures[tvPictures.indexOf(picture) + 1] }
+        }
+        press(listOf(right, right, ok, down))
+        assertPictureIsChosenInMore()
+        assertEquals(PictureFit.FourThree, picture)
+    }
+
+    private fun assertPictureIsChosenInMore() {
+        listOf("Whole", "Fill the screen", "Stretch", "4:3").forEachIndexed { index, choice ->
+            if (index > 0) press(listOf(ok))
+            assertFocused("Picture")
+            compose.onNodeWithText(choice).assertExists()
+        }
     }
 
     @Test
@@ -896,7 +945,7 @@ class ScreensTest : RemoteTest() {
         assertFocused("Add to favorites")
         // Nothing to go back to yet, so More has no row for it.
         press(listOf(right, ok))
-        assertFocused("Sleep timer")
+        assertFocused("Picture")
         pressBack()
         assertFocused("More")
         state = state.copy(last = Station("Channel 9", listOf(channel(9)), channel(9)))

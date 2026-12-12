@@ -42,7 +42,9 @@ import app.zapitch.tv.R
 import app.zapitch.tv.player.MoreEntry
 import app.zapitch.tv.player.PlayerFrame
 import app.zapitch.tv.player.Sleep
+import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.onOk
+import app.zapitch.tv.player.pictureEntry
 import app.zapitch.tv.player.sleepEntry
 import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.ondemand.clock
@@ -213,6 +215,7 @@ internal fun watchMore(
     onRestart: () -> Unit,
     onEpisodes: () -> Unit,
     onTracks: () -> Unit,
+    video: VideoOptions,
     sleep: Sleep,
 ): List<MoreEntry> =
     buildList {
@@ -223,6 +226,7 @@ internal fun watchMore(
         if (progress.tracks.offersChoice) {
             add(MoreEntry.Action(R.drawable.ic_subtitles, stringResource(R.string.audio_and_subtitles), onTracks))
         }
+        add(pictureEntry(video))
         add(
             sleepEntry(sleep) {
                 // The end of the title, when its length is known.

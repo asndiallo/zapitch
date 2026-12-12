@@ -13,7 +13,6 @@ import app.zapitch.domain.model.Profile
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.groups.GroupsViewModel
 import app.zapitch.presentation.lock.LockGate
-import app.zapitch.presentation.settings.SettingsViewModel
 import app.zapitch.presentation.source.SourceEditorViewModel
 import app.zapitch.presentation.source.SourcesViewModel
 import app.zapitch.presentation.sports.FollowsViewModel
@@ -148,7 +147,7 @@ private fun About(container: AppContainer) {
 
 @Composable
 private fun Playback(container: AppContainer) {
-    val viewModel = viewModel(key = "playback") { SettingsViewModel(container.core.playbackSettings) }
+    val viewModel = container.playbackSettings()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val context = LocalContext.current
     PlaybackPane(

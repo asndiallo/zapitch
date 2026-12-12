@@ -30,6 +30,9 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
 
     private var settle: Task<Void, Never>?
 
+    /// Whether the shape was last given the other way, to have mpv read the layer's size again.
+    private var nudged = false
+
     override init() {
         super.init()
         layer.backgroundColor = NSColor.black.cgColor
@@ -97,6 +100,9 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
     private func load(_ location: StreamLocation) {
         httpStatus = nil
         loaded = true
+        // The last video's shape isn't this one's.
+        nudged = false
+        setAspect()
         playback?.opening()
         set("user-agent", location.headers.userAgent ?? defaultUserAgent)
         set("referrer", location.headers.referrer ?? "")
@@ -112,13 +118,33 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
         settle = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled, let self, self.showsPicture else { return }
-            let overridden = Double(self.string("video-aspect-override") ?? "") ?? -1
-            if overridden < 0, let aspect = self.string("video-params/aspect") {
-                self.set("video-aspect-override", aspect)
-            } else {
-                self.set("video-aspect-override", "-1")
-            }
+            self.nudged.toggle()
+            self.setAspect()
         }
+    }
+
+    // MARK: Picture
+
+    /// How a picture whose shape isn't the window's fills it.
+    var picture = PictureFit.whole {
+        didSet {
+            guard picture != oldValue else { return }
+            set("panscan", picture == .fill ? "1" : "0")
+            set("keepaspect", picture == .stretch ? "no" : "yes")
+            setAspect()
+        }
+    }
+
+    /// The shape mpv is told the video has: its own, unless one was chosen. Nudged, it's the same shape said another
+    /// way, which is enough for mpv to set up the video again.
+    private func setAspect() {
+        let (plain, again) =
+            switch picture {
+            case .whole, .fill, .stretch: ("-1", string("video-params/aspect") ?? "-1")
+            case .sixteenNine: ("16:9", "1.7779")
+            case .fourThree: ("4:3", "1.3334")
+            }
+        set("video-aspect-override", nudged ? again : plain)
     }
 
     // MARK: Tracks

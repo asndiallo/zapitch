@@ -1,4 +1,5 @@
 import SwiftUI
+import ZapitchCore
 
 /// What the player's menu acts on, while a player is open.
 struct PlayerActions {
@@ -8,6 +9,7 @@ struct PlayerActions {
     let leave: () -> Void
     /// Whether the player's window stays above other apps' windows.
     let floatsOnTop: Binding<Bool>
+    let picture: Binding<PictureFit>
 }
 
 extension FocusedValues {
@@ -30,6 +32,8 @@ struct PlayerCommands: Commands {
                 .keyboardShortcut(.delete, modifiers: [])
                 .disabled(player?.last == nil)
             Divider()
+            PicturePicker(picture: player?.picture ?? .constant(.whole))
+                .disabled(player == nil)
             Toggle("Float on Top", isOn: player?.floatsOnTop ?? .constant(false))
                 .disabled(player == nil)
             Divider()

@@ -14,8 +14,11 @@ public data class PlaybackSettings(
     val matchFrameRate: Boolean = false,
 )
 
-/** How a picture whose shape isn't the screen's fills it: whole with bars, cropped to fill, or stretched. */
-public enum class PictureFit { Whole, Fill, Stretch }
+/**
+ * How a picture whose shape isn't the screen's fills it: whole with bars, cropped to fill, or stretched. The last two
+ * show it at that shape whatever the stream says, as some channels are sent with the wrong one.
+ */
+public enum class PictureFit { Whole, Fill, Stretch, SixteenNine, FourThree }
 
 /** Trades channel-change speed against tolerance of unstable streams. */
 public enum class Buffering { Fast, Balanced, Stable }

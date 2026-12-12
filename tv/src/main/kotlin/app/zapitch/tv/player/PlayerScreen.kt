@@ -296,7 +296,8 @@ fun PlayerScreen(
                     onNumbers = if (state.favoriteCount > 0) ({ open(Aside.Numbers) }) else null,
                     onTracks = if (tracks.offersChoice) ({ open(Aside.Tracks) }) else null,
                     onQuality = { variant -> close { onQuality(variant) }() },
-                    // It stays open, since each press moves to the next time.
+                    // It stays open for these, since each press moves to the next choice.
+                    video = videoOptions,
                     sleep = sleep,
                 ),
                 Modifier.align(Alignment.CenterEnd),

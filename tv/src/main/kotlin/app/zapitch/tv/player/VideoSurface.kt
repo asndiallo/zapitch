@@ -2,7 +2,9 @@ package app.zapitch.tv.player
 
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
@@ -32,7 +34,7 @@ internal fun VideoSurface(
             it.resizeMode = video.picture.resizeMode
         },
         onRelease = { it.player = null },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().shapedFor(video.picture),
     )
     if (video.matchFrameRate && player != null) MatchFrameRate(player)
 }
@@ -52,6 +54,16 @@ internal val PictureFit.resizeMode: Int
     get() =
         when (this) {
             PictureFit.Whole -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+
             PictureFit.Fill -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-            PictureFit.Stretch -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+
+            // At a given shape the view itself has it, and the video fills it.
+            PictureFit.Stretch, PictureFit.SixteenNine, PictureFit.FourThree -> AspectRatioFrameLayout.RESIZE_MODE_FILL
         }
+
+private fun Modifier.shapedFor(picture: PictureFit): Modifier =
+    when (picture) {
+        PictureFit.Whole, PictureFit.Fill, PictureFit.Stretch -> this
+        PictureFit.SixteenNine -> wrapContentSize().aspectRatio(16f / 9f)
+        PictureFit.FourThree -> wrapContentSize().aspectRatio(4f / 3f)
+    }

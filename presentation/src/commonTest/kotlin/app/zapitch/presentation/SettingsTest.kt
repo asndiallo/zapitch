@@ -25,15 +25,34 @@ internal class SettingsTest : ViewModelTest() {
         }
 
     @Test
-    fun theWholePictureShowsUntilAskedToFillOrStretch() =
+    fun theWholePictureShowsUntilAnotherWayIsChosen() =
         test {
             val viewModel = SettingsViewModel(FakeSettings())
             val seen =
-                List(4) {
+                List(6) {
                     viewModel.playback.value.picture
                         .also { viewModel.nextPicture() }
                 }
-            assertEquals(listOf(PictureFit.Whole, PictureFit.Fill, PictureFit.Stretch, PictureFit.Whole), seen)
+            assertEquals(PictureFit.entries + PictureFit.Whole, seen)
+        }
+
+    @Test
+    fun aPictureThatWouldLookLikeAnotherIsSkipped() =
+        test {
+            val viewModel = SettingsViewModel(FakeSettings(), PictureFit.entries - PictureFit.SixteenNine)
+            viewModel.choosePicture(PictureFit.Stretch)
+            viewModel.nextPicture()
+            assertEquals(PictureFit.FourThree, viewModel.playback.value.picture)
+        }
+
+    @Test
+    fun aPictureCanBeChosenDirectly() =
+        test {
+            val viewModel = SettingsViewModel(FakeSettings())
+            viewModel.toggleMatchFrameRate()
+            viewModel.choosePicture(PictureFit.FourThree)
+            assertEquals(PictureFit.FourThree, viewModel.playback.value.picture)
+            assertEquals(true, viewModel.playback.value.matchFrameRate)
         }
 
     @Test
