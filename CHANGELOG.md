@@ -5,11 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-12
+
+Zapitch comes to the Mac, and the picture can be changed while you watch.
+
 ### Mac
 
-- A Mac app, for Macs with Apple silicon and macOS 14 or newer, published with each release. It offers new releases
-  itself, never while something plays.
-- Picture, next to Quality and in the Channel menu: whole, filling the window, stretched, 16:9 or 4:3.
+- A Mac app for live TV, for Macs with Apple silicon and macOS 14 or newer, published with each release. The guide, films
+  and series aren't in it yet. It offers new releases itself, never while something plays.
+- Its picture can be whole, fill the window, be stretched, or be shown at 16:9 or 4:3.
 
 ### Player
 
