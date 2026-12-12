@@ -10,6 +10,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A Mac app, for Macs with Apple silicon and macOS 14 or newer, published with each release. It offers new releases
   itself, never while something plays.
 
+### Player
+
+- Picture is in More, on live TV, recordings, films and shows: whole, filling the screen or stretched, changed while you
+  watch. It's the same choice as in Settings, kept for everything you play.
+- A 4:3 picture, for older channels that arrive stretched.
+
 ### Fixed
 
 - Live TV no longer closes the app when "Group qualities of a channel" is off and a channel comes in several

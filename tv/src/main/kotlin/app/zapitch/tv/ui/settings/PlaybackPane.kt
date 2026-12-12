@@ -9,11 +9,11 @@ import androidx.compose.ui.unit.dp
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.GuideDownload
 import app.zapitch.domain.model.LivePause
-import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.StreamFormat
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.TvRow
+import app.zapitch.tv.ui.component.label
 import app.zapitch.tv.ui.shell.rememberFocus
 
 @Composable
@@ -106,14 +106,6 @@ private val LivePause.detail: Int
             LivePause.Always -> R.string.live_pause_always_detail
             LivePause.WhenPaused -> R.string.live_pause_when_paused_detail
             LivePause.Off -> R.string.live_pause_off_detail
-        }
-
-private val PictureFit.label: Int
-    get() =
-        when (this) {
-            PictureFit.Whole -> R.string.picture_whole
-            PictureFit.Fill -> R.string.picture_fill
-            PictureFit.Stretch -> R.string.picture_stretch
         }
 
 private val GuideDownload.label: Int

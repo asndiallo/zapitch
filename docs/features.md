@@ -40,7 +40,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 ## Players
 
 - Few buttons: channels and a star on live TV, play and skipping in films and shows, and More for the rest.
-- A picture that's whole, fills the screen or is stretched, for channels whose shape isn't your TV's.
+- A picture that's whole, fills the screen, is stretched or is 4:3, for channels whose shape isn't your TV's. Change it
+  in More while you watch.
 - Sound in AC-3, E-AC-3, DTS and MP2, even on TVs that can't decode it themselves.
 - Matches the TV's refresh rate to the video, such as 50 Hz for European sport, on boxes that can switch it.
 - A sleep timer: 30 to 120 minutes, or the end of the programme or title, with a minute's warning.

@@ -166,6 +166,7 @@ internal fun liveMore(
     /** Null when there's nothing to choose between. */
     onTracks: (() -> Unit)?,
     onQuality: (Channel) -> Unit,
+    video: VideoOptions,
     sleep: Sleep,
 ): List<MoreEntry> =
     buildList {
@@ -179,6 +180,7 @@ internal fun liveMore(
                 MoreEntry.Action(R.drawable.ic_subtitles, stringResource(R.string.audio_and_subtitles), it),
             )
         }
+        add(pictureEntry(video))
         add(sleepEntry(sleep) { guide.now?.endMillis })
         if (station.variants.size > 1) {
             add(MoreEntry.Heading(stringResource(R.string.quality)))

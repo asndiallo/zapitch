@@ -18,6 +18,7 @@ import app.zapitch.tv.platform.playbackSettings
 import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.VideoSurface
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +41,24 @@ class PictureTest {
         picture = PictureFit.Stretch
         compose.waitForIdle()
         assertEquals(AspectRatioFrameLayout.RESIZE_MODE_FILL, playerView().resizeMode)
+    }
+
+    @Test
+    fun fourThreeShowsThatShapeInTheMiddleAndTheOthersUseTheWholeScreen() {
+        var picture by mutableStateOf(PictureFit.FourThree)
+        compose.setContent { VideoSurface(null, VideoOptions(picture)) }
+        compose.waitForIdle()
+        val view = playerView()
+        val screen = compose.activity.window.decorView
+        assertEquals(AspectRatioFrameLayout.RESIZE_MODE_FILL, view.resizeMode)
+        assertEquals(4f / 3f, view.width.toFloat() / view.height, 0.01f)
+        val left = IntArray(2).also(view::getLocationInWindow)[0]
+        assertEquals(screen.width - view.width - left, left)
+        picture = PictureFit.Whole
+        compose.waitForIdle()
+        // The same view, so changing it never interrupts what plays.
+        assertSame(view, playerView())
+        assertEquals(screen.width, view.width)
     }
 
     @Test

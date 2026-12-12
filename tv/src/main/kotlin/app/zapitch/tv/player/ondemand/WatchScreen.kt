@@ -81,7 +81,7 @@ fun WatchScreen(
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         VideoSurface(player?.player, videoOptions)
-        if (player != null) WatchOverlay(state, player, onNext, onEpisode, onExit, sleep)
+        if (player != null) WatchOverlay(state, player, onNext, onEpisode, onExit, videoOptions, sleep)
     }
 }
 
@@ -92,6 +92,7 @@ private fun WatchOverlay(
     onNext: () -> Unit,
     onEpisode: (Episode) -> Unit,
     onExit: () -> Unit,
+    videoOptions: VideoOptions,
     sleep: Sleep,
 ) {
     val status by player.status.collectAsStateWithLifecycle()
@@ -274,7 +275,8 @@ private fun WatchOverlay(
                         choosingMore = false
                         choosingTracks = true
                     },
-                    // It stays open, since each press moves to the next time.
+                    // It stays open for these, since each press moves to the next choice.
+                    video = videoOptions,
                     sleep = sleep,
                 ),
                 Modifier.align(Alignment.CenterEnd),
