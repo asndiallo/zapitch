@@ -1,6 +1,7 @@
 # Zapitch
 
-A fast, full-featured IPTV player for Android TV, built for a remote, with an app for the Mac.
+A fast, full-featured IPTV player for Android TV and Mac, with more platforms to come. Each app is made for its device:
+the remote on a TV, the keyboard and mouse on a Mac.
 
 > [!IMPORTANT]
 > Zapitch is only a player. It comes with no channels: you sign in to your own provider, and you are responsible for

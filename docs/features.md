@@ -11,8 +11,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - A PIN on any profile, asked when it's picked. Kids profiles open freely but ask for the PIN to leave or to open
   Settings. Wrong PINs make it wait, longer each time, and the password of an Xtream source unlocks a forgotten PIN.
 - Set up a Mac from your TV: its logins, profiles with their PINs, favorites, recent channels, countries, qualities, My
-  list and how far you got in films and shows go there over your network, encrypted. Again at any time, replacing what
-  the Mac had. Teams and reminders stay on the TV.
+  list, how far you got in films and shows, teams, sports and reminders go there over your network, encrypted. Again at
+  any time, replacing what the Mac had. Teams, sports and reminders wait there for the Mac's own Sports and Guide.
 
 ## Live TV
 
