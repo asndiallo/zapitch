@@ -15,8 +15,8 @@ the remote on a TV, the keyboard and mouse on a Mac.
 | **Update** | [Offered on Home](#update) | [Offered by the app](#update-the-mac-app) |
 | **Help** | [If it doesn't work](#if-it-doesnt-work) | [Keyboard shortcuts](docs/features.md#mac-keyboard-shortcuts) |
 
-**More:** [Screenshots](#screenshots) · [Features](#features) · [Privacy](#privacy) · [Develop](#develop) ·
-[License](#license)
+**More:** [Screenshots](#screenshots) · [Features](#features) · [Back up](#back-up-and-restore) ·
+[Privacy](#privacy) · [Develop](#develop) · [License](#license)
 
 ## Screenshots
 
@@ -45,6 +45,7 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
 | A Home with what to continue, your list and your channels | ✓ | ✓ |
 | A picture that's whole, fills the screen or is stretched | ✓ | ✓ |
 | Updates from its releases, checked before they install | ✓ | ✓ |
+| An encrypted backup of everything, restored on any TV or Mac | ✓ | ✓ |
 | Sign in from your phone with a QR code | ✓ | |
 | Pause live TV | ✓ | |
 | The full guide, with a search, reminders and extra XMLTV guides | ✓ | |
@@ -86,7 +87,8 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
    ```
 
    The first time, the TV asks whether to allow the computer. Choose **Always allow**, then run the last command again.
-6. Open **Zapitch** from the TV's apps and sign in, on the TV or with the QR code.
+6. Open **Zapitch** from the TV's apps and sign in, on the TV or with the QR code, or
+   [restore a backup](#back-up-and-restore).
 7. Turn debugging off again, since it lets other devices on your network ask for control of the TV.
 
 <details>
@@ -145,7 +147,7 @@ install the newer release the same way as the first time. You stay signed in, an
 > A TV refuses to switch between a release and a build of your own, or between builds of two computers, as each is
 > signed
 > with a different key (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). You'd have to remove the app first, which erases its
-> data.
+> data, so [make a backup](#back-up-and-restore) before.
 
 To remove it, use the TV's settings, as for any other app.
 
@@ -165,7 +167,7 @@ To remove it, use the TV's settings, as for any other app.
    it, and move Zapitch to Applications.
 2. Open it. Apple hasn't checked it, which needs a paid membership, so macOS refuses the first time.
 3. Open **System Settings → Privacy & Security** and choose **Open Anyway** next to Zapitch.
-4. Sign in, or copy everything from your TV as below.
+4. Sign in, copy everything from your TV as below, or [restore a backup](#back-up-and-restore).
 
 ### Set it up from your TV
 
@@ -177,20 +179,27 @@ To remove it, use the TV's settings, as for any other app.
 > [!WARNING]
 > This replaces the profiles the Mac had. Do it again at any time to bring it up to date with the TV.
 
-### Back up and restore
-
-On the TV, **Settings → Other devices → Make a backup** shows a recovery code to write down, and a QR code to save the
-file with your phone. On the Mac, choose **File → Make a Backup…**. **Restore a backup** is in the same places, and
-beside **Sign in** on a new device. A backup made on either works on both.
-
-> [!IMPORTANT]
-> Without its recovery code, nothing opens a backup, and the code is shown only once.
-
 ### Update the Mac app
 
 It looks for a new release once a day, never while something plays, and offers it. **Zapitch → Check for Updates…**
 looks
 now. It installs only a release signed with the project's key, and you stay signed in.
+
+## Back up and restore
+
+A backup is an encrypted file with your logins, profiles, favorites, history and choices. One made on a TV also works on
+a Mac, and the other way round.
+
+| | Android TV | Mac |
+|---|---|---|
+| **Make one** | **Settings → Other devices → Make a backup**. Write down the recovery code, then scan the QR code to save the file with your phone | **File → Make a Backup…**. Write down the recovery code, then save the file |
+| **Restore it** | **Restore a backup**, in the same place, or beside **Sign in** on a new TV. Your phone sends the file | **File → Restore a Backup…**, or beside **Sign in** on a new Mac |
+
+You choose which profiles to bring back, and the others stay as they are. On a new device, restore instead of signing in
+first, or you'll have two profiles.
+
+> [!IMPORTANT]
+> Nothing opens a backup without its recovery code, and the code is shown only once.
 
 ## Privacy
 
@@ -200,7 +209,7 @@ Zapitch has no analytics.
 |---|---|
 | **It talks to** | Your provider, the servers it redirects to, the hosts of pictures, and GitHub, once a day, to look for a new release |
 | **The update check** | Sends nothing about you. On the TV, **Settings → About** turns it off |
-| **Your login, on the TV** | Encrypted with a key in the device's keystore, and excluded from backups |
+| **Your login, on the TV** | Encrypted with a key in the device's keystore, and left out of Android's own backups |
 | **Your login, on a Mac** | In the Keychain. While the app updates itself, in a file only your user can read, until the app next opens |
 | **A backup** | Holds your logins, encrypted with its recovery code, which is nowhere but on your screen |
 | **Setting up a Mac from your TV** | Goes straight from one to the other, encrypted, and only once you've said on the TV that both show the same number |
