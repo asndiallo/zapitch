@@ -1,11 +1,24 @@
 import SwiftUI
 
+/// Asks for the keyboard until it's had, for about two seconds. The window refuses it while it's still putting a screen
+/// in the last one's place, and says nothing when it does.
+@MainActor
+func takeKeyboard(has: @escaping () -> Bool, ask: @escaping () -> Void) async {
+    for _ in 0..<8 {
+        try? await Task.sleep(for: .milliseconds(250))
+        if Task.isCancelled || has() { return }
+        ask()
+    }
+}
+
 extension View {
     /// Lets the arrow keys go through [items] from [current] while this has the keyboard: left and right by [across],
     /// up and down by [down], either of them 0 where it goes nowhere.
+    /// Where up and down go nowhere, they [leave] for what's above or below.
     /// The items are only listed once a key is pressed, as there can be thousands.
     func arrowKeys<Item: Equatable>(
         through items: @autoclosure @escaping () -> [Item], from current: Item?, across: Int = 0, down: Int = 0,
+        leave: @escaping (_ down: Bool) -> Void = { _ in },
         choose: @escaping (Item) -> Void
     ) -> some View {
         focusable()
@@ -20,7 +33,10 @@ extension View {
                     case .right: across
                     @unknown default: 0
                     }
-                guard step != 0 else { return }
+                guard step != 0 else {
+                    if direction == .up || direction == .down { leave(direction == .down) }
+                    return
+                }
                 let items = items()
                 guard let first = items.first else { return }
                 guard let current, let index = items.firstIndex(of: current) else { return choose(first) }
@@ -29,9 +45,14 @@ extension View {
     }
 
     /// Shows that the arrow keys move from here, on the item chosen in the list that has the keyboard.
-    func keyboardMark(_ shown: Bool, cornerRadius: CGFloat) -> some View {
+    /// On something [accented], the accent wouldn't show.
+    func keyboardMark(_ shown: Bool, cornerRadius: CGFloat, accented: Bool = false) -> some View {
         overlay {
-            if shown { RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(.lime, lineWidth: 2) }
+            if shown {
+                RoundedRectangle(cornerRadius: cornerRadius + (accented ? 4 : 0))
+                    .strokeBorder(accented ? .chalk : .lime, lineWidth: 2)
+                    .padding(accented ? -4 : 0)
+            }
         }
     }
 }

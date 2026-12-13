@@ -325,3 +325,18 @@ INSERT OR REPLACE INTO myList VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 removeFromMyList:
 DELETE FROM myList WHERE profileId = ? AND sourceId = ? AND kind = ? AND titleId = ?;
+
+copiedMyList:
+SELECT sourceId, kind, titleId, name, posterUrl, year, rating, quality, extension, addedAt FROM myList WHERE profileId = ?;
+
+-- With what a movie needs to be played, which a watch doesn't keep. The newest, so a copy has a limit.
+copiedWatch:
+SELECT watch.sourceId, watch.kind, watch.titleId, watch.name, watch.posterUrl, title.year, title.rating, title.quality,
+  title.extension, watch.episodeId, watch.season, watch.number, watch.position, watch.duration, watch.watchedAt
+FROM watch
+LEFT JOIN title ON title.sourceId = watch.sourceId AND title.kind = watch.kind AND title.id = watch.titleId
+WHERE watch.profileId = :profileId ORDER BY watch.watchedAt DESC LIMIT :max;
+
+-- One that came with a copy, until its category is loaded.
+addCopiedTitle:
+INSERT OR IGNORE INTO title VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL);

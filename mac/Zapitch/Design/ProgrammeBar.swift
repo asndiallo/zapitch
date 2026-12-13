@@ -7,16 +7,24 @@ struct ProgrammeBar: View {
 
     var body: some View {
         TimelineView(.everyMinute) { time in
-            let done = programme.fraction(atMillis: Int64(time.date.timeIntervalSince1970 * 1000))
-            Capsule()
-                .fill(.chalk.opacity(0.25))
-                .overlay(alignment: .leading) {
-                    GeometryReader { bar in
-                        Capsule().fill(.lime).frame(width: bar.size.width * CGFloat(done))
-                    }
-                }
+            FractionBar(done: programme.fraction(atMillis: Int64(time.date.timeIntervalSince1970 * 1000)))
         }
-        .frame(height: 4)
-        .accessibilityHidden(true)
+    }
+}
+
+/// How much is done of something, from 0 to 1.
+struct FractionBar: View {
+    let done: Float
+
+    var body: some View {
+        Capsule()
+            .fill(.chalk.opacity(0.25))
+            .overlay(alignment: .leading) {
+                GeometryReader { bar in
+                    Capsule().fill(.lime).frame(width: bar.size.width * CGFloat(min(max(done, 0), 1)))
+                }
+            }
+            .frame(height: 4)
+            .accessibilityHidden(true)
     }
 }

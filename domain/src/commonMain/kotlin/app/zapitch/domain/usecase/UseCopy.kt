@@ -6,6 +6,7 @@ import app.zapitch.domain.model.DeviceCopy
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.ProviderException
 import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.Title
 import app.zapitch.domain.port.AccountVault
 import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.ProfileCopies
@@ -94,12 +95,16 @@ public class UseCopy(
     /** What belongs to a source that wasn't copied is left out. */
     private fun CopiedProfile.renumbered(ids: Map<SourceId, SourceId>): CopiedProfile {
         fun ChannelKey.renumbered() = ids[source]?.let { ChannelKey(it, id) }
+
+        fun Title.renumbered() = ids[key.source]?.let { copy(key = key.copy(source = it)) }
         return copy(
             sources = sources.mapNotNull(ids::get).toSet(),
             groups = groups.mapNotNull { group -> ids[group.source]?.let { group.copy(source = it) } },
             favorites = favorites.mapNotNull { item -> item.channel.renumbered()?.let { item.copy(channel = it) } },
             recents = recents.mapNotNull { item -> item.channel.renumbered()?.let { item.copy(channel = it) } },
             variants = variants.mapNotNull { item -> item.channel.renumbered()?.let { item.copy(channel = it) } },
+            myList = myList.mapNotNull { item -> item.title.renumbered()?.let { item.copy(title = it) } },
+            watched = watched.mapNotNull { item -> item.title.renumbered()?.let { item.copy(title = it) } },
         )
     }
 }

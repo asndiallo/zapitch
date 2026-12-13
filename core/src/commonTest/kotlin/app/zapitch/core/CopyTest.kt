@@ -2,12 +2,19 @@ package app.zapitch.core
 
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.ChannelView
+import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PinChange
 import app.zapitch.domain.model.PinCheck
+import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.Title
+import app.zapitch.domain.model.TitleKey
+import app.zapitch.domain.model.TitleKind
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -21,6 +28,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -174,6 +182,54 @@ class CopyTest {
             assertEquals(emptyList(), mac.favorites(mac.profiles().single()))
             assertEquals(2, mac.search(mac.profiles().single(), "example").size)
         }
+
+    @Test
+    fun filmsAndShowsArriveReadyToPlayThoughTheirListsWereNeverLoaded() =
+        runTest {
+            mac.add("old.example")
+            tv.add("one.example")
+            val me = tv.profiles().single()
+            val source = tv.sources().single().id
+            val film = Title(TitleKey(source, TitleKind.Movie, 7), "Glass Meadow", year = 2021, extension = "mkv")
+            val show = Title(TitleKey(source, TitleKind.Show, 7), "Winter Signal")
+            val watch = tv.core.servicesFor(me.id).watch
+            watch.setInMyList(film, kept = true, atEpochMillis = 1)
+            watch.setInMyList(show, kept = true, atEpochMillis = 2)
+            watch.setMyListOrder(MyListOrder.Name)
+            val halfway = Progress(600_000, 1_200_000)
+            val episode = ContinueItem(PlayableKey(show.key, 72), show.name, null, 1, 2, halfway)
+            watch.record(ContinueItem(PlayableKey(film.key), film.name, null, progress = halfway), 3)
+            watch.record(episode, 4)
+
+            mac.core.useCopy(copied())
+
+            val here = mac.sources().single().id
+            val services = mac.core.servicesFor(mac.profiles().single().id)
+            val filmHere = film.copy(key = film.key.copy(source = here))
+            val showHere = show.copy(key = show.key.copy(source = here))
+            assertNotEquals(source, here, "each device numbers its own")
+            assertEquals(listOf(showHere, filmHere), services.watch.myList().first())
+            assertEquals(MyListOrder.Name, services.watch.myListOrder().first())
+            assertEquals(
+                listOf(episode.copy(playable = PlayableKey(showHere.key, 72))),
+                services.watch
+                    .history()
+                    .first()
+                    .take(1),
+            )
+            assertEquals(halfway, services.watch.progress(PlayableKey(filmHere.key)))
+            assertEquals(filmHere, services.titles.find(filmHere.key), "with the file type it's played by")
+        }
+
+    @Test
+    fun aCopyFromBeforeFilmsWereInItIsStillRead() {
+        val older =
+            """{"format":1,"sources":[],"profiles":[{"name":"Me","color":"Lime","pinHash":null,"pinSalt":null,
+            "kids":false,"channelView":"List","sources":[],"groups":[],"favorites":[],"recents":[],"variants":[]}]}"""
+        val profile = assertNotNull(CopyText.copy(older)).profiles.single()
+        assertEquals(emptyList(), profile.myList)
+        assertEquals(emptyList(), profile.watched)
+    }
 
     @Test
     fun oneProviderBeingDownDoesNotLoseTheRest() =

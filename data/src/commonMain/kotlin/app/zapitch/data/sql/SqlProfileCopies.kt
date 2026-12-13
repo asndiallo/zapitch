@@ -5,12 +5,17 @@ import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.CopiedFavorite
 import app.zapitch.domain.model.CopiedGroup
+import app.zapitch.domain.model.CopiedListed
 import app.zapitch.domain.model.CopiedProfile
 import app.zapitch.domain.model.CopiedRecent
 import app.zapitch.domain.model.CopiedVariant
+import app.zapitch.domain.model.CopiedWatch
 import app.zapitch.domain.model.HashedPin
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.Title
 import app.zapitch.domain.port.ProfileCopies
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -20,6 +25,7 @@ public class SqlProfileCopies(
     private val ioDispatcher: CoroutineDispatcher,
 ) : ProfileCopies {
     private val queries = db.profileQueries
+    private val titles = db.titleQueries
 
     override suspend fun read(): List<CopiedProfile> =
         withContext(ioDispatcher) {
@@ -62,9 +68,44 @@ public class SqlProfileCopies(
                                     .copiedVariants(id) { source, channel, stem ->
                                         CopiedVariant(ChannelKey(SourceId(source), channel), stem)
                                     }.executeAsList(),
+                            myList = myList(id),
+                            myListOrder =
+                                queries.myListOrder(id).executeAsOne().let { name ->
+                                    MyListOrder.entries.firstOrNull { it.name == name } ?: MyListOrder.Added
+                                },
+                            watched = watched(id),
                         )
                     }
             }
+        }
+
+    private fun myList(profile: Long): List<CopiedListed> =
+        titles
+            .copiedMyList(profile) { source, kind, id, name, poster, year, rating, quality, extension, addedAt ->
+                CopiedListed(titleOf(source, kind, id, name, poster, year, rating, quality, extension), addedAt)
+            }.executeAsList()
+
+    private fun watched(profile: Long): List<CopiedWatch> =
+        titles.copiedWatch(profile, MAX_WATCHED).executeAsList().map { row ->
+            CopiedWatch(
+                title =
+                    titleOf(
+                        row.sourceId,
+                        row.kind,
+                        row.titleId,
+                        row.name,
+                        row.posterUrl,
+                        row.year,
+                        row.rating,
+                        row.quality.orEmpty(),
+                        row.extension.orEmpty(),
+                    ),
+                episode = row.episodeId.takeIf { it != MOVIE },
+                season = row.season?.toInt(),
+                number = row.number?.toInt(),
+                progress = Progress(row.position, row.duration),
+                watchedAtEpochMillis = row.watchedAt,
+            )
         }
 
     override suspend fun replaceWith(profiles: List<CopiedProfile>): Unit =
@@ -96,7 +137,75 @@ public class SqlProfileCopies(
         profile.variants.forEach {
             queries.chooseVariant(id, it.channel.source.value, it.stem, it.channel.id)
         }
+        queries.setMyListOrder(profile.myListOrder.name, id)
+        profile.myList.forEach { add(id, it) }
+        profile.watched.forEach { add(id, it) }
+    }
+
+    private fun add(
+        profile: Long,
+        listed: CopiedListed,
+    ) {
+        val title = listed.title
+        add(title)
+        titles.addToMyList(
+            profileId = profile,
+            sourceId = title.key.source.value,
+            kind = title.key.kind.name,
+            titleId = title.key.id,
+            name = title.name,
+            posterUrl = title.posterUrl,
+            year = title.year?.toLong(),
+            rating = title.rating,
+            quality = title.quality,
+            extension = title.extension,
+            addedAt = listed.addedAtEpochMillis,
+        )
+    }
+
+    private fun add(
+        profile: Long,
+        watch: CopiedWatch,
+    ) {
+        val title = watch.title
+        add(title)
+        titles.recordWatch(
+            profileId = profile,
+            sourceId = title.key.source.value,
+            kind = title.key.kind.name,
+            titleId = title.key.id,
+            episodeId = watch.episode ?: MOVIE,
+            name = title.name,
+            posterUrl = title.posterUrl,
+            season = watch.season?.toLong(),
+            number = watch.number?.toLong(),
+            position = watch.progress.positionMillis,
+            duration = watch.progress.durationMillis,
+            watchedAt = watch.watchedAtEpochMillis,
+        )
+    }
+
+    private fun add(title: Title) {
+        titles.addCopiedTitle(
+            title.key.source.value,
+            title.key.kind.name,
+            title.key.id,
+            title.name,
+            title.posterUrl,
+            title.year?.toLong(),
+            title.rating,
+            title.quality,
+            title.extension,
+        )
     }
 
     private fun Boolean.toLong() = if (this) 1L else 0L
+
+    private companion object {
+        /** The episode number a movie is stored under. */
+        const val MOVIE = 0L
+
+        /** Under 1 MB of a copy for each profile, as the other device reads no more than 8 MB in all. */
+        const val MAX_WATCHED = 2_000L
+    }
 }

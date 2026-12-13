@@ -1,43 +1,72 @@
 import SwiftUI
 import ZapitchCore
 
-/// What the player's menu acts on, while a player is open.
+/// What the menus act on while any player is open.
 struct PlayerActions {
-    let previous: () -> Void
-    let next: () -> Void
-    let last: (() -> Void)?
     let leave: () -> Void
     /// Whether the player's window stays above other apps' windows.
     let floatsOnTop: Binding<Bool>
     let picture: Binding<PictureFit>
 }
 
-extension FocusedValues {
-    @Entry var player: PlayerActions?
+/// While live TV plays.
+struct ChannelActions {
+    let previous: () -> Void
+    let next: () -> Void
+    let last: (() -> Void)?
 }
 
-/// The Channel menu, whose shortcuts are the player's keys. They do nothing while no player is open.
+/// While a film or an episode plays.
+struct TitleActions {
+    let paused: Bool
+    let playOrPause: () -> Void
+    let skip: (_ forward: Bool) -> Void
+    let next: (() -> Void)?
+}
+
+extension FocusedValues {
+    @Entry var player: PlayerActions?
+    @Entry var channel: ChannelActions?
+    @Entry var title: TitleActions?
+}
+
+/// The Playback menu, whose shortcuts are the player's keys. They do nothing while nothing plays that they're for.
 struct PlayerCommands: Commands {
     @FocusedValue(\.player) private var player
+    @FocusedValue(\.channel) private var channel
+    @FocusedValue(\.title) private var title
 
     var body: some Commands {
-        CommandMenu("Channel") {
-            Button("Previous Channel") { player?.previous() }
+        CommandMenu("Playback") {
+            Button(title?.paused == true ? "Play" : "Pause") { title?.playOrPause() }
+                .keyboardShortcut(.space, modifiers: [])
+                .disabled(title == nil)
+            Button("Back 10 Seconds") { title?.skip(false) }
+                .keyboardShortcut(.leftArrow, modifiers: [])
+                .disabled(title == nil)
+            Button("Forward 10 Seconds") { title?.skip(true) }
+                .keyboardShortcut(.rightArrow, modifiers: [])
+                .disabled(title == nil)
+            Button("Next Episode") { title?.next?() }
+                .keyboardShortcut(.rightArrow, modifiers: .command)
+                .disabled(title?.next == nil)
+            Divider()
+            Button("Previous Channel") { channel?.previous() }
                 .keyboardShortcut(.upArrow, modifiers: [])
-                .disabled(player == nil)
-            Button("Next Channel") { player?.next() }
+                .disabled(channel == nil)
+            Button("Next Channel") { channel?.next() }
                 .keyboardShortcut(.downArrow, modifiers: [])
-                .disabled(player == nil)
-            Button("Last Channel Watched") { player?.last?() }
+                .disabled(channel == nil)
+            Button("Last Channel Watched") { channel?.last?() }
                 .keyboardShortcut(.delete, modifiers: [])
-                .disabled(player?.last == nil)
+                .disabled(channel?.last == nil)
             Divider()
             PicturePicker(picture: player?.picture ?? .constant(.whole))
                 .disabled(player == nil)
             Toggle("Float on Top", isOn: player?.floatsOnTop ?? .constant(false))
                 .disabled(player == nil)
             Divider()
-            Button("Back to Live TV") { player?.leave() }
+            Button("Leave the Player") { player?.leave() }
                 .keyboardShortcut("[", modifiers: .command)
                 .disabled(player == nil)
         }

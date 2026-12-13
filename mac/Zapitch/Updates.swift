@@ -59,7 +59,7 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
     }
 
     nonisolated func updater(_ updater: SPUUpdater, mayPerform updateCheck: SPUUpdateCheck) throws {
-        let watching = MainActor.assumeIsolated { LivePlayerSession.anyOpen }
+        let watching = MainActor.assumeIsolated { PlayerSession.anyOpen }
         if updateCheck == .updatesInBackground && watching {
             throw CocoaError(.userCancelled)
         }

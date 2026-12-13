@@ -32,6 +32,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class OnDemandTest : ViewModelTest() {
     private val world = FakeWorld()
@@ -433,9 +434,13 @@ internal class OnDemandTest : ViewModelTest() {
     @Test
     fun unknownDurationsAreNotRecorded() =
         test {
-            player(PlayableKey(movie.key)).onProgress(5_000, 0)
+            val viewModel = player(PlayableKey(movie.key))
+            viewModel.onProgress(5_000, 0)
             advanceUntilIdle()
             assertEquals(emptyList(), titles.watched.value)
+            viewModel.reload()
+            advanceUntilIdle()
+            assertEquals(5_000, viewModel.state.value.startAtMillis, "it still goes on where it was")
         }
 
     @Test
@@ -467,14 +472,14 @@ internal class OnDemandTest : ViewModelTest() {
             viewModel.search("1 TITLE")
             runCurrent()
             assertEquals(false, viewModel.state.value.foundNothing)
-            advanceTimeBy(300)
+            advanceTimeBy(300.milliseconds)
             assertEquals(listOf(1L, 11L), viewModel.found())
             viewModel.search("Title 1")
             viewModel.searchIn(TitleSearchScope.All)
-            advanceTimeBy(300)
+            advanceTimeBy(300.milliseconds)
             assertEquals(listOf(1L, 11L, 12L), viewModel.found())
             viewModel.search("nothing like it")
-            advanceTimeBy(300)
+            advanceTimeBy(300.milliseconds)
             assertEquals(true, viewModel.state.value.foundNothing)
         }
 
@@ -483,20 +488,20 @@ internal class OnDemandTest : ViewModelTest() {
         test {
             val viewModel = finder()
             viewModel.search("Title 1")
-            advanceTimeBy(300)
+            advanceTimeBy(300.milliseconds)
             assertEquals(listOf(1L, 11L), viewModel.found())
             viewModel.search("Title 12")
             runCurrent()
             assertEquals(true, viewModel.state.value.searching)
             assertEquals(emptyList(), viewModel.found())
             assertEquals(false, viewModel.state.value.foundNothing)
-            advanceTimeBy(300)
+            advanceTimeBy(300.milliseconds)
             assertEquals(false, viewModel.state.value.searching)
             viewModel.searchIn(TitleSearchScope.All)
             runCurrent()
             // Looking somewhere else is a new search too.
             assertEquals(true, viewModel.state.value.searching)
-            advanceTimeBy(300)
+            advanceTimeBy(300.milliseconds)
             assertEquals(listOf(12L), viewModel.found())
         }
 

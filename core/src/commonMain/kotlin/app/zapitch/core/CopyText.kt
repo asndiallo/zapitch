@@ -4,14 +4,21 @@ import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.CopiedFavorite
 import app.zapitch.domain.model.CopiedGroup
+import app.zapitch.domain.model.CopiedListed
 import app.zapitch.domain.model.CopiedProfile
 import app.zapitch.domain.model.CopiedRecent
 import app.zapitch.domain.model.CopiedSource
 import app.zapitch.domain.model.CopiedVariant
+import app.zapitch.domain.model.CopiedWatch
 import app.zapitch.domain.model.DeviceCopy
 import app.zapitch.domain.model.HashedPin
+import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.Title
+import app.zapitch.domain.model.TitleKey
+import app.zapitch.domain.model.TitleKind
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.io.encoding.Base64
@@ -77,6 +84,10 @@ private class ProfileDto(
     val favorites: List<ChannelDto>,
     val recents: List<ChannelDto>,
     val variants: List<VariantDto>,
+    // Not in a copy from a version before these.
+    val myList: List<ListedDto> = emptyList(),
+    val myListOrder: String = MyListOrder.Added.name,
+    val watched: List<WatchDto> = emptyList(),
 ) {
     constructor(profile: CopiedProfile) : this(
         name = profile.name,
@@ -91,6 +102,9 @@ private class ProfileDto(
         recents =
             profile.recents.map { ChannelDto(it.channel.source.value, it.channel.id, it.watchedAtEpochMillis) },
         variants = profile.variants.map { VariantDto(it.channel.source.value, it.channel.id, it.stem) },
+        myList = profile.myList.map { ListedDto(TitleDto(it.title), it.addedAtEpochMillis) },
+        myListOrder = profile.myListOrder.name,
+        watched = profile.watched.map(::WatchDto),
     )
 
     fun toProfile(): CopiedProfile {
@@ -107,6 +121,9 @@ private class ProfileDto(
             favorites = favorites.map { CopiedFavorite(it.key(), it.value) },
             recents = recents.map { CopiedRecent(it.key(), it.value) },
             variants = variants.map { CopiedVariant(ChannelKey(SourceId(it.source), it.channel), it.stem) },
+            myList = myList.mapNotNull { item -> item.title.toTitle()?.let { CopiedListed(it, item.addedAt) } },
+            myListOrder = MyListOrder.entries.firstOrNull { it.name == myListOrder } ?: MyListOrder.Added,
+            watched = watched.mapNotNull { it.toWatch() },
         )
     }
 
@@ -135,3 +152,64 @@ private class VariantDto(
     val channel: Long,
     val stem: String,
 )
+
+@Serializable
+private class TitleDto(
+    val source: Long,
+    val kind: String,
+    val id: Long,
+    val name: String,
+    val poster: String? = null,
+    val year: Int? = null,
+    val rating: Double? = null,
+    val quality: String = "",
+    val extension: String = "",
+) {
+    constructor(title: Title) : this(
+        title.key.source.value,
+        title.key.kind.name,
+        title.key.id,
+        title.name,
+        title.posterUrl,
+        title.year,
+        title.rating,
+        title.quality,
+        title.extension,
+    )
+
+    /** Null for a kind this version doesn't know. */
+    fun toTitle(): Title? {
+        val kind = TitleKind.entries.firstOrNull { it.name == kind } ?: return null
+        return Title(TitleKey(SourceId(source), kind, id), name, poster, year, rating, quality, extension)
+    }
+}
+
+@Serializable
+private class ListedDto(
+    val title: TitleDto,
+    val addedAt: Long,
+)
+
+@Serializable
+private class WatchDto(
+    val title: TitleDto,
+    val episode: Long? = null,
+    val season: Int? = null,
+    val number: Int? = null,
+    val position: Long,
+    val duration: Long,
+    val watchedAt: Long,
+) {
+    constructor(watch: CopiedWatch) : this(
+        TitleDto(watch.title),
+        watch.episode,
+        watch.season,
+        watch.number,
+        watch.progress.positionMillis,
+        watch.progress.durationMillis,
+        watch.watchedAtEpochMillis,
+    )
+
+    fun toWatch(): CopiedWatch? =
+        title.toTitle()?.let { CopiedWatch(it, episode, season, number, Progress(position, duration), watchedAt) }
+}

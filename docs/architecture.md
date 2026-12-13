@@ -38,6 +38,9 @@ only classes that name concrete implementations.
   left.
 - **The Mac app has one window**, so one player: there's no New Window and no tabs. Leaving the player or closing the
   window ends it at once, since SwiftUI keeps a closed window's views.
+- **On the Mac, films are read by `TitleFile`, not by mpv.** To seek, mpv's own reader opens a second connection before
+  closing the first, which a provider that allows one refuses. `TitleFile` keeps to one, in a fixed 6 MB block that
+  holds up the download when it's full.
 - **Live TV is paused by keeping it, not by asking the provider.** A recorder holds the one connection and writes what
   arrives in segments of about two seconds, cut at keyframes, to the cache; the player reads them as one MPEG-TS
   stream, waiting at its end as it would for the provider. The same TS reader as for a channel played directly keeps

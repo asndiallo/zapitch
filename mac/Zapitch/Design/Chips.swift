@@ -6,6 +6,7 @@ struct Chips: View {
     let chosen: String?
     /// Whether the arrow keys go through these.
     let hasKeyboard: Bool
+    var leave: (_ down: Bool) -> Void = { _ in }
     let choose: (String) -> Void
 
     var body: some View {
@@ -32,7 +33,7 @@ struct Chips: View {
                 .padding(3)
             }
             .scrollIndicators(.never)
-            .arrowKeys(through: choices, from: chosen, across: 1) { choice in
+            .arrowKeys(through: choices, from: chosen, across: 1, leave: leave) { choice in
                 choose(choice)
                 scroll.scrollTo(choice)
             }
