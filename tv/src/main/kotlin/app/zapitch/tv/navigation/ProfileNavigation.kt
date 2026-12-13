@@ -142,6 +142,8 @@ private fun ProfileScreens(
                         backStack.add(Route.Groups)
                     })
                 }
+                entry<Route.Backup> { BackupEntry(container, onDone = { goBack() }) }
+                entry<Route.Restore> { RestoreEntry(container, onDone = { goBack() }) }
                 entry<Route.EditSource> { route -> EditSourceEntry(route, container, onDone = { goBack() }) }
                 entry<Route.EditProfile> { route ->
                     val viewModel =

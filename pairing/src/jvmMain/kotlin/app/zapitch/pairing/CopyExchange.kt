@@ -15,7 +15,6 @@ import java.security.spec.ECPoint
 import java.security.spec.ECPublicKeySpec
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
-import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
@@ -100,22 +99,6 @@ internal class CopyExchange(
         cipher.updateAAD(CONTEXT.encodeToByteArray())
         return nonce + cipher.doFinal(text.encodeToByteArray())
     }
-
-    /** RFC 5869, for the one block a key takes. */
-    private fun hkdf(
-        shared: ByteArray,
-        salt: ByteArray,
-        info: String,
-    ): ByteArray = hmac(hmac(salt, shared), info.encodeToByteArray() + 1)
-
-    private fun hmac(
-        key: ByteArray,
-        data: ByteArray,
-    ): ByteArray =
-        Mac.getInstance("HmacSHA256").run {
-            init(SecretKeySpec(key, "HmacSHA256"))
-            doFinal(data)
-        }
 
     private fun sha256(vararg parts: ByteArray): ByteArray =
         MessageDigest.getInstance("SHA-256").run {

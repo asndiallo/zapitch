@@ -1,25 +1,9 @@
-import { gcm } from "./noble/aes.js";
+import { seal } from "./seal.js";
 
-// Both must match SealedSubmission.kt.
-const CONTEXT = new TextEncoder().encode("zapitch-pairing-1");
-const NONCE_BYTES = 12;
+// Must match SealedSubmission.kt.
+const CONTEXT = "zapitch-pairing-1";
 
 const byId = (id) => document.getElementById(id);
-
-// The key is in the fragment, which browsers never send to a server.
-function readKey() {
-  const text = location.hash.slice(1).replace(/-/g, "+").replace(/_/g, "/");
-  return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-}
-
-function seal(key, value) {
-  const nonce = crypto.getRandomValues(new Uint8Array(NONCE_BYTES));
-  const sealed = gcm(key, nonce, CONTEXT).encrypt(new TextEncoder().encode(JSON.stringify(value)));
-  const message = new Uint8Array(nonce.length + sealed.length);
-  message.set(nonce);
-  message.set(sealed, nonce.length);
-  return message;
-}
 
 function showMethods(methods) {
   methods.forEach((method, index) => {
@@ -72,7 +56,7 @@ async function start() {
     byId("status").textContent = "";
     let sent = false;
     try {
-      const body = seal(readKey(), { method, values: Object.fromEntries(entries) });
+      const body = seal(CONTEXT, new TextEncoder().encode(JSON.stringify({ method, values: Object.fromEntries(entries) })));
       sent = (await fetch("submit", { method: "POST", body })).ok;
     } catch {
       // Reported below. Nothing typed is ever shown or logged.

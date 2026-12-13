@@ -19,6 +19,16 @@ public class SqlSharedSources(
                 .toMap()
         }
 
+    override suspend fun adopt(ids: Map<SourceId, SharedId>): Unit =
+        withContext(ioDispatcher) {
+            db.transaction {
+                ids.forEach { (source, shared) ->
+                    db.catalogQueries.setSourceUid(shared.value, source.value)
+                    db.changeQueries.renameSourceItem(shared.value, source.value)
+                }
+            }
+        }
+
     override suspend fun startOver(ids: Map<SourceId, SharedId>): Unit =
         withContext(ioDispatcher) {
             db.transaction {

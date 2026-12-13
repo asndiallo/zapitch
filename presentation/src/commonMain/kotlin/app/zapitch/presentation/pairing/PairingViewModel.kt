@@ -13,14 +13,14 @@ import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.minutes
 
 /** Listens only between [start] and [stop], for one submission and a limited time. */
-public class PairingViewModel(
-    private val host: PairingHost,
+public class PairingViewModel<T>(
+    private val host: PairingHost<T>,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PairingState>(PairingState.Off)
     public val state: StateFlow<PairingState> = _state.asStateFlow()
     private var job: Job? = null
 
-    public fun start(onSubmission: (SignInSubmission) -> Unit) {
+    public fun start(onSubmission: (T) -> Unit) {
         job?.cancel()
         _state.value = PairingState.Off
         job =

@@ -9,11 +9,17 @@ import app.zapitch.data.update.ReleaseDownload
 import app.zapitch.domain.model.VersionName
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.usecase.CheckForUpdate
+import app.zapitch.pairing.BackupPage
+import app.zapitch.pairing.LanBackupHost
 import app.zapitch.pairing.LanCopyHost
 import app.zapitch.pairing.LanPairingHost
+import app.zapitch.pairing.LanRestoreHost
 import app.zapitch.pairing.PairingPage
+import app.zapitch.pairing.RestorePage
+import app.zapitch.presentation.backup.BackupHost
 import app.zapitch.presentation.copy.CopyHost
 import app.zapitch.presentation.pairing.PairingHost
+import app.zapitch.presentation.pairing.SignInSubmission
 import app.zapitch.presentation.update.AppUpdates
 import app.zapitch.tv.R
 import app.zapitch.tv.platform.AppVersion
@@ -61,7 +67,11 @@ class AppContainer(
             AppVersion(it.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(it))
         }
     private val network = LocalNetwork(context)
-    val pairingHost: PairingHost = LanPairingHost(pairingPage(context), io, network::address)
+    val pairingHost: PairingHost<SignInSubmission> = LanPairingHost(pairingPage(context), io, network::address)
+    val backupHost: BackupHost = LanBackupHost(backupPage(context), io, network::address)
+
+    /** Gives the text of a backup. */
+    val restoreHost: PairingHost<String> = LanRestoreHost(restorePage(context), io, network::address)
     val copyHost: CopyHost = LanCopyHost(io, NsdAdvertiser(context), network::address)
 
     /** Null in a build that doesn't take releases: a trial build, or one signed with someone's own key. */
@@ -76,6 +86,26 @@ class AppContainer(
             failed = context.getString(R.string.pairing_page_failed),
             methodLabel = { context.getString(it.label) },
             fieldLabel = { context.getString(it.label) },
+        )
+
+    private fun backupPage(context: Context) =
+        BackupPage(
+            title = context.getString(R.string.backup_page_title),
+            explanation = context.getString(R.string.backup_page_explanation),
+            save = context.getString(R.string.backup_page_save),
+        )
+
+    private fun restorePage(context: Context) =
+        RestorePage(
+            title = context.getString(R.string.restore_page_title),
+            loading = context.getString(R.string.restore_page_loading),
+            file = context.getString(R.string.restore_page_file),
+            code = context.getString(R.string.restore_page_code),
+            send = context.getString(R.string.pairing_page_send),
+            sent = context.getString(R.string.restore_page_sent),
+            wrongCode = context.getString(R.string.restore_page_wrong_code),
+            wrongFile = context.getString(R.string.restore_page_wrong_file),
+            failed = context.getString(R.string.pairing_page_failed),
         )
 
     private fun updates(context: Context): AppUpdates? {

@@ -127,6 +127,12 @@ INSERT OR IGNORE INTO profileSource VALUES (?, ?);
 uid:
 SELECT uid FROM profile WHERE id = ?;
 
+profileUids:
+SELECT uid FROM profile;
+
+profileWithUid:
+SELECT id FROM profile WHERE uid = ?;
+
 removeSources:
 DELETE FROM profileSource WHERE profileId = ?;
 

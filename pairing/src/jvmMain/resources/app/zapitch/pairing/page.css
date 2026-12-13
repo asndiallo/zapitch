@@ -13,3 +13,4 @@ h1 { color: #c6f24e; font-size: 1.5rem; line-height: 1.25; }
 #fields input:focus { border-color: #c6f24e; outline: none; }
 button { width: 100%; padding: .9rem; border: 0; border-radius: .5rem; background: #c6f24e; color: #141f00; font: inherit; font-weight: 600; }
 button:disabled { opacity: .5; }
+a.button { display: block; padding: .9rem; border-radius: .5rem; background: #c6f24e; color: #141f00; font-weight: 600; text-align: center; text-decoration: none; }

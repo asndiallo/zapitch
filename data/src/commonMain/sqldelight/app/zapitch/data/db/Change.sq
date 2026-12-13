@@ -226,6 +226,10 @@ END;
 noteSource:
 INSERT INTO change(profileId, sourceId, kind, item, deleted) VALUES (0, :sourceId, :kind, '', 0);
 
+-- For a source given another uid, by which its own changes are noted.
+renameSourceItem:
+UPDATE change SET item = :uid WHERE profileId = 0 AND sourceId = :sourceId AND kind = 'source';
+
 lastId:
 SELECT coalesce(max(id), 0) FROM change;
 

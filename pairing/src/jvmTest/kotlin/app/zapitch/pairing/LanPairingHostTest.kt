@@ -158,14 +158,22 @@ class LanPairingHostTest {
     @Test
     fun servesOnlyItsOwnFilesWithStrictHeaders() =
         paired { session ->
-            listOf("", "page.js", "page.css", "form.json", "noble/aes.js", "noble/_polyval.js", "noble/utils.js")
-                .forEach { path ->
-                    val response = get(session.base + path)
-                    assertEquals(200, response.statusCode(), path)
-                    val policy = response.headers().firstValue("Content-Security-Policy").orElse("")
-                    assertTrue("default-src 'none'" in policy, path)
-                    assertEquals("no-store", response.headers().firstValue("Cache-Control").orElse(""))
-                }
+            listOf(
+                "",
+                "page.js",
+                "seal.js",
+                "page.css",
+                "form.json",
+                "noble/aes.js",
+                "noble/_polyval.js",
+                "noble/utils.js",
+            ).forEach { path ->
+                val response = get(session.base + path)
+                assertEquals(200, response.statusCode(), path)
+                val policy = response.headers().firstValue("Content-Security-Policy").orElse("")
+                assertTrue("default-src 'none'" in policy, path)
+                assertEquals("no-store", response.headers().firstValue("Cache-Control").orElse(""))
+            }
             listOf("noble/LICENSE", "noble/../index.html", "..%2f..%2fetc/passwd", "submit").forEach {
                 assertNotEquals(200, get(session.base + it).statusCode(), it)
             }

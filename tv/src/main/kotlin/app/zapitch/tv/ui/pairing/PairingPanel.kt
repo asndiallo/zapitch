@@ -15,11 +15,23 @@ import androidx.tv.material3.Text
 import app.zapitch.presentation.pairing.PairingState
 import app.zapitch.tv.R
 
+/** What the panel says, as string resources, since a phone is used for more than signing in. */
+internal class PairingWords(
+    val title: Int,
+    val hint: Int,
+    val received: Int,
+    val unavailable: Int,
+)
+
+private val signInWords =
+    PairingWords(R.string.pairing_title, R.string.pairing_hint, R.string.pairing_received, R.string.pairing_unavailable)
+
 @Composable
 internal fun PairingPanel(
     state: PairingState,
     onNewCode: () -> Unit,
     modifier: Modifier = Modifier,
+    words: PairingWords = signInWords,
 ) {
     Column(
         modifier,
@@ -30,13 +42,13 @@ internal fun PairingPanel(
             PairingState.Off -> {}
 
             is PairingState.Ready -> {
-                Text(stringResource(R.string.pairing_title), style = MaterialTheme.typography.titleMedium)
-                QrCode(state.address, stringResource(R.string.pairing_title), Modifier.size(220.dp))
-                Hint(R.string.pairing_hint)
+                Text(stringResource(words.title), style = MaterialTheme.typography.titleMedium)
+                QrCode(state.address, stringResource(words.title), Modifier.size(220.dp))
+                Hint(words.hint)
             }
 
             PairingState.Received -> {
-                Hint(R.string.pairing_received)
+                Hint(words.received)
             }
 
             PairingState.Expired -> {
@@ -45,7 +57,7 @@ internal fun PairingPanel(
             }
 
             PairingState.Unavailable -> {
-                Hint(R.string.pairing_unavailable)
+                Hint(words.unavailable)
                 OutlinedButton(onClick = onNewCode) { Text(stringResource(R.string.pairing_new_code)) }
             }
         }

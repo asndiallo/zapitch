@@ -135,10 +135,52 @@ public class SqlProfileCopies(
             }
         }
 
+    override suspend fun ids(): Set<SharedId> =
+        withContext(ioDispatcher) {
+            queries
+                .profileUids()
+                .executeAsList()
+                .map(::SharedId)
+                .toSet()
+        }
+
+    override suspend fun restore(profiles: List<CopiedProfile>): Unit =
+        withContext(ioDispatcher) {
+            db.transaction {
+                for (profile in profiles) {
+                    val here = profile.id?.let { queries.profileWithUid(it.value).executeAsOneOrNull() }
+                    if (here == null) add(profile) else replace(here, profile)
+                }
+            }
+        }
+
     private fun add(profile: CopiedProfile) {
         queries.insertProfile(profile.name, profile.color.name, profile.id?.value)
         val id = queries.lastInsertedId().executeAsOne()
-        queries.setLock(pinHash = profile.pin?.hash, pinSalt = profile.pin?.salt, kids = profile.kids.toLong(), id = id)
+        lock(id, profile)
+        fill(id, profile)
+    }
+
+    /** In its place, so whoever is watching with it stays there, and other devices see what changed in it. */
+    private fun replace(
+        id: Long,
+        profile: CopiedProfile,
+    ) {
+        db.deleteChoices(id)
+        queries.updateProfile(name = profile.name, color = profile.color.name, id = id)
+        if (queries.pin(id).executeAsOne().pinHash == null) lock(id, profile)
+        fill(id, profile)
+    }
+
+    private fun lock(
+        id: Long,
+        profile: CopiedProfile,
+    ) = queries.setLock(pinHash = profile.pin?.hash, pinSalt = profile.pin?.salt, kids = profile.kids.toLong(), id = id)
+
+    private fun fill(
+        id: Long,
+        profile: CopiedProfile,
+    ) {
         queries.setChannelView(profile.channelView.name, id)
         profile.sources.forEach { queries.addSource(id, it.value) }
         profile.groups.forEach { queries.selectGroup(id, it.source.value, it.name) }

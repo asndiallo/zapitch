@@ -21,7 +21,13 @@ fun ZapitchNavigation(container: AppContainer) {
     val app = viewModel { AppViewModel(container.core.profiles, container.core.activeProfile) }
     val state by app.state.collectAsStateWithLifecycle()
     var justSignedIn by rememberSaveable { mutableStateOf(false) }
+    var restoring by rememberSaveable { mutableStateOf(false) }
 
+    if (restoring) {
+        // Over whatever the new profiles lead to, until the person has read how it went.
+        RestoreEntry(container, onDone = { restoring = false })
+        return
+    }
     when (val current = state) {
         AppState.Loading -> {
             ScreenFrame {}
@@ -29,7 +35,15 @@ fun ZapitchNavigation(container: AppContainer) {
 
         AppState.FirstRun -> {
             LaunchedEffect(Unit) { justSignedIn = true }
-            SignInRoute(container, profile = null)
+            SignInRoute(
+                container,
+                profile = null,
+                onRestore = {
+                    restoring = true
+                    // Restored profiles come with their countries, so there's nothing to ask.
+                    justSignedIn = false
+                },
+            )
         }
 
         is AppState.PickProfile -> {
