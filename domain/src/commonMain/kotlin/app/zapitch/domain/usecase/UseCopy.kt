@@ -9,6 +9,7 @@ import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.port.AccountVault
 import app.zapitch.domain.port.GuideAddresses
+import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileCopies
 import app.zapitch.domain.port.SourceStore
 import kotlinx.coroutines.NonCancellable
@@ -26,6 +27,7 @@ public class UseCopy(
     private val profiles: ProfileCopies,
     private val refresh: RefreshSource,
     private val remove: RemoveSource,
+    private val settings: PlaybackSettingsStore,
 ) {
     /**
      * Gives the names of the sources that have no channels, as they couldn't be loaded. They're kept, as one provider
@@ -56,6 +58,10 @@ public class UseCopy(
             withContext(NonCancellable) {
                 profiles.replaceWith(copy.profiles.map { it.renumbered(ids) })
                 complete = true
+                copy.preferences?.let {
+                    val mine = settings.settings.value
+                    settings.update(mine.copy(groupQualities = it.groupQualities, autoplayNext = it.autoplayNext))
+                }
                 for (source in copy.sources) {
                     val id = ids.getValue(source.id)
                     tidy { sources.rename(id, source.name) }
@@ -105,6 +111,7 @@ public class UseCopy(
             variants = variants.mapNotNull { item -> item.channel.renumbered()?.let { item.copy(channel = it) } },
             myList = myList.mapNotNull { item -> item.title.renumbered()?.let { item.copy(title = it) } },
             watched = watched.mapNotNull { item -> item.title.renumbered()?.let { item.copy(title = it) } },
+            reminders = reminders.mapNotNull { item -> item.channel.renumbered()?.let { item.copy(channel = it) } },
         )
     }
 }

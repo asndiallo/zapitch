@@ -22,8 +22,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   your library, and over the picture while live TV plays. Command-1 to 5 change place, Command-D keeps a favorite or
   adds to My list, and F and M are full screen and mute in the player.
 - A list of places at the side, with your profile. Click it to switch, when there's more than one.
-- Set up from your TV: copies its logins, profiles, PINs, favorites, recent channels, countries, qualities, My list and
-  how far you got in films and shows to the Mac, over your network and encrypted. Start it on the TV in Settings, Other
+- Set up from your TV: copies its logins, profiles, PINs, favorites, recent channels, countries, qualities, My list,
+  what you watched and how far you got, teams and sports you follow, reminders, and whether qualities are grouped and
+  the next episode plays on its own. It goes over your network, encrypted. Start it on the TV in Settings, Other
   devices. Doing it again brings the Mac up to date with the TV; it replaces the Mac's profiles.
 - Profiles show their own color, ask for their PIN, and kids profiles ask for it to leave.
 - The app has Zapitch's icon.

@@ -49,9 +49,11 @@ internal class MemoryAddresses : GuideAddresses {
 }
 
 internal class FixedSettings : PlaybackSettingsStore {
-    override val settings: StateFlow<PlaybackSettings> = MutableStateFlow(PlaybackSettings())
+    override val settings = MutableStateFlow(PlaybackSettings())
 
-    override fun update(settings: PlaybackSettings) = Unit
+    override fun update(settings: PlaybackSettings) {
+        this.settings.value = settings
+    }
 }
 
 internal class PlainHasher : PinHasher {

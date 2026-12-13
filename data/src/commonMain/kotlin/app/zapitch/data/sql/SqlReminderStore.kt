@@ -2,6 +2,7 @@ package app.zapitch.data.sql
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.zapitch.data.db.ProfileQueries
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ProfileId
@@ -21,25 +22,12 @@ public class SqlReminderStore(
 
     override fun reminders(): Flow<List<Reminder>> =
         queries
-            .reminders(profile.value) { sourceId, channelId, startAt, endAt, title, channelName ->
-                Reminder(ChannelKey(SourceId(sourceId), channelId), channelName, title, startAt, endAt)
-            }.asFlow()
+            .reminders(profile.value, ::reminderOf)
+            .asFlow()
             .mapToList(ioDispatcher)
 
     override suspend fun add(reminder: Reminder): Unit =
-        withContext(ioDispatcher) {
-            with(reminder) {
-                queries.addReminder(
-                    profile.value,
-                    channel.source.value,
-                    channel.id,
-                    startMillis,
-                    endMillis,
-                    title,
-                    channelName,
-                )
-            }
-        }
+        withContext(ioDispatcher) { queries.add(profile.value, reminder) }
 
     override suspend fun remove(reminder: Reminder): Unit =
         withContext(ioDispatcher) {
@@ -48,4 +36,22 @@ public class SqlReminderStore(
 
     override suspend fun removeEnded(atMillis: Long): Unit =
         withContext(ioDispatcher) { queries.deleteEndedReminders(profile.value, atMillis) }
+}
+
+internal fun reminderOf(
+    source: Long,
+    channel: Long,
+    startAt: Long,
+    endAt: Long,
+    title: String,
+    channelName: String,
+) = Reminder(ChannelKey(SourceId(source), channel), channelName, title, startAt, endAt)
+
+internal fun ProfileQueries.add(
+    profile: Long,
+    reminder: Reminder,
+) {
+    with(reminder) {
+        addReminder(profile, channel.source.value, channel.id, startMillis, endMillis, title, channelName)
+    }
 }
