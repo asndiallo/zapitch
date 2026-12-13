@@ -9,6 +9,7 @@ import app.zapitch.domain.model.Section
 import app.zapitch.domain.port.Clock
 import app.zapitch.presentation.app.AppViewModel
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
+import app.zapitch.presentation.lock.PinPrompt
 import app.zapitch.presentation.player.PlayerViewModel
 import app.zapitch.presentation.settings.SettingsViewModel
 import app.zapitch.presentation.signin.SignInViewModel
@@ -57,6 +58,10 @@ public class AppleContainer {
     public fun handOver(): Unit = handover.leave()
 
     public fun app(): Screen<AppViewModel> = screen { AppViewModel(core.profiles, core.activeProfile) }
+
+    /** Asks for [profile]'s PIN. */
+    public fun unlock(profile: Profile): Unlocking =
+        Unlocking(profile, MainScope()) { PinPrompt(profile, core.checkPin, core.recoverPin, core.clock, it) }
 
     /** Adds the first source, and with it a first profile called [firstProfileName]. */
     public fun signIn(firstProfileName: String): Screen<SignInViewModel> =
