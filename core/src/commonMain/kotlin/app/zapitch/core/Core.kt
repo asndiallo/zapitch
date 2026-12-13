@@ -2,6 +2,8 @@ package app.zapitch.core
 
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.data.provider.Providers
+import app.zapitch.data.sql.NotedAccountVault
+import app.zapitch.data.sql.NotedGuideAddresses
 import app.zapitch.data.sql.SqlCatalogReader
 import app.zapitch.data.sql.SqlCatalogWriter
 import app.zapitch.data.sql.SqlEventReader
@@ -15,6 +17,7 @@ import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlProgrammeReader
 import app.zapitch.data.sql.SqlRecordingAddresses
 import app.zapitch.data.sql.SqlReminderStore
+import app.zapitch.data.sql.SqlSharedSources
 import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlTitleReader
 import app.zapitch.data.sql.SqlTitleWriter
@@ -75,8 +78,8 @@ public class Core(
     private val providers = Providers(platform.http, io)
 
     public val clock: Clock = platform.clock
-    public val vault: AccountVault = platform.vault
-    public val guideAddresses: GuideAddresses = platform.guideAddresses
+    public val vault: AccountVault = NotedAccountVault(platform.vault, db, io)
+    public val guideAddresses: GuideAddresses = NotedGuideAddresses(platform.guideAddresses, db, io)
     public val playbackSettings: PlaybackSettingsStore = platform.playbackSettings
     public val sources: SourceStore = SqlSourceStore(db, io)
     public val profiles: ProfileStore = SqlProfileStore(db, io)
@@ -106,10 +109,12 @@ public class Core(
         CatchUp(providers, SqlProgrammeReader(db, io), SqlRecordingAddresses(db, io), vault, playbackSettings, clock)
     public val removeSource: RemoveSource = RemoveSource(sources, vault, guideAddresses)
 
+    private val sharedSources = SqlSharedSources(db, io)
     private val copies = SqlProfileCopies(db, io)
-    public val gatherCopy: GatherCopy = GatherCopy(sources, vault, guideAddresses, copies, playbackSettings)
+    public val gatherCopy: GatherCopy =
+        GatherCopy(sources, vault, guideAddresses, copies, playbackSettings, sharedSources)
     public val useCopy: UseCopy =
-        UseCopy(sources, vault, guideAddresses, copies, refreshSource, removeSource, playbackSettings)
+        UseCopy(sources, vault, guideAddresses, copies, refreshSource, removeSource, playbackSettings, sharedSources)
 
     private val pins = SqlPinStore(db, io)
     public val checkPin: CheckPin = CheckPin(pins, platform.pinHasher, clock)

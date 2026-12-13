@@ -5,12 +5,14 @@ import app.zapitch.domain.model.CopiedProfile
 import app.zapitch.domain.model.DeviceCopy
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.SharedId
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.port.AccountVault
 import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileCopies
+import app.zapitch.domain.port.SharedSources
 import app.zapitch.domain.port.SourceStore
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -28,6 +30,7 @@ public class UseCopy(
     private val refresh: RefreshSource,
     private val remove: RemoveSource,
     private val settings: PlaybackSettingsStore,
+    private val shared: SharedSources,
 ) {
     /**
      * Gives the names of the sources that have no channels, as they couldn't be loaded. They're kept, as one provider
@@ -68,12 +71,17 @@ public class UseCopy(
                     if (id !in created) tidy { guides.save(id, source.guides) }
                 }
                 (accounts.keys - ids.values.toSet()).forEach { tidy { remove(it) } }
+                // Last, as it also forgets the removals above.
+                tidy { shared.startOver(copy.sharedIds(ids)) }
             }
         } finally {
             if (!complete) withContext(NonCancellable) { created.forEach { remove(it) } }
         }
         return failures.map { it.first }
     }
+
+    private fun DeviceCopy.sharedIds(ids: Map<SourceId, SourceId>): Map<SourceId, SharedId> =
+        sources.mapNotNull { source -> source.shared?.let { ids.getValue(source.id) to it } }.toMap()
 
     private suspend fun load(
         source: SourceId,

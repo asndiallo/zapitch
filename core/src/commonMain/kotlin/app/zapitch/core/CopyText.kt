@@ -18,6 +18,7 @@ import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.Reminder
+import app.zapitch.domain.model.SharedId
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.Title
@@ -85,12 +86,22 @@ private class SourceDto(
     val name: String,
     val account: String,
     val guides: List<String>,
+    // Not in a copy from a version before it, like the others with a default.
+    val shared: String? = null,
 ) {
     constructor(source: CopiedSource) :
-        this(source.id.value, source.name, StoredText.of(source.account), source.guides)
+        this(source.id.value, source.name, StoredText.of(source.account), source.guides, source.shared?.value)
 
     fun toSource() =
-        CopiedSource(SourceId(id), name, requireNotNull(StoredText.account(account)) { "Unknown login" }, guides)
+        CopiedSource(
+            SourceId(id),
+            name,
+            requireNotNull(StoredText.account(account)) {
+                "Unknown login"
+            },
+            guides,
+            shared?.let(::SharedId),
+        )
 }
 
 @Serializable
@@ -113,6 +124,7 @@ private class ProfileDto(
     val teams: List<String> = emptyList(),
     val sports: List<String> = emptyList(),
     val reminders: List<ReminderDto> = emptyList(),
+    val id: String? = null,
 ) {
     constructor(profile: CopiedProfile) : this(
         name = profile.name,
@@ -133,6 +145,7 @@ private class ProfileDto(
         teams = profile.follows.teams.toList(),
         sports = profile.follows.sports.map { it.name },
         reminders = profile.reminders.map(::ReminderDto),
+        id = profile.id?.value,
     )
 
     fun toProfile(): CopiedProfile {
@@ -154,6 +167,7 @@ private class ProfileDto(
             watched = watched.mapNotNull { it.toWatch() },
             follows = Follows(teams.toSet(), Sport.entries.filter { it.name in sports }.toSet()),
             reminders = reminders.map { it.toReminder() },
+            id = id?.let(::SharedId),
         )
     }
 

@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
 public class SqlReminderStore(
-    db: ZapitchDatabase,
+    private val db: ZapitchDatabase,
     private val profile: ProfileId,
     private val ioDispatcher: CoroutineDispatcher,
 ) : ReminderStore {
@@ -35,7 +35,7 @@ public class SqlReminderStore(
         }
 
     override suspend fun removeEnded(atMillis: Long): Unit =
-        withContext(ioDispatcher) { queries.deleteEndedReminders(profile.value, atMillis) }
+        withContext(ioDispatcher) { db.tidying { queries.deleteEndedReminders(profile.value, atMillis) } }
 }
 
 internal fun reminderOf(

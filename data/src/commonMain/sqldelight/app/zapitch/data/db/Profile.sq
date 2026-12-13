@@ -12,7 +12,9 @@ CREATE TABLE profile (
   -- The name of a MyListOrder.
   myListOrder TEXT NOT NULL DEFAULT 'Added',
   -- The name of a ChannelView.
-  channelView TEXT NOT NULL DEFAULT 'List'
+  channelView TEXT NOT NULL DEFAULT 'List',
+  -- The same on every device, where the id differs.
+  uid TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE profileSource (
@@ -92,7 +94,7 @@ WHERE NOT EXISTS (
   );
 
 insertProfile:
-INSERT INTO profile (name, color) VALUES (?, ?);
+INSERT INTO profile (name, color, uid) VALUES (:name, :color, coalesce(:uid, lower(hex(randomblob(16)))));
 
 lastInsertedId:
 SELECT last_insert_rowid();
@@ -122,8 +124,14 @@ UPDATE profile SET pinFailures = :failures, pinBlockedUntil = :blockedUntil WHER
 addSource:
 INSERT OR IGNORE INTO profileSource VALUES (?, ?);
 
+uid:
+SELECT uid FROM profile WHERE id = ?;
+
 removeSources:
 DELETE FROM profileSource WHERE profileId = ?;
+
+keepSources:
+DELETE FROM profileSource WHERE profileId = :profileId AND sourceId NOT IN :kept;
 
 deleteProfile:
 DELETE FROM profile WHERE id = ?;

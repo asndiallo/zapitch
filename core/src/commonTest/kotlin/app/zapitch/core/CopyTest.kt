@@ -258,23 +258,75 @@ class CopyTest {
             )
         }
 
+    private fun Device.rows(sql: String): List<String> =
+        driver
+            .executeQuery(
+                null,
+                sql,
+                { cursor ->
+                    val rows = mutableListOf<String>()
+                    while (cursor.next().value) rows += cursor.getString(0).orEmpty()
+                    QueryResult.Value(rows.toList())
+                },
+                0,
+            ).value
+
+    private fun Device.ids() = rows("SELECT uid FROM profile ORDER BY id") + rows("SELECT uid FROM source ORDER BY id")
+
+    @Test
+    fun bothDevicesCallProfilesAndSourcesTheSameAfterACopy() =
+        runTest {
+            mac.add("one.example")
+            mac.add("old.example", mac.profiles().single())
+            tv.add("one.example")
+            tv.add("two.example", tv.profiles().single())
+            assertEquals(
+                3,
+                tv
+                    .ids()
+                    .filter { it.length == 32 }
+                    .toSet()
+                    .size,
+            )
+
+            mac.core.useCopy(copied())
+
+            assertEquals(tv.ids(), mac.ids())
+            assertEquals(
+                emptyList(),
+                mac.rows("SELECT kind FROM change"),
+                "what it replaced isn't to be erased elsewhere",
+            )
+            mac.core.useCopy(copied())
+            assertEquals(tv.ids(), mac.ids())
+        }
+
+    @Test
+    fun aNewLoginOrGuideIsNotedWithoutWhatItIs() =
+        runTest {
+            tv.add("one.example")
+            val source = tv.sources().single().id
+            tv.driver.execute(null, "DELETE FROM change", 0)
+            tv.core.editSource.move(source, "http://two.example/list.m3u")
+            tv.core.guideAddresses.save(source, listOf("http://g/a.xml"))
+            assertEquals(
+                listOf("0/${source.value}/login//0", "0/${source.value}/guides//0"),
+                tv.rows(
+                    "SELECT profileId || '/' || sourceId || '/' || kind || '/' || item || '/' || deleted " +
+                        "FROM change ORDER BY id",
+                ),
+            )
+        }
+
     /** A choice added to profiles later, and forgotten here, would silently not be copied. */
     @Test
     fun everyTableOfAProfileIsCopied() =
         runTest {
             val tables =
-                tv.driver
-                    .executeQuery(
-                        null,
-                        "SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c " +
-                            "WHERE m.type = 'table' AND c.name = 'profileId' ORDER BY m.name",
-                        { cursor ->
-                            val names = mutableListOf<String>()
-                            while (cursor.next().value) names += assertNotNull(cursor.getString(0))
-                            QueryResult.Value(names.toList())
-                        },
-                        0,
-                    ).value
+                tv.rows(
+                    "SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c " +
+                        "WHERE m.type = 'table' AND c.name = 'profileId' AND m.name != 'change' ORDER BY m.name",
+                )
             assertEquals(
                 listOf(
                     "chosenVariant",
@@ -299,6 +351,7 @@ class CopyTest {
             """{"format":1,"sources":[],"profiles":[{"name":"Me","color":"Lime","pinHash":null,"pinSalt":null,
             "kids":false,"channelView":"List","sources":[],"groups":[],"favorites":[],"recents":[],"variants":[]}]}"""
         val profile = assertNotNull(CopyText.copy(older)).profiles.single()
+        assertEquals(null, profile.id, "it gets one here")
         assertEquals(emptyList(), profile.myList)
         assertEquals(emptyList(), profile.watched)
         assertTrue(profile.follows.isEmpty)

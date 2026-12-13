@@ -26,6 +26,13 @@ only classes that name concrete implementations.
 - **Stream URLs are requested for each start**, including reconnects, because portal links expire.
 - **Refresh replaces everything or nothing.** A failed download keeps the previous catalog.
 - **User choices live in separate tables** and survive a refresh.
+- **Every choice notes when it last changed**, for a person's other devices, in one `change` table that triggers fill,
+  so no query can forget to and no list reads a column more. What's removed keeps its note; what's only dropped for its
+  age doesn't. A change is always later than the one it follows, even if that came from a clock that's ahead. Logins and
+  guide addresses are kept outside the database, so `NotedAccountVault` and `NotedGuideAddresses` note them, never what
+  they are.
+- **Profiles and sources have a shared id** (`uid`), because each device numbers its own. A copy brings the ids along,
+  and forgets the changes it made: what it replaced isn't to be erased on other devices.
 - **Errors never carry a URL or cause**, because provider URLs contain the login.
 - **One stream, one connection.** Every provider connection, the player's or a recorder's, opens through one gate
   (`StreamSources`), and waits until the last stream's have closed: a player closes its own a moment after it's

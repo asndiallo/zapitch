@@ -23,6 +23,8 @@ public data class CopiedSource(
     val name: String,
     val account: ProviderAccount,
     val guides: List<String>,
+    /** Null from a version before sources had one. */
+    val shared: SharedId? = null,
 ) {
     /** A guide's address can carry a personal key. */
     override fun toString(): String = "CopiedSource(redacted)"
@@ -45,6 +47,8 @@ public data class CopiedProfile(
     val watched: List<CopiedWatch> = emptyList(),
     val follows: Follows = Follows(),
     val reminders: List<Reminder> = emptyList(),
+    /** Null from a version before profiles had one. */
+    val id: SharedId? = null,
 )
 
 /** A country or theme the profile watches. */
