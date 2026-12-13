@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import app.zapitch.domain.model.DeviceId
 import app.zapitch.pairing.LanAdvertiser
 
 /**
@@ -12,19 +13,24 @@ import app.zapitch.pairing.LanAdvertiser
  */
 class NsdAdvertiser(
     context: Context,
+    private val service: LanService,
 ) : LanAdvertiser {
     private val nsd = context.getSystemService(NsdManager::class.java)
 
-    override fun advertise(hostAndPort: String): AutoCloseable {
-        val service =
+    override fun advertise(
+        hostAndPort: String,
+        device: DeviceId?,
+    ): AutoCloseable {
+        val announced =
             NsdServiceInfo().apply {
                 serviceName = Build.MODEL
-                serviceType = SERVICE_TYPE
+                serviceType = service.type
                 port = hostAndPort.substringAfterLast(':').toInt()
                 setAttribute(ADDRESS, hostAndPort)
+                device?.let { setAttribute(DEVICE, it.value) }
             }
         val listener = Listener()
-        nsd.registerService(service, NsdManager.PROTOCOL_DNS_SD, listener)
+        nsd.registerService(announced, NsdManager.PROTOCOL_DNS_SD, listener)
         return AutoCloseable {
             try {
                 nsd.unregisterService(listener)
@@ -53,7 +59,7 @@ class NsdAdvertiser(
 
     private companion object {
         // Both as in the Mac's TvBrowser.swift.
-        const val SERVICE_TYPE = "_zapitch._tcp"
         const val ADDRESS = "address"
+        const val DEVICE = "device"
     }
 }

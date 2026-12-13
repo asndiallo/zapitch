@@ -123,7 +123,7 @@ struct CopyFromTvView: View {
         guard !address.isEmpty else { return }
         problem = nil
         step = .connecting
-        run { () async throws(TvLink.Failure) in step = .comparing(try await TvLink.open(address)) }
+        run { () async throws(TvLink.Failure) in step = .comparing(try await TvLink.open(address, for: .copy)) }
     }
 
     private func receive(_ link: TvLink) {
@@ -147,7 +147,7 @@ struct CopyFromTvView: View {
                     case .badAddress: "That isn't an address like the one on your TV."
                     case .unreachable:
                         "Couldn't reach your TV. Check that both are on the same network, and that Zapitch may find devices in System Settings, Privacy & Security, Local Network."
-                    case .refused: "Your TV stopped, or is with another device. Start again there."
+                    case .refused, .notUnderstood: "Your TV stopped, or is with another device. Start again there."
                     }
             }
         }

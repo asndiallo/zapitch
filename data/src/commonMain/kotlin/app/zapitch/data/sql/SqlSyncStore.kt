@@ -101,6 +101,9 @@ public class SqlSyncStore(
             }
         }
 
+    override suspend fun loadAgain(source: SourceId): Unit =
+        withContext(ioDispatcher) { db.catalogQueries.loadAgain(source.value) }
+
     override suspend fun settleRemoval(
         names: SharedNames,
         at: Long,

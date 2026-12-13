@@ -95,6 +95,9 @@ UPDATE source SET uid = ? WHERE id = ?;
 setRefreshed:
 UPDATE source SET refreshedAt = :at WHERE id = :sourceId;
 
+loadAgain:
+UPDATE source SET refreshedAt = 0 WHERE id = ?;
+
 deleteSource:
 DELETE FROM source WHERE id = ?;
 

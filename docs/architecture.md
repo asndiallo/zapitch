@@ -6,7 +6,7 @@
 | `data` | Xtream client, SQLite storage | `domain` |
 | `presentation` | View models and UI state | `domain` |
 | `core` | The wiring every platform shares: stores, use cases, per-profile services | `data`, `presentation` |
-| `pairing` | QR sign-in, copying to another device and backups: the local servers and their encryption | `presentation` |
+| `pairing` | QR sign-in, copying to another device, backups, and pairing and syncing devices: the local servers and their encryption | `presentation` |
 | `tv` | Compose for TV screens, player, keystore, Android's wiring | all of the above |
 | `mac` | The Mac app: SwiftUI screens on `core`, built as the `ZapitchCore` framework with SKIE | `core` |
 
@@ -67,7 +67,7 @@ only classes that name concrete implementations.
   their shared id, replaces only the profiles chosen, and never replaces a login or a PIN that's here, which may be
   newer than the backup's. A profile is never replaced by one whose source the backup lacks, as its favorites there
   would be lost, and another person's locked one needs its PIN.
-- **Devices will be kept the same by exchanging changes** (`GatherChanges`, `MergeChanges`). Nothing sends them yet.
+- **Devices will be kept the same by exchanging changes** (`GatherChanges`, `MergeChanges`). No screen starts it yet.
   Each device asks another for what's new since it last heard it, and the latest change to each thing wins. What's
   merged keeps the time it was made, so it can be passed on, and merging twice changes nothing. `SyncTest` has devices
   do random things in random order, and expects them to end the same.
@@ -77,8 +77,16 @@ only classes that name concrete implementations.
 - **Two devices set up on their own settle on one id** for the same login, or for profiles of the same name, and keep
   the other as a former one, which a third device may still use. Whoever learns a new id, or takes back something it
   had removed, asks for everything again, as it may have skipped choices that belong to it.
-- **Merging asks nothing of a provider.** A new source's channels load when they're next due, as someone may be watching
-  and the provider may allow one connection.
+- **Paired devices keep a key, and every sync has its own.** Pairing is the copy's exchange, where the person compares
+  six digits (`CodeExchange`), and leaves both with a key kept like a login. A sync makes new keys from it and another
+  P-256 agreement (`SyncSession`), so a recorded one can't be repeated, or read if the paired key gets out later.
+- **A TV answers, and a Mac asks.** The TV listens only while the app is open, only once it's paired, and doesn't read
+  what a device it isn't paired with sends. Both then run the same `SyncTalk`: each says how far it has heard the
+  other and what's new for it, until neither has more. Two TVs have nobody to ask, so they meet through a Mac.
+- **The Mac's side is written in Swift**, as Kotlin/Native has no AES-GCM or P-256. `scripts/check-tv-links.sh` runs it
+  against the TV's, for copying, pairing and syncing.
+- **Merging asks nothing of a provider.** The channels of a source that's new, or has a new login, load when they're
+  next due, as someone may be watching and the provider may allow one connection.
 - **A profile can use several sources.** Channel ids are unique only within a source, so keys always include it.
 - **Qualities are grouped strictly.** Same source, same country and the same name apart from quality; event channels
   never. A missed match leaves a duplicate, while a wrong one would hide a channel. The rules are in `domain/catalog`

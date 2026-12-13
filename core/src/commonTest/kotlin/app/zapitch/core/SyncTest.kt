@@ -38,9 +38,9 @@ class SyncTest {
         from: TestDevice,
         to: TestDevice,
     ): Int {
-        val text = ChangesText.of(from.core.gatherChanges(to.core.syncStore.heard()))
-        val changes = assertNotNull(ChangesText.changes(text))
-        to.core.mergeChanges(changes)
+        val said = assertNotNull(from.core.syncTalk.reply(to.core.syncTalk.start())).text
+        assertNotNull(to.core.syncTalk.reply(said))
+        val changes = assertNotNull(assertNotNull(SyncText.message(said)).changes)
         to.core.refreshSources.all(to.sources().map { it.id }.toSet())
         return changes.profiles.sumOf { profile -> profile.changes.count { it.item.isNotEmpty() } }
     }
@@ -466,24 +466,67 @@ class SyncTest {
     fun nothingIsDownloadedWhileMerging() =
         runTest {
             tv.add("one.example")
-            val changes = tv.core.gatherChanges(mac.core.syncStore.heard())
+            val said = assertNotNull(tv.core.syncTalk.reply(mac.core.syncTalk.start())).text
             down += "one.example"
-            val new = mac.core.mergeChanges(changes)
-            assertEquals(mac.sources().map { it.id }.toSet(), new)
+            assertNotNull(mac.core.syncTalk.reply(said))
             assertEquals(listOf(0L), mac.sources().map { it.refreshedAtEpochMillis }, "due, so loaded when it's time")
         }
 
-    @Test
-    fun aMessageThatIsDamagedOrFromAnotherFormatIsNotRead() {
-        assertNull(ChangesText.changes("{"))
-        assertNull(ChangesText.changes("{\"format\":2}"))
+    /** Each reply is a trip over the network. */
+    private suspend fun talk(): Int {
+        var said = mac.core.syncTalk.start()
+        repeat(9) {
+            val heard = assertNotNull(tv.core.syncTalk.reply(said))
+            val reply = assertNotNull(mac.core.syncTalk.reply(heard.text))
+            if (reply.done) return it + 1
+            said = reply.text
+        }
+        error("They never finish")
     }
+
+    @Test
+    fun devicesTalkUntilNeitherHasMoreToTell() =
+        runTest {
+            tv.add("one.example")
+            mac.add("one.example")
+            mac.add("two.example", mac.profile("Me"))
+            tv.star("Harbor")
+            assertTrue(talk() <= 4)
+            assertSame(tv, mac)
+            assertEquals(1, talk(), "nothing is new")
+            tv.core.profiles.create("Kid", ProfileColor.Coral, setOf(tv.sources().first().id))
+            mac.core.profiles.create("Guest", ProfileColor.Sky, setOf(mac.sources().first().id))
+            assertTrue(talk() <= 3)
+            assertSame(tv, mac)
+        }
+
+    @Test
+    fun channelsAreLoadedAgainWithANewLogin() =
+        runTest {
+            tv.add("one.example")
+            sync()
+            assertEquals(listOf(1_000_000L), mac.sources().map { it.refreshedAtEpochMillis })
+            tv.core.vault.save(tv.sources().single().id, account("two.example"))
+            val said = assertNotNull(tv.core.syncTalk.reply(mac.core.syncTalk.start())).text
+            assertNotNull(mac.core.syncTalk.reply(said))
+            assertEquals(listOf(0L), mac.sources().map { it.refreshedAtEpochMillis })
+        }
+
+    @Test
+    fun aMessageThatIsDamagedOrFromAnotherFormatIsNotRead() =
+        runTest {
+            assertNull(mac.core.syncTalk.reply("{"))
+            assertNull(mac.core.syncTalk.reply("""{"format":2,"by":"x","heard":{}}"""))
+            assertNotNull(mac.core.syncTalk.reply("""{"format":1,"by":"x","heard":{},"new":1}"""))
+        }
 
     @Test
     fun noLoginShowsInWhatIsLogged() =
         runTest {
             tv.add("one.example")
-            assertTrue("one.example/" !in tv.core.gatherChanges(mac.core.syncStore.heard()).toString())
+            val said = assertNotNull(tv.core.syncTalk.reply(mac.core.syncTalk.start())).text
+            assertTrue("one.example/" in said)
+            assertTrue("one.example/" !in SyncText.message(said)?.changes.toString())
         }
 
     private companion object {

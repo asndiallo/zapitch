@@ -46,6 +46,7 @@ class CoreTest {
                 http = HttpClient(MockEngine { respond(playlist) }),
                 vault = vault,
                 guideAddresses = MemoryAddresses(),
+                pairedDevices = MemorySecret(),
                 playbackSettings = FixedSettings(),
                 pinHasher = PlainHasher(),
                 io = Dispatchers.Default,
