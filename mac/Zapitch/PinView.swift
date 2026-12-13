@@ -47,9 +47,11 @@ struct PinView: View {
                 }
                 Text(message(state) ?? " ").foregroundStyle(.red)
                 HStack(spacing: 12) {
-                    if let cancel {
-                        Button("Cancel") { state.recovering ? prompt.cancelRecovery() : cancel() }
-                            .keyboardShortcut(.cancelAction)
+                    // Back to the PIN, even when there's no other profile to go back to.
+                    if state.recovering {
+                        Button("Cancel", action: prompt.cancelRecovery).keyboardShortcut(.cancelAction)
+                    } else if let cancel {
+                        Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
                     }
                     if state.recovering {
                         Button("Unlock") { prompt.recover(password: password) }.buttonStyle(PrimaryButtonStyle())
