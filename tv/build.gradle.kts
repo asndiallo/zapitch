@@ -27,8 +27,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Goes up with every build that's installed on a TV. The name only changes with a release.
-        versionCode = 53
-        versionName = "0.11.0"
+        versionCode = 54
+        versionName = "0.12.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {

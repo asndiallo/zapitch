@@ -5,9 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
+## [0.12.0] - 2026-12-13
 
-- Backups: save your logins, profiles with their PINs, favorites, history and choices to a file, and restore them on any
+Your profiles can be backed up to an encrypted file, and restored on any TV or Mac.
+
+### Backups
+
+- Save your logins, profiles with their PINs, favorites, history and choices to a file, and restore them on any
   TV or Mac. The file is encrypted, and only the recovery code shown when you make it opens it. On the TV, it's in
   Settings, Other devices, and your phone saves the file or gives it back. On the Mac, it's in the File menu.
 - A new TV or Mac can start from a backup instead of signing in.
