@@ -13,6 +13,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The arrow keys go through countries, categories and channels, Return plays, and leaving the player comes back to the
   channel you chose.
 - A list of places at the side, with your profile. Click it to switch, when there's more than one.
+- Set up from your TV: copies its logins, profiles, PINs, favorites, recent channels, countries and qualities to the
+  Mac, over your network and encrypted. Start it on the TV in Settings, Other devices. Doing it again brings the Mac up
+  to date with the TV; it replaces the Mac's profiles.
+- Profiles show their own color, ask for their PIN, and kids profiles ask for it to leave.
 - The app has Zapitch's icon.
 - Updating no longer makes macOS ask for your Mac's password, from the update after this one.
 

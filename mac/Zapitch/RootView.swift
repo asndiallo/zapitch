@@ -8,6 +8,7 @@ struct RootView: View {
     /// Leaving a kids profile needs its PIN.
     @State private var gate = LockGate()
     @State private var asked: Question?
+    @State private var settingUp = false
 
     private struct Question: Identifiable {
         let profile: Profile
@@ -25,7 +26,7 @@ struct RootView: View {
             case .loading:
                 ProgressView()
             case .firstRun:
-                SignInView(container: container)
+                SignInView(container: container) { settingUp = true }
             case .pickProfile(let pick):
                 ProfilePicker(profiles: pick.profiles) { app.model.select(profile: $0.id) }
             case .unlock(let unlock):
@@ -42,7 +43,10 @@ struct RootView: View {
                         ? {
                             gate.run(action: LockedActionLeave(profile: watching.profile)) { app.model.switchProfile() }
                         }
-                        : nil
+                        : nil,
+                    setUpFromTv: {
+                        gate.run(action: LockedActionOpenSettings(profile: watching.profile)) { settingUp = true }
+                    }
                 )
                 .id(watching.profile.id)
                 .sheet(item: $asked) { question in
@@ -56,6 +60,14 @@ struct RootView: View {
             }
         }
         .zapitchTheme()
+        // Here, where it stays while the profiles beneath are replaced.
+        .sheet(isPresented: $settingUp) {
+            CopyFromTvView(container: container, replaces: !(app.model.state.value is AppStateFirstRun)) {
+                settingUp = false
+            }
+            .frame(width: 480, height: 420)
+            .zapitchTheme()
+        }
         // Once SwiftUI has centered the window, which it does after it's shown.
         .background(
             HostWindow { window in
