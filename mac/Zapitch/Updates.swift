@@ -54,6 +54,15 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
         }
     }
 
+    /// Skipped, it isn't installed after all.
+    nonisolated func updater(
+        _ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem,
+        state: SPUUserUpdateState
+    ) {
+        guard choice == .skip else { return }
+        MainActor.assumeIsolated { unpacked = false }
+    }
+
     func check() {
         controller?.checkForUpdates(nil)
     }
