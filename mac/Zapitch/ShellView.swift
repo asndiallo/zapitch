@@ -3,6 +3,7 @@ import ZapitchCore
 
 /// The places beside their list, or the player in place of both.
 struct ShellView: View {
+    private static let checkedEvery = Duration.seconds(600)
     let container: AppleContainer
     let profile: Profile
     let switchProfile: (() -> Void)?
@@ -11,6 +12,7 @@ struct ShellView: View {
 
     // Kept here, so leaving the player comes back to the same category and channel.
     @StateObject private var liveTv: Held<ChannelBrowserViewModel>
+    @StateObject private var refresher: Refresher
     @State private var chosen: String?
     /// The channel playing, and the category it was chosen in, which the player zaps through.
     @State private var playing: (query: ChannelQuery, channel: ChannelKey)?
@@ -22,6 +24,7 @@ struct ShellView: View {
         self.profile = profile
         self.switchProfile = switchProfile
         self.setUpFromTv = setUpFromTv
+        _refresher = StateObject(wrappedValue: Refresher(container: container, profile: profile))
         _liveTv = StateObject(wrappedValue: Held(container.liveTv(profile: profile)))
     }
 
@@ -43,7 +46,15 @@ struct ShellView: View {
                 }
             }
             // Only here, where nothing plays: a large download could disturb a stream.
-            .onAppear { container.core.guideDownloads.startIfDue(sources: profile.sources) }
+            .task {
+                // A Mac can leave the app open for days. After sleep, the next check comes at once.
+                while !Task.isCancelled {
+                    container.refreshIfDue(profile: profile)
+                    try? await Task.sleep(for: Self.checkedEvery)
+                }
+            }
+            .toolbar { RefreshButton(container: container, refresher: refresher) }
+            .focusedSceneValue(\.refresher, refresher)
         }
     }
 }

@@ -69,7 +69,7 @@ internal fun HomeEntry(
                 container.core.clock,
                 services.toggleFavorite,
                 services.watch,
-                container.core.refreshStaleSources,
+                container.core.refreshSources,
                 profile,
                 services.guideNow,
                 services.reminders,

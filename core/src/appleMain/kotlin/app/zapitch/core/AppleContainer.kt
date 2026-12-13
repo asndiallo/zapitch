@@ -85,6 +85,18 @@ public class AppleContainer {
         }
     }
 
+    /** Brings [profile]'s channels and guide up to date where they're old. For when nothing plays. */
+    public fun refreshIfDue(profile: Profile) {
+        core.channelDownloads.startIfDue(profile.sources)
+        core.guideDownloads.startIfDue(profile.sources)
+    }
+
+    /** Because the person asked. */
+    public fun refresh(profile: Profile) {
+        core.channelDownloads.start(profile.sources)
+        core.guideDownloads.start(profile.sources)
+    }
+
     public fun settings(): Screen<SettingsViewModel> = screen { SettingsViewModel(core.playbackSettings) }
 
     /** Live TV from [channel], zapping through the channels of [query]. */

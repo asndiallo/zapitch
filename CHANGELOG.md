@@ -10,6 +10,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The Mac app looks like Zapitch on the TV: the same colors, countries across the top, and channels with their logo,
   qualities and recordings. They show as a list or as tiles, and a click plays one.
 - What's on now, and how far through it is, from the guide the Mac app now downloads.
+- Channels and the guide stay up to date while nothing plays, and a button, or Command-R, refreshes them at once.
 - The arrow keys go through countries, categories and channels, Return plays, and leaving the player comes back to the
   channel you chose.
 - A list of places at the side, with your profile. Click it to switch, when there's more than one.
@@ -19,6 +20,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Profiles show their own color, ask for their PIN, and kids profiles ask for it to leave.
 - The app has Zapitch's icon.
 - Updating no longer makes macOS ask for your Mac's password, from the update after this one.
+
+### Fixed
+
+- With several sources, one that can't be reached no longer keeps the others' channels from being refreshed.
 
 ## [0.10.0] - 2026-12-12
 

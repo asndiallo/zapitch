@@ -44,7 +44,7 @@ import app.zapitch.domain.usecase.ObserveStations
 import app.zapitch.domain.usecase.RecoverPin
 import app.zapitch.domain.usecase.RefreshGuide
 import app.zapitch.domain.usecase.RefreshSource
-import app.zapitch.domain.usecase.RefreshStaleSources
+import app.zapitch.domain.usecase.RefreshSources
 import app.zapitch.domain.usecase.RemoveSource
 import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.domain.usecase.UseCopy
@@ -53,6 +53,7 @@ import app.zapitch.presentation.guide.GuideDownloads
 import app.zapitch.presentation.guide.GuideNow
 import app.zapitch.presentation.ondemand.TitleDownloads
 import app.zapitch.presentation.sleep.SleepTimer
+import app.zapitch.presentation.source.ChannelDownloads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -87,7 +88,8 @@ public class Core(
 
     private val work = LargeWork()
     public val refreshSource: RefreshSource = RefreshSource(providers, SqlCatalogWriter(db, io), vault, clock, work)
-    public val refreshStaleSources: RefreshStaleSources = RefreshStaleSources(sources, refreshSource, clock)
+    public val refreshSources: RefreshSources = RefreshSources(sources, refreshSource, clock)
+    public val channelDownloads: ChannelDownloads = ChannelDownloads(refreshSources, scope)
     public val addSource: AddSource = AddSource(providers, sources, profiles, vault, refreshSource)
     private val titleWriter = SqlTitleWriter(db, io)
     public val loadTitles: LoadTitles = LoadTitles(providers, titleWriter, vault, clock, work)

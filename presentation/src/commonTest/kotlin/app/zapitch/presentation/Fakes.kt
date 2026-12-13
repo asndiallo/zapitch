@@ -67,7 +67,7 @@ import app.zapitch.domain.usecase.CheckPin
 import app.zapitch.domain.usecase.ObserveStations
 import app.zapitch.domain.usecase.RecoverPin
 import app.zapitch.domain.usecase.RefreshSource
-import app.zapitch.domain.usecase.RefreshStaleSources
+import app.zapitch.domain.usecase.RefreshSources
 import app.zapitch.domain.usecase.RemoveSource
 import app.zapitch.presentation.guide.GuideNow
 import kotlinx.coroutines.Dispatchers
@@ -117,7 +117,7 @@ internal class FakeWorld(
 
     // The test's own dispatcher, so waiting for the test to settle waits for refreshes too.
     val refresh = RefreshSource(provider, catalog, vault, clock, computeDispatcher = Dispatchers.Main)
-    val refreshStale = RefreshStaleSources(sources, refresh, clock)
+    val refreshSources = RefreshSources(sources, refresh, clock)
     val addSource = AddSource(provider, sources, profiles, vault, refresh)
     val guideAddresses = FakeGuideAddresses()
     val removeSource = RemoveSource(sources, vault, guideAddresses)
