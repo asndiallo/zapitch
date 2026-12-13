@@ -128,7 +128,7 @@ uid:
 SELECT uid FROM profile WHERE id = ?;
 
 profileUids:
-SELECT uid FROM profile;
+SELECT id, uid FROM profile;
 
 profileWithUid:
 SELECT id FROM profile WHERE uid = ?;

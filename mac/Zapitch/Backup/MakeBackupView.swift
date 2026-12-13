@@ -7,6 +7,8 @@ struct MakeBackupView: View {
     let container: AppleContainer
     let close: () -> Void
     @State private var step = Step.making
+    /// The sources that aren't in it, since their logins couldn't be read.
+    @State private var leftOut: [String] = []
     /// New for every backup, and only ever shown here.
     @State private var code = RecoveryCode.shared.make { KotlinInt(int: .random(in: 0..<$0.int32Value)) }
 
@@ -49,11 +51,16 @@ struct MakeBackupView: View {
             .font(.system(size: 24, weight: .semibold, design: .monospaced))
             .textSelection(.enabled)
         SheetNote("Only this code opens the backup, and it isn't shown again. Keep it apart from the file.")
+        if !leftOut.isEmpty {
+            Text("Not in this backup, as the login couldn't be read: \(leftOut.formatted()).")
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func make() {
-        container.gatherBackup { text in
-            step = text.map { .ready(BackupFile.seal($0, code: code)) } ?? .failed
+        container.gatherBackup { content in
+            leftOut = content?.leftOut ?? []
+            step = content.map { .ready(BackupFile.seal($0.text, code: code)) } ?? .failed
         }
     }
 

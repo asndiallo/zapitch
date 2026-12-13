@@ -6,6 +6,7 @@ import app.zapitch.domain.model.PinCheck
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.ProviderException
 import app.zapitch.presentation.backup.RestoreState
 import app.zapitch.presentation.backup.RestoreViewModel
@@ -165,6 +166,93 @@ class RestoreTest {
         }
 
     @Test
+    fun aSourceMovedToAnothersOldAddressIsStillItself() =
+        runTest {
+            twoProfiles()
+            val backup = old.backup()
+            val (one, two) = old.sources().map { it.id }
+            old.core.removeSource(one)
+            old.core.editSource.move(two, "http://one.example/list.m3u")
+            old.core.restoreProfiles(backup, backup.profiles)
+
+            val uids = old.rows("SELECT uid FROM source")
+            assertEquals(2, uids.toSet().size, "each has its own id")
+            assertEquals(setOf(two), old.profile("Kid").sources)
+            assertEquals(1, old.profile("Me").sources.size)
+            assertTrue(two !in old.profile("Me").sources)
+            assertEquals(listOf("Harbor of one.example"), old.favorites(old.profile("Me")))
+        }
+
+    @Test
+    fun aProfileIsNeverReplacedByOneThatLacksASource() =
+        runTest {
+            twoProfiles()
+            val two = old.sources().last()
+            val login = old.vault.accounts.getValue(two.id)
+            old.vault.accounts.remove(two.id)
+            val content = old.core.gatherBackup()
+            old.vault.accounts[two.id] = login
+            assertEquals(listOf(two.name), content.leftOut)
+            val backup = assertNotNull(CopyText.copy(content.text))
+            assertEquals(listOf(two.name), backup.leftOut)
+
+            assertFailsWith<IllegalArgumentException> { old.core.restoreProfiles(backup, backup.profiles) }
+            assertEquals(listOf("Capital of two.example"), old.favorites(old.profile("Kid")))
+
+            choosing(old, content.text, watching = null) { viewModel ->
+                viewModel.toggle(1)
+                val (me, kid) = viewModel.offered().profiles
+                assertTrue(me.canBeChosen && !me.incomplete)
+                assertTrue(kid.incomplete && !kid.canBeChosen && !kid.chosen)
+            }
+            // On a new device there's nothing to lose, and the person is told.
+            choosing(new, content.text, watching = null) { viewModel ->
+                val kid = viewModel.offered().profiles.last()
+                assertTrue(kid.incomplete && kid.canBeChosen && kid.chosen)
+            }
+        }
+
+    @Test
+    fun replacingSomeoneElsesLockedProfileNeedsItsPin() =
+        runTest {
+            twoProfiles()
+            val text = CopyText.of(old.core.gatherCopy())
+            val (me, kid) = old.profiles()
+            choosing(old, text, watching = me.id) { viewModel ->
+                assertEquals(listOf(null, kid), viewModel.offered().profiles.map { it.locked })
+                assertEquals(listOf(true, false), viewModel.offered().profiles.map { it.chosen })
+                viewModel.toggle(1)
+                assertEquals(false, viewModel.offered().profiles[1].chosen)
+                viewModel.unlock(1)
+                assertEquals(true, viewModel.offered().profiles[1].chosen)
+                viewModel.toggle(1)
+                assertEquals(false, viewModel.offered().profiles[1].chosen, "the PIN is asked once")
+            }
+            choosing(old, text, watching = kid.id) { viewModel ->
+                assertEquals(listOf(null, null), viewModel.offered().profiles.map { it.locked })
+            }
+        }
+
+    private fun RestoreViewModel.offered() = assertIs<RestoreState.Choosing>(state.value)
+
+    private suspend fun choosing(
+        device: TestDevice,
+        text: String,
+        watching: ProfileId?,
+        check: (RestoreViewModel) -> Unit,
+    ) {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        try {
+            val viewModel = RestoreViewModel(device.core.restoreProfiles, watching, CopyText::copy)
+            viewModel.open(text)
+            viewModel.state.first { it is RestoreState.Choosing }
+            check(viewModel)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun replacingAProfileIsAskedTwiceAndChoosingAgainStartsOver() =
         runTest {
             Dispatchers.setMain(Dispatchers.Unconfined)
@@ -172,7 +260,7 @@ class RestoreTest {
                 twoProfiles()
                 val text = CopyText.of(old.core.gatherCopy())
                 old.core.profiles.remove(old.profile("Kid").id)
-                val viewModel = RestoreViewModel(old.core.restoreProfiles, CopyText::copy)
+                val viewModel = RestoreViewModel(old.core.restoreProfiles, watching = null, CopyText::copy)
                 viewModel.open(text)
                 val choosing = viewModel.state.first { it is RestoreState.Choosing }
                 val offered = assertIs<RestoreState.Choosing>(choosing)

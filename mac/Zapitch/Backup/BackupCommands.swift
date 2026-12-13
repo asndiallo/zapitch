@@ -8,7 +8,8 @@ struct BackupActions {
 }
 
 extension FocusedValues {
-    /// Nil while something plays: restoring loads channels, which could disturb the stream.
+    /// Nil while something plays, as restoring loads channels, which could disturb the stream; and while signing in or
+    /// with a sheet open.
     @Entry var backups: BackupActions?
 }
 

@@ -54,6 +54,7 @@ import app.zapitch.domain.usecase.RestoreProfiles
 import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.domain.usecase.UseCopy
 import app.zapitch.presentation.app.ActiveProfile
+import app.zapitch.presentation.backup.BackupContent
 import app.zapitch.presentation.guide.GuideDownloads
 import app.zapitch.presentation.guide.GuideNow
 import app.zapitch.presentation.ondemand.TitleDownloads
@@ -64,6 +65,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.withContext
 
 /**
  * The composition root every platform shares: it names the implementations that aren't a platform's own, and builds
@@ -119,7 +121,14 @@ public class Core(
     public val useCopy: UseCopy =
         UseCopy(bringSources, sources, guideAddresses, copies, removeSource, playbackSettings, sharedSources)
     public val restoreProfiles: RestoreProfiles =
-        RestoreProfiles(bringSources, copies, playbackSettings, sharedSources)
+        RestoreProfiles(bringSources, copies, profiles, playbackSettings, sharedSources)
+
+    /** What a backup of this device holds, before it's encrypted. */
+    public suspend fun gatherBackup(): BackupContent =
+        withContext(io) {
+            val copy = gatherCopy()
+            BackupContent(CopyText.of(copy), copy.leftOut)
+        }
 
     private val pins = SqlPinStore(db, io)
     public val checkPin: CheckPin = CheckPin(pins, platform.pinHasher, clock)

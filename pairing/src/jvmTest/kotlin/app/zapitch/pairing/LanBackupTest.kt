@@ -49,11 +49,12 @@ class LanBackupTest {
     fun aPhoneSavesAFileThatOnlyTheCodeOnTheTvOpens() =
         runBlocking {
             supervisorScope {
-                val ready = CompletableDeferred<BackupOffer>()
+                val ready = CompletableDeferred<String>()
                 val taken = AtomicInteger()
                 val host = LanBackupHost(backupPage, Dispatchers.IO) { loopback }
-                val offering = async { host.offer({ "secret" }, ready::complete, taken::incrementAndGet) }
-                val offer = ready.await()
+                val backup = host.seal("secret")
+                val offering = async { host.offer(backup, ready::complete, taken::incrementAndGet) }
+                val offer = BackupOffer(ready.await(), backup.code)
 
                 val page = get(offer.address)
                 val html = page.body().decodeToString()
@@ -61,7 +62,9 @@ class LanBackupTest {
                 val policy = page.headers().firstValue("Content-Security-Policy").orElse("")
                 assertTrue("default-src 'none'" in policy)
                 assertFalse(offer.code in html || RecoveryCode.shown(offer.code) in html, "it's read off the TV")
-                assertFalse(offer.code in offer.address || offer.code in offer.toString())
+                assertFalse(
+                    offer.code in offer.address || offer.code in offer.toString() || offer.code in backup.toString(),
+                )
                 assertEquals(0, taken.get())
 
                 val link = html.substringAfter("class=\"button\" href=\"").substringBefore('"')
@@ -89,7 +92,7 @@ class LanBackupTest {
     @Test
     fun withoutANetworkThereIsNothingToScan() {
         assertFailsWith<BackupUnavailableException> {
-            runBlocking { LanBackupHost(backupPage, Dispatchers.IO) { null }.offer({ "" }, {}, {}) }
+            runBlocking { LanBackupHost(backupPage, Dispatchers.IO) { null }.run { offer(seal(""), {}, {}) } }
         }
         assertFailsWith<PairingUnavailableException> {
             runBlocking { LanRestoreHost(restorePage, Dispatchers.IO) { null }.receive {} }

@@ -2,9 +2,12 @@ package app.zapitch.presentation.backup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.zapitch.domain.model.CopiedProfile
 import app.zapitch.domain.model.DeviceCopy
+import app.zapitch.domain.model.LockedAction
+import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.ProfileId
+import app.zapitch.domain.usecase.ProfileLock
 import app.zapitch.domain.usecase.RestoreProfiles
 import app.zapitch.presentation.common.UiError
 import app.zapitch.presentation.common.toUiError
@@ -22,7 +25,13 @@ public data class BackedUpProfile(
     /** It's on this device too, and what it has there would be lost. */
     val replaces: Boolean,
     val chosen: Boolean,
-)
+    /** One of its sources isn't in the backup, so replacing what's here with it would lose favorites. */
+    val incomplete: Boolean = false,
+    /** Whose PIN to ask for before [RestoreViewModel.unlock], or null when it may be chosen at once. */
+    val locked: Profile? = null,
+) {
+    val canBeChosen: Boolean get() = !(replaces && incomplete)
+}
 
 public sealed interface RestoreState {
     public data object Idle : RestoreState
@@ -53,9 +62,13 @@ public sealed interface RestoreState {
     ) : RestoreState
 }
 
-/** Puts back the profiles the person chooses from the text of a backup, which [read] understands. */
+/**
+ * Puts back the profiles the person chooses from the text of a backup, which [read] understands. Replacing someone
+ * else's profile needs its PIN, as editing it does, unless [watching] as it.
+ */
 public class RestoreViewModel(
     private val restoreProfiles: RestoreProfiles,
+    private val watching: ProfileId?,
     private val read: suspend (String) -> DeviceCopy?,
 ) : ViewModel() {
     private val _state = MutableStateFlow<RestoreState>(RestoreState.Idle)
@@ -69,16 +82,24 @@ public class RestoreViewModel(
             val read = read(text)?.takeIf { it.profiles.isNotEmpty() }
             backup = read
             _state.value =
-                if (read == null) RestoreState.Unusable else RestoreState.Choosing(read.profiles.offered())
+                if (read == null) RestoreState.Unusable else RestoreState.Choosing(read.offered())
         }
     }
 
-    public fun toggle(index: Int) {
+    /** Does nothing for one that's locked or can't be chosen. */
+    public fun toggle(index: Int): Unit =
+        change(index) { if (it.locked == null && it.canBeChosen) it.copy(chosen = !it.chosen) else it }
+
+    /** Chooses one whose PIN was given. */
+    public fun unlock(index: Int): Unit = change(index) { it.copy(locked = null, chosen = it.canBeChosen) }
+
+    private fun change(
+        index: Int,
+        change: (BackedUpProfile) -> BackedUpProfile,
+    ) {
         val choosing = _state.value as? RestoreState.Choosing ?: return
         _state.value =
-            RestoreState.Choosing(
-                choosing.profiles.mapIndexed { at, it -> if (at == index) it.copy(chosen = !it.chosen) else it },
-            )
+            RestoreState.Choosing(choosing.profiles.mapIndexed { at, it -> if (at == index) change(it) else it })
     }
 
     /** Asks once more before replacing a profile that's here. */
@@ -111,8 +132,21 @@ public class RestoreViewModel(
         _state.value = RestoreState.Idle
     }
 
-    private suspend fun List<CopiedProfile>.offered(): List<BackedUpProfile> {
+    private suspend fun DeviceCopy.offered(): List<BackedUpProfile> {
         val here = restoreProfiles.here()
-        return map { BackedUpProfile(it.name, it.color, it.kids, replaces = it.id in here, chosen = true) }
+        return profiles.map { profile ->
+            val mine = profile.id?.let(here::get)
+            val offered =
+                BackedUpProfile(
+                    profile.name,
+                    profile.color,
+                    profile.kids,
+                    replaces = mine != null,
+                    chosen = false,
+                    incomplete = !isWhole(profile),
+                    locked = mine?.let { ProfileLock.pinNeeded(LockedAction.Edit(it, watching)) },
+                )
+            offered.copy(chosen = offered.canBeChosen && offered.locked == null)
+        }
     }
 }

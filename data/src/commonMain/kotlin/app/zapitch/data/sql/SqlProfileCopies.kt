@@ -14,6 +14,7 @@ import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.HashedPin
 import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.SharedId
 import app.zapitch.domain.model.SourceId
@@ -135,13 +136,12 @@ public class SqlProfileCopies(
             }
         }
 
-    override suspend fun ids(): Set<SharedId> =
+    override suspend fun ids(): Map<ProfileId, SharedId> =
         withContext(ioDispatcher) {
             queries
-                .profileUids()
+                .profileUids { id, uid -> ProfileId(id) to SharedId(uid) }
                 .executeAsList()
-                .map(::SharedId)
-                .toSet()
+                .toMap()
         }
 
     override suspend fun restore(profiles: List<CopiedProfile>): Unit =

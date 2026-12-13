@@ -4,18 +4,41 @@ import ZapitchCore
 
 /// Opens a backup with its code, then puts back the profiles the person chooses.
 struct RestoreView: View {
+    let container: AppleContainer
     let close: () -> Void
     @StateObject private var restore: Held<RestoreViewModel>
     @State private var file: URL?
     @State private var code = ""
     @State private var problem: LocalizedStringKey?
+    @State private var locked: Locked?
 
-    init(container: AppleContainer, close: @escaping () -> Void) {
+    /// A profile here that its PIN keeps from being replaced.
+    private struct Locked {
+        let index: Int32
+        let profile: Profile
+    }
+
+    init(container: AppleContainer, watching: Profile?, close: @escaping () -> Void) {
+        self.container = container
         self.close = close
-        _restore = StateObject(wrappedValue: Held(container.restore()))
+        _restore = StateObject(wrappedValue: Held(container.restore(watching: watching)))
     }
 
     var body: some View {
+        if let locked {
+            PinView(
+                container.unlock(profile: locked.profile),
+                unlocked: {
+                    restore.model.unlock(index: locked.index)
+                    self.locked = nil
+                },
+                cancel: { self.locked = nil })
+        } else {
+            steps
+        }
+    }
+
+    private var steps: some View {
         Observing(restore.model.state) { state in
             VStack(spacing: 18) {
                 Text("Restore a Backup").font(.title2.weight(.semibold))
@@ -77,13 +100,13 @@ struct RestoreView: View {
                             ProfileBadge(name: profile.name, color: profile.color, side: 28)
                             VStack(alignment: .leading) {
                                 Text(profile.name)
-                                if profile.replaces {
-                                    Text("Replaces what this profile has on this Mac now")
-                                        .font(.caption).foregroundStyle(.softChalk)
+                                if let note = note(profile) {
+                                    Text(note).font(.caption).foregroundStyle(.softChalk)
                                 }
                             }
                         }
                     }
+                    .disabled(!profile.canBeChosen)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -103,7 +126,22 @@ struct RestoreView: View {
     }
 
     private func toggled(_ index: Int, _ profile: BackedUpProfile) -> Binding<Bool> {
-        Binding(get: { profile.chosen }, set: { _ in restore.model.toggle(index: Int32(index)) })
+        Binding(
+            get: { profile.chosen },
+            set: { _ in
+                if let owner = profile.locked {
+                    locked = Locked(index: Int32(index), profile: owner)
+                } else {
+                    restore.model.toggle(index: Int32(index))
+                }
+            })
+    }
+
+    private func note(_ profile: BackedUpProfile) -> LocalizedStringKey? {
+        if !profile.canBeChosen { return "Can't be replaced: one of its sources isn't in this backup" }
+        if profile.locked != nil { return "Needs its PIN. Replaces what this profile has on this Mac now" }
+        if profile.replaces { return "Replaces what this profile has on this Mac now" }
+        return profile.incomplete ? "One of its sources isn't in this backup" : nil
     }
 
     private func choose() {

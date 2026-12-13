@@ -7,7 +7,6 @@ import app.zapitch.pairing.LanPairingHost
 import app.zapitch.pairing.LanRestoreHost
 import app.zapitch.pairing.PairingPage
 import app.zapitch.pairing.RestorePage
-import app.zapitch.presentation.backup.BackupOffer
 import app.zapitch.presentation.pairing.PairingHost
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -49,10 +48,10 @@ class PairingPageTest {
     @Test
     fun theBackupPageLeadsToAFile() =
         runBlocking {
-            val ready = CompletableDeferred<BackupOffer>()
+            val ready = CompletableDeferred<String>()
             val host = LanBackupHost(BackupPage("T", "E", "S"), Dispatchers.IO, loopback)
-            val server = launch { host.offer({ "secret" }, { ready.complete(it) }, {}) }
-            val address = URL(ready.await().address)
+            val server = launch { host.offer(host.seal("secret"), { ready.complete(it) }, {}) }
+            val address = URL(ready.await())
             val found = links.findAll(fetch(address)).map { it.groupValues[1] }.toList()
             assertEquals(2, found.size)
             found.forEach { fetch(URL(address, it)) }

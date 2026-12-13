@@ -87,7 +87,12 @@ fun SignInScreen(
                     onClick = submit,
                     modifier = Modifier.focusRequester(signIn),
                 ) { Text(stringResource(R.string.sign_in)) }
-                onRestore?.let { OutlinedButton(onClick = it) { Text(stringResource(R.string.backup_restore)) } }
+                onRestore?.let {
+                    // Not while signing in, or both would add their sources and profiles.
+                    OutlinedButton(onClick = it, enabled = operation != Operation.Running) {
+                        Text(stringResource(R.string.backup_restore))
+                    }
+                }
             }
             OperationMessage(operation, running = stringResource(R.string.signing_in))
         }

@@ -3,11 +3,14 @@ package app.zapitch.domain.usecase
 import app.zapitch.domain.model.CopiedProfile
 import app.zapitch.domain.model.CopiedSource
 import app.zapitch.domain.model.DeviceCopy
+import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.SharedId
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileCopies
+import app.zapitch.domain.port.ProfileStore
 import app.zapitch.domain.port.SharedSources
+import kotlinx.coroutines.flow.first
 
 /**
  * Puts profiles of a backup back, with the sources they use, or leaves this device as it was. Unlike [UseCopy], what
@@ -17,27 +20,39 @@ import app.zapitch.domain.port.SharedSources
 public class RestoreProfiles(
     private val bring: BringSources,
     private val profiles: ProfileCopies,
+    private val store: ProfileStore,
     private val settings: PlaybackSettingsStore,
     private val shared: SharedSources,
 ) {
     /** The profiles of this device, which one restored with the same id would replace. */
-    public suspend fun here(): Set<SharedId> = profiles.ids()
+    public suspend fun here(): Map<SharedId, Profile> {
+        val ids = profiles.ids()
+        return store
+            .profiles()
+            .first()
+            .mapNotNull { profile -> ids[profile.id]?.let { it to profile } }
+            .toMap()
+    }
 
-    /** Gives the names of the sources that have no channels, as they couldn't be loaded. */
+    /**
+     * Gives the names of the sources that have no channels, as they couldn't be loaded. A profile that's here can't be
+     * replaced by one that isn't whole ([DeviceCopy.isWhole]).
+     */
     public suspend operator fun invoke(
         backup: DeviceCopy,
         chosen: List<CopiedProfile>,
     ): List<String> {
         require(chosen.isNotEmpty()) { "Nothing to restore" }
-        val first = profiles.ids().isEmpty()
+        val mine = profiles.ids().values
+        require(chosen.none { it.id in mine && !backup.isWhole(it) }) { "Would lose a source" }
+        val first = mine.isEmpty()
         val used = chosen.flatMap { it.sources }.toSet()
         val copied = backup.sources.filter { it.id in used }
         val here = bring.here()
-        val ids = shared.ids()
         return bring(
             copied = copied,
             here = here,
-            find = { it.knownAs(ids, here) },
+            known = copied.knownAs(shared.ids(), here),
             reloadKnown = false,
             place = { brought -> profiles.restore(chosen.map { it.renumbered(brought.ids) }) },
             finish = { brought ->
@@ -47,15 +62,19 @@ public class RestoreProfiles(
         )
     }
 
-    /** By its id first, as its login may have changed since the backup. */
-    private fun CopiedSource.knownAs(
+    /**
+     * By their ids first, as a login may have changed since the backup. Only what's left is looked for by login, so
+     * none takes a source that is another one, moved to the address the first had.
+     */
+    private fun List<CopiedSource>.knownAs(
         ids: Map<SourceId, SharedId>,
         here: BringSources.Here,
-    ): SourceId? =
-        ids.entries.firstOrNull { it.value == shared }?.key
-            ?: here.accounts.entries
-                .firstOrNull { it.value == account }
-                ?.key
+    ): Map<SourceId, SourceId> {
+        val mine = ids.entries.associate { it.value to it.key }
+        val same = mapNotNull { source -> source.shared?.let(mine::get)?.let { source.id to it } }.toMap()
+        val others = here.accounts - same.values.toSet()
+        return same + filter { it.id !in same }.withSameLogin(others)
+    }
 
     private fun List<CopiedSource>.newIds(brought: BringSources.Brought): Map<SourceId, SharedId> =
         mapNotNull { source ->

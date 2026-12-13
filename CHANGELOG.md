@@ -11,7 +11,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   TV or Mac. The file is encrypted, and only the recovery code shown when you make it opens it. On the TV, it's in
   Settings, Other devices, and your phone saves the file or gives it back. On the Mac, it's in the File menu.
 - A new TV or Mac can start from a backup instead of signing in.
-- Restore every profile or only some. The others on the device stay as they are, and replacing one asks first.
+- Restore every profile or only some. The others on the device stay as they are, and replacing one asks
+  first, with its PIN if it has one.
 
 ## [0.11.0] - 2026-12-13
 

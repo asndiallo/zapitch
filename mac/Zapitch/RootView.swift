@@ -33,9 +33,9 @@ struct RootView: View {
                 ProgressView()
             case .firstRun:
                 SignInView(
-                    container: container, setUpFromTv: { sheet = .setUpFromTv }, restore: { sheet = .restore }
+                    container: container, setUpFromTv: { show(.setUpFromTv) },
+                    restore: isAsking ? nil : { show(.restore) }
                 )
-                .focusedSceneValue(\.backups, BackupActions(make: nil) { sheet = .restore })
             case .pickProfile(let pick):
                 ProfilePicker(profiles: pick.profiles) { app.model.select(profile: $0.id) }
             case .unlock(let unlock):
@@ -54,9 +54,11 @@ struct RootView: View {
                         }
                         : nil,
                     setUpFromTv: { show(.setUpFromTv, over: watching.profile) },
-                    backups: BackupActions(
-                        make: { show(.makeBackup, over: watching.profile) },
-                        restore: { show(.restore, over: watching.profile) })
+                    backups: isAsking
+                        ? nil
+                        : BackupActions(
+                            make: { show(.makeBackup, over: watching.profile) },
+                            restore: { show(.restore, over: watching.profile) })
                 )
                 .id(watching.profile.id)
                 .sheet(item: $asked) { question in
@@ -79,7 +81,10 @@ struct RootView: View {
                         sheet = nil
                     }
                 case .makeBackup: MakeBackupView(container: container) { sheet = nil }
-                case .restore: RestoreView(container: container) { sheet = nil }
+                case .restore:
+                    RestoreView(container: container, watching: (app.model.state.value as? AppStateWatching)?.profile) {
+                        sheet = nil
+                    }
                 }
             }
             .frame(width: 480, height: 420)
@@ -92,8 +97,17 @@ struct RootView: View {
             })
     }
 
+    /// The menu still works over a sheet, and would replace it: a restore at work, or a code not written down yet.
+    private var isAsking: Bool { sheet != nil || asked != nil }
+
+    /// The menu can lag behind what's open, so it isn't trusted with it.
+    private func show(_ sheet: Sheet) {
+        if !isAsking { self.sheet = sheet }
+    }
+
     /// These show or replace everyone's logins, so a kids profile asks for its PIN.
     private func show(_ sheet: Sheet, over profile: Profile) {
+        guard !isAsking else { return }
         gate.run(action: LockedActionOpenSettings(profile: profile)) { self.sheet = sheet }
     }
 }

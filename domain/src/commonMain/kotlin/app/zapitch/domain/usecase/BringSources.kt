@@ -41,8 +41,8 @@ public class BringSources(
     }
 
     /**
-     * [find] says which source of this device a copied one is, if any. [place] puts the profiles in, all or nothing;
-     * [finish] is for what follows, when it's too late to say that nothing was changed.
+     * [known] says which source of this device a copied one is, for those that are here. [place] puts the profiles in,
+     * all or nothing; [finish] is for what follows, when it's too late to say that nothing was changed.
      *
      * Gives the names of the sources that have no channels, as they couldn't be loaded. They're kept, as one provider
      * being down mustn't lose the rest, unless it's all of them: then it fails with the first one's reason.
@@ -50,7 +50,7 @@ public class BringSources(
     internal suspend operator fun invoke(
         copied: List<CopiedSource>,
         here: Here,
-        find: (CopiedSource) -> SourceId?,
+        known: Map<SourceId, SourceId>,
         reloadKnown: Boolean,
         place: suspend (Brought) -> Unit,
         finish: suspend (Brought) -> Unit,
@@ -61,8 +61,7 @@ public class BringSources(
         var complete = false
         try {
             for (source in copied) {
-                val known = find(source)?.takeIf { it !in ids.values }
-                val id = known ?: sources.create(source.name).also(created::add)
+                val id = known[source.id] ?: sources.create(source.name).also(created::add)
                 ids[source.id] = id
                 // One this device has channels of keeps those, if they can't be loaded again.
                 if (reloadKnown || id !in here.loaded) {
@@ -70,7 +69,7 @@ public class BringSources(
                     load(id, account)?.takeIf { id !in here.loaded }?.let { failures += source.name to it }
                 }
                 if (here.accounts[id] == null) vault.save(id, source.account)
-                if (known == null) guides.save(id, source.guides)
+                if (id in created) guides.save(id, source.guides)
             }
             if (failures.isNotEmpty() && failures.size == copied.size) throw failures.first().second
             withContext(NonCancellable) {
@@ -95,6 +94,18 @@ public class BringSources(
         } catch (e: ProviderException) {
             e
         }
+}
+
+/** Which of [accounts]' sources has the login of each of these, none of them twice. */
+internal fun List<CopiedSource>.withSameLogin(accounts: Map<SourceId, ProviderAccount?>): Map<SourceId, SourceId> {
+    val free = accounts.toMutableMap()
+    return mapNotNull { source ->
+        val id = free.entries.firstOrNull { it.value == source.account }?.key
+        id?.let {
+            free -= it
+            source.id to it
+        }
+    }.toMap()
 }
 
 /**

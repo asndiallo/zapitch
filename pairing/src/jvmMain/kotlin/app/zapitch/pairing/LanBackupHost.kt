@@ -1,9 +1,9 @@
 package app.zapitch.pairing
 
 import app.zapitch.presentation.backup.BackupHost
-import app.zapitch.presentation.backup.BackupOffer
 import app.zapitch.presentation.backup.BackupUnavailableException
 import app.zapitch.presentation.backup.RecoveryCode
+import app.zapitch.presentation.backup.SealedBackup
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -33,15 +33,19 @@ public class LanBackupHost(
 ) : BackupHost {
     private val random = SecureRandom()
 
+    override suspend fun seal(text: String): SealedBackup =
+        withContext(ioDispatcher) {
+            val code = RecoveryCode.make(random::nextInt)
+            SealedBackup(BackupFile.seal(text, code, random), code)
+        }
+
     override suspend fun offer(
-        text: suspend () -> String,
-        onReady: (BackupOffer) -> Unit,
+        backup: SealedBackup,
+        onReady: (address: String) -> Unit,
         onTaken: () -> Unit,
     ): Unit =
         withContext(ioDispatcher) {
             val address = localAddress() ?: throw BackupUnavailableException()
-            val code = RecoveryCode.make(random::nextInt)
-            val file = BackupFile.seal(text(), code, random)
             // Only who sees the QR code finds it, though it would do them no good.
             val token =
                 Base64.getUrlEncoder().withoutPadding().encodeToString(
@@ -51,8 +55,8 @@ public class LanBackupHost(
                 // Until it's cancelled: phones may ask twice, first to look and then to save.
                 serveOnce<Unit>(
                     address,
-                    routes = { routes(token, file, onTaken) },
-                    onReady = { onReady(BackupOffer("http://$it/$token", code)) },
+                    routes = { routes(token, backup.file, onTaken) },
+                    onReady = { onReady("http://$it/$token") },
                 )
             } catch (_: IOException) {
                 throw BackupUnavailableException()

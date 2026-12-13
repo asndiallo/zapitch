@@ -17,6 +17,7 @@ import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.presentation.app.AppViewModel
+import app.zapitch.presentation.backup.BackupContent
 import app.zapitch.presentation.backup.RestoreViewModel
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
 import app.zapitch.presentation.browse.ChannelSearchViewModel
@@ -93,11 +94,11 @@ public class AppleContainer {
     public fun useCopy(): Screen<UseCopyViewModel> = screen { UseCopyViewModel(core.useCopy, CopyText::copy) }
 
     /** Gives [onGathered] what a backup of this device holds, for `BackupFile.swift` to encrypt, or null if it can't. */
-    public fun gatherBackup(onGathered: (String?) -> Unit) {
+    public fun gatherBackup(onGathered: (BackupContent?) -> Unit) {
         MainScope().launch {
             onGathered(
                 try {
-                    withContext(Dispatchers.Default) { CopyText.of(core.gatherCopy()) }
+                    core.gatherBackup()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -107,10 +108,13 @@ public class AppleContainer {
         }
     }
 
-    /** Puts back profiles from a backup. Reading a large one would hold up the window. */
-    public fun restore(): Screen<RestoreViewModel> =
+    /** Puts back profiles from a backup, [watching] as one, or as nobody yet. Reading it would hold up the window. */
+    public fun restore(watching: Profile?): Screen<RestoreViewModel> =
         screen {
-            RestoreViewModel(core.restoreProfiles) { withContext(Dispatchers.Default) { CopyText.copy(it) } }
+            RestoreViewModel(
+                core.restoreProfiles,
+                watching?.id,
+            ) { withContext(Dispatchers.Default) { CopyText.copy(it) } }
         }
 
     /** Without sports and reminders, which have no screen here yet. [refreshIfDue] keeps the channels up to date. */

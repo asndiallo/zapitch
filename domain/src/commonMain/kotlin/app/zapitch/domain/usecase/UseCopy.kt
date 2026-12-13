@@ -23,16 +23,10 @@ public class UseCopy(
     public suspend operator fun invoke(copy: DeviceCopy): List<String> {
         require(copy.profiles.isNotEmpty() && copy.sources.isNotEmpty()) { "Nothing to copy" }
         val here = bring.here()
-        val taken = mutableSetOf<SourceId>()
         return bring(
             copied = copy.sources,
             here = here,
-            find = { source ->
-                here.accounts.entries
-                    .firstOrNull { it.value == source.account && it.key !in taken }
-                    ?.key
-                    ?.also(taken::add)
-            },
+            known = copy.sources.withSameLogin(here.accounts),
             reloadKnown = true,
             place = { brought -> profiles.replaceWith(copy.profiles.map { it.renumbered(brought.ids) }) },
             finish = { brought -> finish(copy, here, brought) },

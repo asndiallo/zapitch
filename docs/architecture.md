@@ -65,7 +65,8 @@ only classes that name concrete implementations.
   TV encrypts before serving, so a phone or the network never sees what opens the file.
 - **Restoring adds, copying replaces.** A copy makes a device like another. A restore finds profiles and sources by
   their shared id, replaces only the profiles chosen, and never replaces a login or a PIN that's here, which may be
-  newer than the backup's.
+  newer than the backup's. A profile is never replaced by one whose source the backup lacks, as its favorites there
+  would be lost, and another person's locked one needs its PIN.
 - **A profile can use several sources.** Channel ids are unique only within a source, so keys always include it.
 - **Qualities are grouped strictly.** Same source, same country and the same name apart from quality; event channels
   never. A missed match leaves a duplicate, while a wrong one would hide a channel. The rules are in `domain/catalog`

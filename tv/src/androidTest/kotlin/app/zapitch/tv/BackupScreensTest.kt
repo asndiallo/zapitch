@@ -42,7 +42,7 @@ class BackupScreensTest : RemoteTest() {
         press(listOf(ok))
         state = MakeBackupState.Expired
         compose.waitForIdle()
-        assertFocused("Make a new one")
+        assertFocused("Try again")
         press(listOf(ok))
         assertEquals(listOf("done", "again"), events)
     }
@@ -55,7 +55,7 @@ class BackupScreensTest : RemoteTest() {
                 PairingState.Off,
                 state,
                 onNewCode = {},
-                onToggle = { events += "toggle $it" },
+                onToggle = { index, _ -> events += "toggle $index" },
                 onRestore = { events += "restore" },
                 onAgain = { events += "again" },
                 onDone = { events += "done" },
@@ -85,7 +85,7 @@ class BackupScreensTest : RemoteTest() {
     @Test
     fun anExpiredRestoreCodeCanBeRenewed() {
         show {
-            RestoreScreen(PairingState.Expired, RestoreState.Idle, { events += "renew" }, {}, {}, {}, {})
+            RestoreScreen(PairingState.Expired, RestoreState.Idle, { events += "renew" }, { _, _ -> }, {}, {}, {})
         }
         assertFocused("Cancel")
         press(listOf(right, ok))
@@ -99,5 +99,21 @@ class BackupScreensTest : RemoteTest() {
         assertFocused("Sign in")
         press(listOf(right, ok))
         assertEquals(listOf("restore"), events)
+    }
+
+    @Test
+    fun restoringWaitsForASignInAndFocusStays() {
+        var operation by mutableStateOf<Operation>(Operation.Idle)
+        show { SignInScreen(operation, PairingState.Off, { _, _ -> }, {}, onRestore = { events += "restore" }) }
+        press(List(4) { down } + right)
+        assertFocused("Restore a backup")
+        // As when the details come from a phone.
+        operation = Operation.Running
+        compose.waitForIdle()
+        assertFocused("Restore a backup")
+        press(listOf(ok))
+        assertEquals(emptyList<String>(), events)
+        press(listOf(left))
+        assertFocused("Sign in")
     }
 }

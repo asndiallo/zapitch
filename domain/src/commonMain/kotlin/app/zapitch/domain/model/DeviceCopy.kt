@@ -9,7 +9,12 @@ public data class DeviceCopy(
     val profiles: List<CopiedProfile>,
     /** Null from a version before it was copied. */
     val preferences: CopiedPreferences? = null,
-)
+    /** The names of the sources that aren't in it, since their logins couldn't be read. */
+    val leftOut: List<String> = emptyList(),
+) {
+    /** Whether all that [profile] uses is here. Replacing one with less would lose its favorites. */
+    public fun isWhole(profile: CopiedProfile): Boolean = sources.map { it.id }.containsAll(profile.sources)
+}
 
 /** The settings that are someone's taste. The others suit one device's screen, storage or network. */
 public data class CopiedPreferences(

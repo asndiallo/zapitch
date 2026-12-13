@@ -8,7 +8,7 @@ struct ShellView: View {
     let profile: Profile
     let switchProfile: (() -> Void)?
     let setUpFromTv: () -> Void
-    let backups: BackupActions
+    let backups: BackupActions?
     @State private var place = Place.home
 
     // Kept here, so leaving the player comes back to the same category and channel.
@@ -28,7 +28,7 @@ struct ShellView: View {
 
     init(
         container: AppleContainer, profile: Profile, switchProfile: (() -> Void)?, setUpFromTv: @escaping () -> Void,
-        backups: BackupActions
+        backups: BackupActions?
     ) {
         self.container = container
         self.profile = profile

@@ -20,6 +20,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
+import app.zapitch.presentation.backup.BackedUpProfile
 import app.zapitch.presentation.backup.RestoreState
 import app.zapitch.presentation.pairing.PairingState
 import app.zapitch.tv.R
@@ -41,7 +42,7 @@ fun RestoreScreen(
     pairing: PairingState,
     state: RestoreState,
     onNewCode: () -> Unit,
-    onToggle: (Int) -> Unit,
+    onToggle: (Int, BackedUpProfile) -> Unit,
     onRestore: () -> Unit,
     onAgain: () -> Unit,
     onDone: () -> Unit,
@@ -92,7 +93,7 @@ fun RestoreScreen(
 @Composable
 private fun Choices(
     state: RestoreState.Choosing,
-    onToggle: (Int) -> Unit,
+    onToggle: (Int, BackedUpProfile) -> Unit,
     onRestore: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
@@ -105,11 +106,11 @@ private fun Choices(
         itemsIndexed(state.profiles) { index, profile ->
             TvRow(
                 title = checkedTitle(profile.name, profile.chosen),
-                onClick = { onToggle(index) },
+                onClick = { onToggle(index, profile) },
                 modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
                 selected = profile.chosen,
-                supporting = if (profile.replaces) stringResource(R.string.restore_replaces) else null,
-                leading = { ProfileBadge(profile.name, profile.color) },
+                supporting = note(profile)?.let { stringResource(it) },
+                leading = { ProfileBadge(profile.name, profile.color, locked = profile.locked != null) },
             )
         }
         // After the profiles, so replacing is never the first thing a press reaches.
@@ -120,6 +121,15 @@ private fun Choices(
         }
     }
 }
+
+private fun note(profile: BackedUpProfile): Int? =
+    when {
+        !profile.canBeChosen -> R.string.restore_cannot_replace
+        profile.locked != null -> R.string.restore_locked
+        profile.replaces -> R.string.restore_replaces
+        profile.incomplete -> R.string.restore_incomplete
+        else -> null
+    }
 
 /** The only thing to press in its step, so it takes focus. */
 @Composable

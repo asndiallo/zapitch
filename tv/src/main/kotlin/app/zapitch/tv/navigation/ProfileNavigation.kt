@@ -143,7 +143,7 @@ private fun ProfileScreens(
                     })
                 }
                 entry<Route.Backup> { BackupEntry(container, onDone = { goBack() }) }
-                entry<Route.Restore> { RestoreEntry(container, onDone = { goBack() }) }
+                entry<Route.Restore> { RestoreEntry(container, onDone = { goBack() }, profile.id, gate) }
                 entry<Route.EditSource> { route -> EditSourceEntry(route, container, onDone = { goBack() }) }
                 entry<Route.EditProfile> { route ->
                     val viewModel =

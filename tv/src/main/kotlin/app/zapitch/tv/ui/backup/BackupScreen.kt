@@ -6,24 +6,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import app.zapitch.presentation.backup.BackupOffer
 import app.zapitch.presentation.backup.MakeBackupState
 import app.zapitch.presentation.backup.RecoveryCode
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.pairing.QrCode
 import app.zapitch.tv.ui.theme.ScreenFrame
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.minutes
+
+private val STAYS_ON = 10.minutes
 
 /** A backup to save with a phone, and the code that opens it. */
 @Composable
@@ -56,7 +63,7 @@ fun BackupScreen(
 private fun Explanation(state: MakeBackupState) {
     when (state) {
         MakeBackupState.Off, MakeBackupState.Starting -> SoftText(stringResource(R.string.backup_starting))
-        is MakeBackupState.Ready -> Offer(state.offer, state.taken)
+        is MakeBackupState.Ready -> Offer(state)
         MakeBackupState.Expired -> SoftText(stringResource(R.string.backup_expired))
         MakeBackupState.Unavailable -> SoftText(stringResource(R.string.copy_unavailable))
         MakeBackupState.Failed -> SoftText(stringResource(R.string.backup_failed))
@@ -64,15 +71,22 @@ private fun Explanation(state: MakeBackupState) {
 }
 
 @Composable
-private fun Offer(
-    offer: BackupOffer,
-    taken: Boolean,
-) {
+private fun Offer(state: MakeBackupState.Ready) {
+    var awake by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(STAYS_ON)
+        awake = false
+    }
     SoftText(stringResource(R.string.backup_write_code))
     Text(
-        RecoveryCode.shown(offer.code),
+        RecoveryCode.shown(state.offer.code),
+        // Time to find a pen before the screensaver.
+        if (awake) Modifier.keepScreenOn() else Modifier,
         style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Monospace),
     )
     SoftText(stringResource(R.string.backup_code_once))
-    SoftText(stringResource(if (taken) R.string.backup_taken else R.string.backup_scan))
+    if (state.leftOut.isNotEmpty()) {
+        Text(stringResource(R.string.backup_left_out, state.leftOut.joinToString()))
+    }
+    SoftText(stringResource(if (state.taken) R.string.backup_taken else R.string.backup_scan))
 }
