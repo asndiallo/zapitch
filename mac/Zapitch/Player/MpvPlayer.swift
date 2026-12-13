@@ -17,7 +17,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     var onTracks: (() -> Void)?
 
     private var mpv: OpaquePointer?
-    @Published var muted = false { didSet { set("mute", muted ? "yes" : "no") } }
+    @Published var muted = false { didSet { applyMute() } }
     private let waker = Waker()
     private var defaultUserAgent = ""
 
@@ -169,6 +169,9 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         set("video-aspect-override", nudged ? again : plain)
     }
 
+    /// At the output, since mpv's own mute is only heard once the two seconds it has handed over have played.
+    private func applyMute() { set("ao-mute", muted ? "yes" : "no") }
+
     // MARK: Tracks
 
     /// Plays [track], and starts the next channel in its language.
@@ -203,6 +206,9 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
                 httpStatus = nil
                 showsPicture = true
                 playback?.ready()
+            case MPV_EVENT_AUDIO_RECONFIG:
+                // Each output starts with its sound on.
+                if muted { applyMute() }
             case MPV_EVENT_SEEK:
                 if files != nil { playback?.buffering() }
             case MPV_EVENT_END_FILE:
@@ -338,10 +344,10 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         "idle": "yes",
         "keep-open": "no",
         "audio-client-name": "Zapitch",
-        // All but mono, which is played as stereo. On macOS 27, mpv 0.41 fails to open Core Audio for mono, plays it
-        // another way, and leaves behind a listener that crashes the app once headphones or a speaker come or go:
+        // Not Core Audio, mpv's first choice: when it fails to open, mpv 0.41 leaves behind a listener that crashes the
+        // app once headphones or a speaker come or go, even long after. So it mustn't be what's tried next either.
         // https://github.com/mpv-player/mpv/issues/18274
-        "audio-channels": "7.1,5.1,stereo",
+        "ao": "avfoundation",
         "subs-fallback": "yes",
         // Simpler scaling, as a TV's player does: it took a third of the graphics memory, 57 MB, and a quarter of the CPU.
         "profile": "fast",
