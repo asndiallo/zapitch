@@ -36,6 +36,7 @@ struct SignInView: View {
                 Section {
                     HStack {
                         Button("Sign in") { signIn.model.submit(method: method, values: values) }
+                            .buttonStyle(PrimaryButtonStyle())
                             .keyboardShortcut(.defaultAction)
                             .disabled(running || method.fields.contains { values[$0, default: ""].isEmpty })
                         if running {
@@ -49,6 +50,7 @@ struct SignInView: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             .disabled(running)
             .frame(maxWidth: 560)
             .navigationTitle("Zapitch")

@@ -24,10 +24,14 @@ struct RootView: View {
                 // The Mac can't set a PIN yet, so a profile here has none. Unlocking comes with profiles.
                 ProgressView()
             case .watching(let watching):
-                LiveTvView(container: container, profile: watching.profile)
-                    .id(watching.profile.id)
+                ShellView(
+                    container: container, profile: watching.profile,
+                    switchProfile: watching.canSwitch ? { app.model.switchProfile() } : nil
+                )
+                .id(watching.profile.id)
             }
         }
+        .zapitchTheme()
         // Once SwiftUI has centered the window, which it does after it's shown.
         .background(
             HostWindow { window in
@@ -45,8 +49,17 @@ private struct ProfilePicker: View {
             Text("Who's watching?").font(.largeTitle)
             HStack(spacing: 16) {
                 ForEach(profiles, id: \.id) { profile in
-                    Button(profile.name) { pick(profile) }
-                        .controlSize(.large)
+                    Button {
+                        pick(profile)
+                    } label: {
+                        VStack(spacing: 10) {
+                            ProfileBadge(profile: profile, side: 72)
+                            Text(profile.name).font(.title3)
+                        }
+                        .padding(16)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
