@@ -80,9 +80,9 @@ The menus show them too.
 
 | Keys | What they do |
 |---|---|
-| <kbd>⌘F</kbd> or <kbd>⌘P</kbd> | Search where you are: channels, movies, shows or your library. Over the picture while live TV plays |
+| <kbd>⌘F</kbd> or <kbd>⌘P</kbd> | Search where you are: channels, movies, shows or your library, and channels from Home. Over the picture while live TV plays |
 | <kbd>Return</kbd> | From the search, go to what was found. On a channel or a title, open it |
-| <kbd>⌘1</kbd> to <kbd>⌘4</kbd> | Live TV, Movies, Shows, Library |
+| <kbd>⌘1</kbd> to <kbd>⌘5</kbd> | Home, Live TV, Movies, Shows, Library |
 | <kbd>⌥⌘↑</kbd> <kbd>⌥⌘↓</kbd> | Previous or next category |
 | <kbd>⌥⌘←</kbd> <kbd>⌥⌘→</kbd> | Previous or next country, language or shelf |
 | <kbd>⌘D</kbd> | Add or remove a favorite channel, or a title of My list on its page |

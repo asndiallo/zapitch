@@ -82,9 +82,14 @@ struct StationBrowser: View {
     }
 }
 
-private struct ListedStation: Identifiable {
+struct ListedStation: Identifiable {
     let id: String
     let item: StationItem
+
+    init(_ item: StationItem) {
+        id = item.station.id
+        self.item = item
+    }
 }
 
 /// The stations with their ids. Kotlin works an id out each time it's asked, too slow for thousands at every key press,
@@ -97,7 +102,7 @@ private final class ListedStations {
     func of(_ state: ChannelBrowserUiState) -> [ListedStation] {
         if state !== self.state {
             self.state = state
-            stations = state.stations.map { ListedStation(id: $0.station.id, item: $0) }
+            stations = state.stations.map(ListedStation.init)
         }
         return stations
     }

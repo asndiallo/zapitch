@@ -8,9 +8,10 @@ struct ShellView: View {
     let profile: Profile
     let switchProfile: (() -> Void)?
     let setUpFromTv: () -> Void
-    @State private var place = Place.liveTv
+    @State private var place = Place.home
 
     // Kept here, so leaving the player comes back to the same category and channel.
+    @StateObject private var home: HomePlace
     @StateObject private var liveTv: LivePlace
     @StateObject private var refresher: Refresher
     @StateObject private var movies: TitlePlace
@@ -32,6 +33,7 @@ struct ShellView: View {
         self.switchProfile = switchProfile
         self.setUpFromTv = setUpFromTv
         _refresher = StateObject(wrappedValue: Refresher(container: container, profile: profile))
+        _home = StateObject(wrappedValue: HomePlace(container: container, profile: profile))
         _liveTv = StateObject(wrappedValue: LivePlace(container: container, profile: profile))
         _movies = StateObject(wrappedValue: TitlePlace(container: container, profile: profile, kind: .movie))
         _shows = StateObject(wrappedValue: TitlePlace(container: container, profile: profile, kind: .show))
@@ -41,7 +43,9 @@ struct ShellView: View {
     var body: some View {
         switch playing {
         case .channel(let channel, let query):
-            PlayerView(container: container, profile: profile, query: query, channel: channel) { playing = nil }
+            PlayerView(container: container, profile: profile, query: query, channel: channel, origin: place) {
+                playing = nil
+            }
         case .title(let watching):
             TitlePlayerView(container: container, profile: profile, watching: watching) { playing = nil }
         case nil:
@@ -50,6 +54,12 @@ struct ShellView: View {
                     .navigationSplitViewColumnWidth(min: 170, ideal: 216, max: 280)
             } detail: {
                 switch place {
+                case .home:
+                    TitleStack(path: home, play: playTitle) {
+                        HomeView(
+                            model: home.home.model, place: home, playChannel: playChannel, playTitle: playTitle,
+                            browse: { place = .liveTv })
+                    }
                 case .liveTv:
                     LiveTvView(place: liveTv, play: playChannel)
                 case .movies:
@@ -79,6 +89,12 @@ struct ShellView: View {
 
     private var find: FindAction {
         switch place {
+        // What's on Home is a little of everything, so the search is of what there's most of.
+        case .home:
+            FindAction(label: "Search Channels") {
+                place = .liveTv
+                liveTv.askForSearch()
+            }
         case .liveTv: FindAction(label: "Search Channels", run: liveTv.askForSearch)
         case .movies: FindAction(label: "Search Movies") { search(movies) }
         case .shows: FindAction(label: "Search Shows") { search(shows) }

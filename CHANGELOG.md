@@ -14,10 +14,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Movies and Shows, by category and with a search, each with its page: what it's about, its seasons and episodes, and
   more like it. They resume where you left off, and the next episode is offered at the end of one.
 - Library, with your favorite channels, My list and what you watched.
+- Home, where the app opens: what to continue with the time left, My list, your recent and favorite channels with what's
+  on them now, and what was recently added.
 - The arrow keys go through countries, categories and channels, Return plays, and leaving the player comes back to the
   channel you chose.
 - Keyboard shortcuts, shown in the menus. Command-F, or Command-P, searches where you are: channels, movies, shows or
-  your library, and over the picture while live TV plays. Command-1 to 4 change place, Command-D keeps a favorite or
+  your library, and over the picture while live TV plays. Command-1 to 5 change place, Command-D keeps a favorite or
   adds to My list, and F and M are full screen and mute in the player.
 - A list of places at the side, with your profile. Click it to switch, when there's more than one.
 - Set up from your TV: copies its logins, profiles, PINs, favorites, recent channels, countries, qualities, My list and

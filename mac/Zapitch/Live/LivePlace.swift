@@ -4,7 +4,8 @@ import ZapitchCore
 /// Where someone is in Live TV, kept while a channel plays.
 @MainActor
 final class LivePlace: ObservableObject, Searchable {
-    let browser: Held<ChannelBrowserViewModel>
+    /// Made when the place is first opened, since it reads the channels.
+    private(set) lazy var browser = Held(container.liveTv(profile: profile))
     /// Made on the first search.
     private(set) lazy var finder = Held(container.channelSearch(profile: profile))
     /// The channel the arrow keys are on, in its category and among those found.
@@ -17,6 +18,5 @@ final class LivePlace: ObservableObject, Searchable {
     init(container: AppleContainer, profile: Profile) {
         self.container = container
         self.profile = profile
-        browser = Held(container.liveTv(profile: profile))
     }
 }

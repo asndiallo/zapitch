@@ -20,6 +20,7 @@ import app.zapitch.presentation.app.AppViewModel
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
 import app.zapitch.presentation.browse.ChannelSearchViewModel
 import app.zapitch.presentation.copy.UseCopyViewModel
+import app.zapitch.presentation.home.HomeViewModel
 import app.zapitch.presentation.library.LibraryViewModel
 import app.zapitch.presentation.lock.PinPrompt
 import app.zapitch.presentation.ondemand.TitleBrowserViewModel
@@ -36,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -85,6 +87,27 @@ public class AppleContainer {
 
     /** Takes another device's sources and profiles. */
     public fun useCopy(): Screen<UseCopyViewModel> = screen { UseCopyViewModel(core.useCopy, CopyText::copy) }
+
+    /** Without sports and reminders, which have no screen here yet. [refreshIfDue] keeps the channels up to date. */
+    public fun home(profile: Profile): Screen<HomeViewModel> {
+        val services = core.servicesFor(profile.id)
+        return screen {
+            HomeViewModel(
+                services.observeStations,
+                services.library,
+                fixtures = flowOf(emptyList()),
+                services.follows,
+                core.fixtureBoard,
+                core.clock,
+                services.toggleFavorite,
+                services.watch,
+                refreshChannels = {},
+                services.guideNow,
+                services.reminders,
+                services.titles,
+            )
+        }
+    }
 
     public fun liveTv(profile: Profile): Screen<ChannelBrowserViewModel> {
         val services = core.servicesFor(profile.id)

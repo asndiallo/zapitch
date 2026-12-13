@@ -9,12 +9,15 @@ struct PlayerView: View {
     @State private var search = SearchField()
     @State private var searching = false
     @State private var found: String?
+    /// The place it goes back to.
+    let origin: Place
     let close: () -> Void
 
     init(
-        container: AppleContainer, profile: Profile, query: ChannelQuery, channel: ChannelKey,
+        container: AppleContainer, profile: Profile, query: ChannelQuery, channel: ChannelKey, origin: Place,
         close: @escaping () -> Void
     ) {
+        self.origin = origin
         _session = StateObject(
             wrappedValue: LivePlayerSession(container: container, profile: profile, query: query, channel: channel))
         _finder = StateObject(wrappedValue: Held(container.channelSearch(profile: profile)))
@@ -32,7 +35,7 @@ struct PlayerView: View {
         Observing(model.state, session.playback.status, session.playback.pauseState) {
             (state: PlayerUiState, status: PlaybackStatus, pause: LivePauseState) in
             PlayerFrame(
-                session: session, origin: "Live TV", status: status, error: state.error, holdsControls: false,
+                session: session, origin: origin.label, status: status, error: state.error, holdsControls: false,
                 covered: $searching,
                 retry: model.reload, close: close
             ) { picture in

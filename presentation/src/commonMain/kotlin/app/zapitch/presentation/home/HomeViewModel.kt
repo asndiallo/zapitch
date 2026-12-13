@@ -8,7 +8,6 @@ import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.Fixture
 import app.zapitch.domain.model.FixtureWindow
 import app.zapitch.domain.model.Follows
-import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.model.Title
@@ -20,7 +19,6 @@ import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.port.WatchStore
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.usecase.ObserveStations
-import app.zapitch.domain.usecase.RefreshSources
 import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.StationItem
@@ -72,8 +70,8 @@ public class HomeViewModel(
     private val clock: Clock,
     private val toggleFavorite: ToggleFavorite,
     watch: WatchStore,
-    refreshSources: RefreshSources,
-    profile: Profile,
+    /** Brings old channels up to date as Home opens. Nothing where the app sees to that itself. */
+    refreshChannels: suspend () -> Unit,
     guide: GuideNow,
     reminders: ReminderStore,
     titles: TitleReader,
@@ -116,7 +114,7 @@ public class HomeViewModel(
         )
 
     init {
-        viewModelScope.launch { runOperation({ refresh.value = it }) { refreshSources.stale(profile.sources) } }
+        viewModelScope.launch { runOperation({ refresh.value = it }, refreshChannels) }
     }
 
     public fun toggle(station: Station) {
