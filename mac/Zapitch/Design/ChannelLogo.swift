@@ -22,7 +22,8 @@ struct ChannelLogo: View {
         .clipShape(.rect(cornerRadius: side / 5))
         .accessibilityHidden(true)
         .task(id: address) {
-            guard let address, picture == nil else { return }
+            // Even when it's in memory: another row may have put it there since this one was drawn.
+            guard let address, loaded?.address != address else { return }
             if let found = await Pictures.shared.load(address, pixels: pixels) { loaded = (address, found) }
         }
     }

@@ -9,10 +9,13 @@ struct StationBrowser: View {
     let toggleFavorite: (Station) -> Void
     let play: (Station) -> Void
 
+    @State private var listed = ListedStations()
+
     private static let tileWidth: CGFloat = 190
     private static let gap: CGFloat = 14
 
     var body: some View {
+        let all = listed.of(state)
         GeometryReader { space in
             let tiles = state.view == .tiles
             let columns = tiles ? max(1, Int((space.size.width + Self.gap) / (Self.tileWidth + Self.gap))) : 1
@@ -24,14 +27,14 @@ struct StationBrowser: View {
                                 columns: Array(repeating: GridItem(spacing: Self.gap), count: columns),
                                 spacing: Self.gap
                             ) {
-                                stations { item, name, chosen, play in
+                                stations(all) { item, name, chosen, play in
                                     StationTile(item: item, name: name, chosen: chosen, play: play)
                                         .keyboardMark(chosen && hasKeyboard, cornerRadius: 12)
                                 }
                             }
                         } else {
                             LazyVStack(spacing: 2) {
-                                stations { item, name, chosen, play in
+                                stations(all) { item, name, chosen, play in
                                     StationRow(
                                         item: item, name: name, chosen: chosen, width: space.size.width, play: play,
                                         toggleFavorite: { toggleFavorite(item.station) }
@@ -45,13 +48,13 @@ struct StationBrowser: View {
                     .padding(.bottom, 17)
                 }
                 .arrowKeys(
-                    through: state.stations.map(\.station.id), from: chosen, across: tiles ? 1 : 0, down: columns
+                    through: all.map(\.id), from: chosen, across: tiles ? 1 : 0, down: columns
                 ) { id in
                     chosen = id
                     scroll.scrollTo(id)
                 }
                 .onKeyPress(.return) {
-                    guard let item = state.stations.first(where: { $0.station.id == chosen }) else { return .ignored }
+                    guard let item = all.first(where: { $0.id == chosen })?.item else { return .ignored }
                     play(item.station)
                     return .handled
                 }
@@ -63,17 +66,40 @@ struct StationBrowser: View {
     }
 
     private func stations<Content: View>(
+        _ all: [ListedStation],
         @ViewBuilder content: @escaping (StationItem, String, Bool, @escaping () -> Void) -> Content
     ) -> some View {
-        ForEach(state.stations, id: \.station.id) { item in
+        ForEach(all) { listed in
+            let item = listed.item
             let station = item.station
             let name = GroupPrefix.shared.remove(name: station.name, group: state.group)
-            content(item, name, station.id == chosen) { play(station) }
+            content(item, name, listed.id == chosen) { play(station) }
                 .contextMenu {
                     Button("Play") { play(station) }
                     Button(item.favoriteAction) { toggleFavorite(station) }
                 }
         }
+    }
+}
+
+private struct ListedStation: Identifiable {
+    let id: String
+    let item: StationItem
+}
+
+/// The stations with their ids. Kotlin works an id out each time it's asked, too slow for thousands at every key press,
+/// so it's done once for each new state.
+@MainActor
+private final class ListedStations {
+    private var state: ChannelBrowserUiState?
+    private var stations: [ListedStation] = []
+
+    func of(_ state: ChannelBrowserUiState) -> [ListedStation] {
+        if state !== self.state {
+            self.state = state
+            stations = state.stations.map { ListedStation(id: $0.station.id, item: $0) }
+        }
+        return stations
     }
 }
 
