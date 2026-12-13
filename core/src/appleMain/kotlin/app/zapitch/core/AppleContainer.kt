@@ -27,14 +27,20 @@ import kotlinx.coroutines.flow.map
  */
 public class AppleContainer {
     private val io = Dispatchers.IO
+    private val folder = applicationSupport(FOLDER)
+    private val logins = KeychainText(KeychainAccountVault.SERVICE)
+    private val guides = KeychainText(KeychainGuideAddresses.SERVICE)
+
+    /** Taken before anything can ask for a login. */
+    private val handover = KeychainHandover(listOf(logins, guides), "$folder/handover.json").also { it.take() }
 
     public val core: Core =
         Core(
             Platform(
-                database = appleDatabase(FOLDER),
+                database = appleDatabase(folder),
                 http = httpClient(),
-                vault = KeychainAccountVault(io),
-                guideAddresses = KeychainGuideAddresses(io),
+                vault = KeychainAccountVault(logins, io),
+                guideAddresses = KeychainGuideAddresses(guides, io),
                 playbackSettings = StoredPlaybackSettings(UserDefaultsFile()),
                 pinHasher = CommonCryptoPinHasher(),
                 io = io,
@@ -46,6 +52,9 @@ public class AppleContainer {
                     },
             ),
         )
+
+    /** Lets the version about to replace this one read the logins. Call it last, just before quitting. */
+    public fun handOver(): Unit = handover.leave()
 
     public fun app(): Screen<AppViewModel> = screen { AppViewModel(core.profiles, core.activeProfile) }
 

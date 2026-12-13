@@ -34,11 +34,12 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
 
 ## Privacy
 
-Your login is encrypted with a key in the device's keystore and excluded from backups. Stream links from an M3U
-playlist can contain a login too; they're kept unencrypted in the app's private database, which other apps can't read. Zapitch has no analytics.
-It talks only to your provider, the servers it redirects to, the hosts of channel logos, and GitHub, once a day, to
-look for a new release. That check sends nothing about you, and Settings, About turns it off. Many providers offer only
-HTTP, which lets the network you're on see your login.
+Your login is encrypted with a key in the device's keystore and excluded from backups. On a Mac it's in the Keychain,
+except while the app updates itself: it's then in a file only your user can read, until the new version opens. Stream
+links from an M3U playlist can contain a login too; they're kept unencrypted in the app's private database, which other
+apps can't read. Zapitch has no analytics. It talks only to your provider, the servers it redirects to, the hosts of
+channel logos, and GitHub, once a day, to look for a new release. That check sends nothing about you, and Settings,
+About turns it off. Many providers offer only HTTP, which lets the network you're on see your login.
 
 ## Install on your TV
 

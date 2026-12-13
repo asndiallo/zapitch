@@ -13,6 +13,7 @@ import platform.CoreFoundation.CFDictionaryAddValue
 import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFDictionaryRef
 import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.CFRetain
 import platform.CoreFoundation.CFStringRef
 import platform.CoreFoundation.CFTypeRef
 import platform.CoreFoundation.CFTypeRefVar
@@ -39,7 +40,9 @@ import platform.Security.kSecAttrService
 import platform.Security.kSecClass
 import platform.Security.kSecClassGenericPassword
 import platform.Security.kSecMatchLimit
+import platform.Security.kSecMatchLimitAll
 import platform.Security.kSecMatchLimitOne
+import platform.Security.kSecReturnAttributes
 import platform.Security.kSecReturnData
 import platform.Security.kSecValueData
 
@@ -48,7 +51,7 @@ import platform.Security.kSecValueData
  * unlocked since starting. The Keychain encrypts it, as Android's keystore does.
  */
 internal class KeychainText(
-    private val service: String,
+    val service: String,
     /** How each item is kept. Only tests give others, to see what a refused save leaves. */
     private val kept: List<Pair<CFStringRef?, CFTypeRef?>>,
 ) {
@@ -68,6 +71,20 @@ internal class KeychainText(
             if (status != errSecSuccess) return null
             val data = CFBridgingRelease(result.value) as? NSData ?: return null
             NSString.create(data, NSUTF8StringEncoding)?.toString()
+        }
+
+    /** Of every item, none of which is read. */
+    fun keys(): List<String> =
+        memScoped {
+            val result = alloc<CFTypeRefVar>()
+            val status =
+                withQuery(null, kSecReturnAttributes to kCFBooleanTrue, kSecMatchLimit to kSecMatchLimitAll) {
+                    SecItemCopyMatching(it, result.ptr)
+                }
+            if (status != errSecSuccess) return emptyList()
+            val account = CFBridgingRelease(CFRetain(kSecAttrAccount))
+            val items = CFBridgingRelease(result.value) as? List<*> ?: return emptyList()
+            items.mapNotNull { (it as? Map<*, *>)?.get(account) as? String }
         }
 
     /** Replaces the item in place, so a refused save leaves the one before. */
@@ -92,23 +109,24 @@ internal class KeychainText(
         check(status == errSecSuccess || status == errSecItemNotFound) { "The Keychain refused to delete ($status)" }
     }
 
+    /** For the item of [key], or every one when it's null. */
     private inline fun <T> withQuery(
-        key: String,
+        key: String?,
         vararg more: Pair<CFTypeRef?, CFTypeRef?>,
         use: (CFDictionaryRef?) -> T,
     ): T {
         val service = CFBridgingRetain(NSString.create(string = service))
-        val account = CFBridgingRetain(NSString.create(string = key))
+        val account = key?.let { CFBridgingRetain(NSString.create(string = it)) }
         try {
             val query =
-                listOf<Pair<CFTypeRef?, CFTypeRef?>>(
+                listOfNotNull<Pair<CFTypeRef?, CFTypeRef?>>(
                     kSecClass to kSecClassGenericPassword,
                     kSecAttrService to service,
-                    kSecAttrAccount to account,
+                    account?.let { kSecAttrAccount to it },
                 ) + more
             return withDictionary(query, use)
         } finally {
-            CFRelease(account)
+            account?.let { CFRelease(it) }
             CFRelease(service)
         }
     }

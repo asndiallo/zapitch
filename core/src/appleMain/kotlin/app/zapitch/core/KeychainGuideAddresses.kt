@@ -10,8 +10,6 @@ public class KeychainGuideAddresses internal constructor(
     private val keychain: KeychainText,
     private val io: CoroutineDispatcher,
 ) : GuideAddresses {
-    public constructor(io: CoroutineDispatcher) : this(KeychainText(SERVICE), io)
-
     override suspend fun of(source: SourceId): List<String> =
         withContext(io) { keychain.read(source.key)?.let(StoredText::addresses).orEmpty() }
 
