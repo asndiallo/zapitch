@@ -1,12 +1,16 @@
+import AppKit
 import SwiftUI
 
 /// Asks for the keyboard until it's had, for about two seconds. The window refuses it while it's still putting a screen
 /// in the last one's place, and says nothing when it does.
 @MainActor
 func takeKeyboard(has: @escaping () -> Bool, ask: @escaping () -> Void) async {
-    for _ in 0..<8 {
+    for attempt in 0..<8 {
         try? await Task.sleep(for: .milliseconds(250))
         if Task.isCancelled || has() { return }
+        // Once the view that had the keyboard is gone, the window keeps it and refuses every request until something in
+        // it has been given it. Once is enough, and more would move it about while a place loads.
+        if attempt == 0 { NSApp.keyWindow?.selectNextKeyView(nil) }
         ask()
     }
 }
