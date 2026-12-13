@@ -25,6 +25,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   devices. Doing it again brings the Mac up to date with the TV; it replaces the Mac's profiles.
 - Profiles show their own color, ask for their PIN, and kids profiles ask for it to leave.
 - The app has Zapitch's icon.
+- Connecting or removing headphones or a speaker no longer closes the app after playing something with mono sound.
 - Updating no longer makes macOS ask for your Mac's password, from the update after this one.
 
 ### Fixed

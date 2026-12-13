@@ -338,6 +338,10 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         "idle": "yes",
         "keep-open": "no",
         "audio-client-name": "Zapitch",
+        // All but mono, which is played as stereo. On macOS 27, mpv 0.41 fails to open Core Audio for mono, plays it
+        // another way, and leaves behind a listener that crashes the app once headphones or a speaker come or go:
+        // https://github.com/mpv-player/mpv/issues/18274
+        "audio-channels": "7.1,5.1,stereo",
         "subs-fallback": "yes",
         // Simpler scaling, as a TV's player does: it took a third of the graphics memory, 57 MB, and a quarter of the CPU.
         "profile": "fast",
