@@ -25,7 +25,8 @@ import javax.crypto.spec.SecretKeySpec
  * Each side makes a P-256 key and a nonce. The other device first commits to its own with their SHA-256, then gets
  * this one's, then shows what it committed to. The digits come from all four, so someone in between, who needs the two
  * screens to agree, can't try keys until they do: one blind guess in a million is all there is, and the person sees it
- * fail. The key comes from the P-256 agreement through HKDF-SHA256, and encrypts with AES-256-GCM.
+ * fail. The key comes from the P-256 agreement through HKDF-SHA256, and encrypts with AES-256-GCM. A second one from the
+ * same agreement is what the other device shows when it asks for the content.
  */
 internal class CopyExchange(
     private val random: SecureRandom = SecureRandom(),
@@ -43,6 +44,7 @@ internal class CopyExchange(
 
     private var pending: Pending? = null
     private var secret: ByteArray? = null
+    private var proof: ByteArray? = null
 
     /** Null once a device has been found: there's only one. */
     @Synchronized
@@ -79,9 +81,14 @@ internal class CopyExchange(
             }
         val transcript = sha256(theirs.key, mine.key, theirs.nonce, mine.nonce)
         secret = hkdf(shared, transcript, "$CONTEXT key")
+        proof = hkdf(shared, transcript, "$CONTEXT proof")
         val number = BigInteger(1, sha256("$CONTEXT code".encodeToByteArray(), transcript).copyOf(Int.SIZE_BYTES))
         return number.mod(BigInteger.valueOf(CODES)).toString().padStart(CODE_LENGTH, '0')
     }
+
+    /** Whether [given] shows that it comes from the device found: only the two can work it out. */
+    @Synchronized
+    fun isFrom(given: ByteArray): Boolean = proof?.let { MessageDigest.isEqual(it, given) } ?: false
 
     /** Nonce, then ciphertext with tag, for the device found. */
     @Synchronized

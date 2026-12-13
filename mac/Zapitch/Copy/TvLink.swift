@@ -14,6 +14,8 @@ struct TvLink: Sendable {
     let code: String
     private let base: URL
     private let key: SymmetricKey
+    /// Shows the TV that it's this Mac asking.
+    private let proof: String
 
     private static let context = "zapitch-copy-1"
     /// Thousands of favorites take far less.
@@ -48,10 +50,13 @@ struct TvLink: Sendable {
         let transcript = Data(SHA256.hash(data: myKey + theirs.key + myNonce + theirs.nonce))
         let number = SHA256.hash(data: Data("\(context) code".utf8) + transcript).prefix(4)
             .reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+        func derived(_ use: String) -> SymmetricKey {
+            shared.hkdfDerivedSymmetricKey(
+                using: SHA256.self, salt: transcript, sharedInfo: Data("\(context) \(use)".utf8), outputByteCount: 32)
+        }
         return TvLink(
-            code: String(format: "%06u", number % 1_000_000), base: base,
-            key: shared.hkdfDerivedSymmetricKey(
-                using: SHA256.self, salt: transcript, sharedInfo: Data("\(context) key".utf8), outputByteCount: 32))
+            code: String(format: "%06u", number % 1_000_000), base: base, key: derived("key"),
+            proof: derived("proof").withUnsafeBytes { Data($0) }.base64EncodedString())
     }
 
     /// What the TV sends, once the person has agreed there.
@@ -59,6 +64,7 @@ struct TvLink: Sendable {
         var request = URLRequest(url: base.appending(path: "copy/text"))
         // As long as the TV waits.
         request.timeoutInterval = 300
+        request.setValue(proof, forHTTPHeaderField: "Zapitch-Proof")
         // It was there a moment ago: if it no longer answers, it was stopped.
         guard let sealed = try? await Self.send(request), let box = try? AES.GCM.SealedBox(combined: sealed),
             let text = try? AES.GCM.open(box, using: key, authenticating: Data(Self.context.utf8))

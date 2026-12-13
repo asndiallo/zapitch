@@ -20,6 +20,9 @@ import kotlin.io.encoding.Base64
 
 private const val MAX_BODY_BYTES = 1_024L
 
+/** As in the Mac's TvLink.swift. */
+private const val PROOF_HEADER = "Zapitch-Proof"
+
 /** [sealed] waits for the person, then gives what's sent. Anything out of turn is a conflict. */
 internal fun Application.copyRoutes(
     exchange: CopyExchange,
@@ -47,13 +50,25 @@ internal fun Application.copyRoutes(
                 call.respond(HttpStatusCode.NoContent)
             }
         }
-        // Anyone may ask, but only the device found can read the answer.
+        // Only the device found could read the answer, but anyone else asking would end the copy before it has it.
         get("/copy/text") {
-            call.respondBytes(sealed(), ContentType.Application.OctetStream)
-            sent.complete(Unit)
+            val proof = call.request.headers[PROOF_HEADER]?.let { decoded(it) }
+            if (proof == null || !exchange.isFrom(proof)) {
+                call.respond(HttpStatusCode.Forbidden)
+            } else {
+                call.respondBytes(sealed(), ContentType.Application.OctetStream)
+                sent.complete(Unit)
+            }
         }
     }
 }
+
+private fun decoded(text: String): ByteArray? =
+    try {
+        Base64.decode(text)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
 /** Null when it's too long or damaged. */
 private suspend inline fun <reified T, R> RoutingContext.read(decode: (T) -> R): R? {
