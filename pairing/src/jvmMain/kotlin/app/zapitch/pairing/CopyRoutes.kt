@@ -1,8 +1,11 @@
 package app.zapitch.pairing
 
+import app.zapitch.presentation.copy.CopyFailedException
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.http.HttpRequestLifecycle
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
@@ -23,13 +26,18 @@ private const val MAX_BODY_BYTES = 1_024L
 /** As in the Mac's TvLink.swift. */
 private const val PROOF_HEADER = "Zapitch-Proof"
 
-/** [sealed] waits for the person, then gives what's sent. Anything out of turn is a conflict. */
+/**
+ * [sealed] waits for the person, then gives what's sent. Anything out of turn is a conflict. When it can't be given,
+ * [sent] fails at once, as the exchange has had its one device.
+ */
 internal fun Application.copyRoutes(
     exchange: CopyExchange,
     onCode: (String) -> Unit,
     sealed: suspend () -> ByteArray,
     sent: CompletableDeferred<Unit>,
 ) {
+    // A device that leaves while the person is still comparing the numbers isn't taken for having got the copy.
+    install(HttpRequestLifecycle) { cancelCallOnClose = true }
     routing {
         post("/copy/hello") {
             val mine = read { dto: CommitmentDto -> Base64.decode(dto.commitment) }?.let(exchange::hello)
@@ -56,8 +64,14 @@ internal fun Application.copyRoutes(
             if (proof == null || !exchange.isFrom(proof)) {
                 call.respond(HttpStatusCode.Forbidden)
             } else {
-                call.respondBytes(sealed(), ContentType.Application.OctetStream)
-                sent.complete(Unit)
+                try {
+                    call.respondBytes(sealed(), ContentType.Application.OctetStream)
+                    sent.complete(Unit)
+                } catch (e: Exception) {
+                    // Whatever went wrong, Ktor answers the other device, and this one is told.
+                    sent.completeExceptionally(CopyFailedException())
+                    throw e
+                }
             }
         }
     }

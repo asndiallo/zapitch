@@ -1,9 +1,11 @@
 package app.zapitch.pairing
 
+import app.zapitch.presentation.copy.CopyFailedException
 import app.zapitch.presentation.copy.CopyHost
 import app.zapitch.presentation.copy.CopyStep
 import app.zapitch.presentation.copy.CopyUnavailableException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -11,8 +13,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.Socket
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -53,37 +57,40 @@ class LanCopyHostTest {
         val address: String,
         val code: CompletableDeferred<String>,
         val confirmed: CompletableDeferred<Unit>,
+        val sending: Deferred<Unit>,
         var gathered: Boolean = false,
     )
 
-    private fun served(block: suspend (Session) -> Unit) =
-        runBlocking {
-            supervisorScope {
-                val address = CompletableDeferred<String>()
-                val code = CompletableDeferred<String>()
-                val confirmed = CompletableDeferred<Unit>()
-                lateinit var session: Session
-                val job =
-                    async {
-                        host.send(
-                            text = {
-                                session.gathered = true
-                                "secret"
-                            },
-                            onStep = {
-                                when (it) {
-                                    is CopyStep.Ready -> address.complete(it.address)
-                                    is CopyStep.Found -> code.complete(it.code)
-                                }
-                            },
-                            confirmed = confirmed::await,
-                        )
-                    }
-                session = Session(address.await(), code, confirmed)
-                block(session)
-                job.cancelAndJoin()
-            }
+    private fun served(
+        gather: () -> String = { "secret" },
+        block: suspend (Session) -> Unit,
+    ) = runBlocking {
+        supervisorScope {
+            val address = CompletableDeferred<String>()
+            val code = CompletableDeferred<String>()
+            val confirmed = CompletableDeferred<Unit>()
+            lateinit var session: Session
+            val job =
+                async {
+                    host.send(
+                        text = {
+                            session.gathered = true
+                            gather()
+                        },
+                        onStep = {
+                            when (it) {
+                                is CopyStep.Ready -> address.complete(it.address)
+                                is CopyStep.Found -> code.complete(it.code)
+                            }
+                        },
+                        confirmed = confirmed::await,
+                    )
+                }
+            session = Session(address.await(), code, confirmed, job)
+            block(session)
+            job.cancelAndJoin()
         }
+    }
 
     private suspend fun post(
         session: Session,
@@ -188,6 +195,33 @@ class LanCopyHostTest {
             // Longer than the server stays up once something was sent.
             delay(700)
             assertEquals(200, status(proof))
+        }
+
+    @Test
+    fun aCopyThatCannotBeGatheredFailsOnBothSides() =
+        served(gather = { error("damaged") }) { session ->
+            val answer = text(session, proof(session))
+            session.confirmed.complete(Unit)
+            assertFailsWith<CopyFailedException> { withTimeout(5_000) { session.sending.await() } }
+            assertEquals(500, withContext(Dispatchers.IO) { answer.get().statusCode() })
+        }
+
+    @Test
+    fun aDeviceThatLeavesBeforeItIsSentFailsTheCopy() =
+        served { session ->
+            val (host, port) = session.address.split(":")
+            val proof = proof(session)
+            withContext(Dispatchers.IO) {
+                Socket(host, port.toInt()).use {
+                    it.getOutputStream().write(
+                        "GET /copy/text HTTP/1.1\r\nHost: $host\r\nZapitch-Proof: $proof\r\n\r\n".encodeToByteArray(),
+                    )
+                    it.getOutputStream().flush()
+                    delay(300)
+                }
+            }
+            assertFailsWith<CopyFailedException> { withTimeout(5_000) { session.sending.await() } }
+            assertFalse(session.gathered)
         }
 
     @Test
