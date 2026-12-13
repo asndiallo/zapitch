@@ -58,6 +58,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.zapitch.mac
         PRODUCT_NAME: Zapitch
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Zapitch
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment

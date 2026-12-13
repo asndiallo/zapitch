@@ -116,8 +116,8 @@ app, from the TV's settings.
 
 ## Install on a Mac
 
-The Mac app needs a Mac with Apple silicon and macOS 14 or newer. It's newer than the TV app and does less: live TV,
-without the guide, films or series yet.
+The Mac app needs a Mac with Apple silicon and macOS 14 or newer. It's newer than the TV app and does less: live TV
+with what's on now, without the full guide, films or series yet.
 
 1. Download `Zapitch-…-mac.zip` from the [latest release](https://github.com/asndiallo/zapitch/releases/latest), open
    it, and move Zapitch to Applications.

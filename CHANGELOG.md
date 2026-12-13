@@ -5,6 +5,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Mac
+
+- The Mac app looks like Zapitch on the TV: the same colors, countries across the top, and channels with their logo,
+  qualities and recordings. They show as a list or as tiles, and a click plays one.
+- What's on now, and how far through it is, from the guide the Mac app now downloads.
+- The arrow keys go through countries, categories and channels, Return plays, and leaving the player comes back to the
+  channel you chose.
+- A list of places at the side, with your profile. Click it to switch, when there's more than one.
+- The app has Zapitch's icon.
+
 ## [0.10.0] - 2026-12-12
 
 Zapitch comes to the Mac, and the picture can be changed while you watch.

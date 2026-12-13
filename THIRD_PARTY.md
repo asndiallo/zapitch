@@ -5,7 +5,7 @@ be combined with it.
 
 | Part | License | Where |
 |---|---|---|
-| [Material Symbols](https://github.com/google/material-design-icons) | Apache-2.0 | `tv/src/main/res/drawable/ic_*.xml`, converted to Android's format |
+| [Material Symbols](https://github.com/google/material-design-icons) | Apache-2.0 | `tv/src/main/res/drawable/ic_*.xml`, converted to Android's format, and `mac/Zapitch/Assets.xcassets/Places` |
 | [noble-ciphers](https://github.com/paulmillr/noble-ciphers) | MIT | `pairing/src/jvmMain/resources/app/zapitch/pairing/noble` |
 | [FFmpeg](https://ffmpeg.org) 6.0.1, its AC-3, E-AC-3, DTS, TrueHD and MP3 decoders | LGPL-2.1-or-later | `tv/libs/media3-decoder-ffmpeg-*.aar` |
 | [Media3's FFmpeg decoder](https://github.com/androidx/media/tree/release/libraries/decoder_ffmpeg) | Apache-2.0 | `tv/libs/media3-decoder-ffmpeg-*.aar` |

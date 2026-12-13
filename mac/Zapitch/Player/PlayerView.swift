@@ -93,6 +93,8 @@ struct PlayerView: View {
         }
         .padding(20)
         .buttonStyle(.bordered)
+        // Over a picture of any color, the accent may not show.
+        .tint(.white)
         .labelStyle(.iconOnly)
         .controlSize(.large)
         .background {
