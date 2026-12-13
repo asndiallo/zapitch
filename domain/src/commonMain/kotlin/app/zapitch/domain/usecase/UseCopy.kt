@@ -2,7 +2,6 @@ package app.zapitch.domain.usecase
 
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.CopiedProfile
-import app.zapitch.domain.model.CopiedSource
 import app.zapitch.domain.model.DeviceCopy
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.ProviderException
@@ -28,35 +27,40 @@ public class UseCopy(
     private val remove: RemoveSource,
 ) {
     /**
-     * Gives the names of the sources whose channels couldn't be loaded. They're kept, as one provider being down
-     * mustn't lose the rest, unless it's all of them: then it fails with the first one's reason.
+     * Gives the names of the sources that have no channels, as they couldn't be loaded. They're kept, as one provider
+     * being down mustn't lose the rest, unless it's all of them: then it fails with the first one's reason.
      */
     public suspend operator fun invoke(copy: DeviceCopy): List<String> {
         require(copy.profiles.isNotEmpty() && copy.sources.isNotEmpty()) { "Nothing to copy" }
-        val before = sources.sources().first().map { it.id }
-        val accounts = before.associateWith { vault.load(it) }
+        val before = sources.sources().first()
+        val accounts = before.associate { it.id to vault.load(it.id) }
+        val loadedBefore = before.filter { it.refreshedAtEpochMillis > 0 }.map { it.id }
         val created = mutableListOf<SourceId>()
         val ids = mutableMapOf<SourceId, SourceId>()
         val failures = mutableListOf<Pair<String, ProviderException>>()
         var complete = false
         try {
             for (source in copy.sources) {
-                // One this device has already keeps its channels, if they can't be loaded again.
                 val known = accounts.entries.firstOrNull { it.value == source.account && it.key !in ids.values }?.key
                 val id = known ?: sources.create(source.name).also(created::add)
                 ids[source.id] = id
-                val failure = load(id, source.account)
+                // One this device has channels of keeps those, if they can't be loaded again.
+                load(id, source.account)?.takeIf { id !in loadedBefore }?.let { failures += source.name to it }
                 if (known == null) {
-                    failure?.let { failures += source.name to it }
                     vault.save(id, source.account)
+                    guides.save(id, source.guides)
                 }
             }
             if (failures.size == copy.sources.size) throw failures.first().second
             withContext(NonCancellable) {
                 profiles.replaceWith(copy.profiles.map { it.renumbered(ids) })
                 complete = true
-                copy.sources.forEach { keep(ids.getValue(it.id), it) }
-                (before - ids.values.toSet()).forEach { remove(it) }
+                for (source in copy.sources) {
+                    val id = ids.getValue(source.id)
+                    tidy { sources.rename(id, source.name) }
+                    if (id !in created) tidy { guides.save(id, source.guides) }
+                }
+                (accounts.keys - ids.values.toSet()).forEach { tidy { remove(it) } }
             }
         } finally {
             if (!complete) withContext(NonCancellable) { created.forEach { remove(it) } }
@@ -75,12 +79,16 @@ public class UseCopy(
             e
         }
 
-    private suspend fun keep(
-        id: SourceId,
-        source: CopiedSource,
-    ) {
-        sources.rename(id, source.name)
-        guides.save(id, source.guides)
+    /**
+     * For after the profiles are replaced, when it's too late to say that nothing was changed: a Keychain that refuses
+     * one thing mustn't stop the rest. What stays behind is tried again by the next copy.
+     */
+    private suspend fun tidy(step: suspend () -> Unit) {
+        try {
+            step()
+        } catch (_: Exception) {
+            // The copy itself is done.
+        }
     }
 
     /** What belongs to a source that wasn't copied is left out. */

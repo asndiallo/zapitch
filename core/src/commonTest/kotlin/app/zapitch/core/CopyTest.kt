@@ -186,6 +186,37 @@ class CopyTest {
         }
 
     @Test
+    fun aSourceThatNeverLoadedIsNamedAgainWhenItStillDoesNot() =
+        runTest {
+            tv.add("one.example")
+            tv.add("two.example", tv.profiles().single())
+            down += "two.example"
+            mac.core.useCopy(copied())
+            assertEquals(listOf("two.example"), mac.core.useCopy(copied()))
+            down.clear()
+            assertEquals(emptyList(), mac.core.useCopy(copied()))
+            assertEquals(2, mac.search(mac.profiles().single(), "two.example").size)
+        }
+
+    @Test
+    fun aRefusalOnceTheProfilesAreReplacedDoesNotFailTheCopyOrStopTheRest() =
+        runTest {
+            mac.add("old.example")
+            mac.add("older.example", mac.profiles().single())
+            val (old, older) = mac.sources().map { it.id }
+            mac.vault.refusesRemoving = old
+            tv.add("one.example")
+
+            assertEquals(emptyList(), mac.core.useCopy(copied()))
+
+            assertEquals(listOf("old.example", "one.example"), mac.sources().map { it.name })
+            assertFalse(older in mac.vault.accounts)
+            mac.vault.refusesRemoving = null
+            mac.core.useCopy(copied())
+            assertEquals(listOf("one.example"), mac.sources().map { it.name }, "the next copy tries again")
+        }
+
+    @Test
     fun aFailedCopyLeavesTheDeviceAsItWas() =
         runTest {
             mac.add("old.example")
