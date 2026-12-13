@@ -49,7 +49,7 @@ internal fun SettingsEntry(
             SettingsTopic.Countries -> Countries(container, services)
             SettingsTopic.Follows -> Follows(services)
             SettingsTopic.Playback -> Playback(container)
-            SettingsTopic.Devices -> Devices(container)
+            SettingsTopic.Devices -> Devices(container, onGo)
             SettingsTopic.About -> About(container)
         }
     }
@@ -138,7 +138,10 @@ private fun Follows(services: ProfileServices) {
 }
 
 @Composable
-private fun Devices(container: AppContainer) {
+private fun Devices(
+    container: AppContainer,
+    onGo: (Route) -> Unit,
+) {
     val viewModel =
         viewModel(key = "devices") {
             CopyToDeviceViewModel(container.copyHost) { CopyText.of(container.core.gatherCopy()) }
@@ -146,7 +149,14 @@ private fun Devices(container: AppContainer) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Nothing can be had from this TV once this is left.
     LifecycleStartEffect(Unit) { onStopOrDispose { viewModel.stop() } }
-    DevicesPane(state, viewModel::start, viewModel::confirm, viewModel::stop)
+    DevicesPane(
+        state = state,
+        onStart = viewModel::start,
+        onConfirm = viewModel::confirm,
+        onStop = viewModel::stop,
+        onBackup = { onGo(Route.Backup) },
+        onRestore = { onGo(Route.Restore) },
+    )
 }
 
 @Composable

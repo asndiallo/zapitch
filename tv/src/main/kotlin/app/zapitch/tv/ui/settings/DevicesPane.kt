@@ -16,13 +16,15 @@ import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.shell.rememberFocus
 
-/** Copies this TV's logins and profiles to another device. */
+/** Copies this TV's logins and profiles to another device, or keeps them for later. */
 @Composable
 fun DevicesPane(
     state: CopyState,
     onStart: () -> Unit,
     onConfirm: () -> Unit,
     onStop: () -> Unit,
+    onBackup: () -> Unit,
+    onRestore: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -45,6 +47,15 @@ fun DevicesPane(
             onClick = if (listening || state is CopyState.Matching) onStop else onStart,
             modifier = Modifier.rememberFocus("copy"),
         )
+        if (!listening && state !is CopyState.Matching) {
+            TvRow(
+                title = stringResource(R.string.backup_make),
+                onClick = onBackup,
+                modifier = Modifier.rememberFocus("backup"),
+                supporting = stringResource(R.string.backup_about),
+            )
+            TvRow(stringResource(R.string.backup_restore), onRestore, Modifier.rememberFocus("restore"))
+        }
     }
 }
 

@@ -17,6 +17,8 @@ import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.presentation.app.AppViewModel
+import app.zapitch.presentation.backup.BackupContent
+import app.zapitch.presentation.backup.RestoreViewModel
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
 import app.zapitch.presentation.browse.ChannelSearchViewModel
 import app.zapitch.presentation.copy.UseCopyViewModel
@@ -33,12 +35,15 @@ import app.zapitch.presentation.signin.SignInViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The composition root of the Apple apps: what only they have, on top of the [Core] every platform shares. The only
@@ -87,6 +92,30 @@ public class AppleContainer {
 
     /** Takes another device's sources and profiles. */
     public fun useCopy(): Screen<UseCopyViewModel> = screen { UseCopyViewModel(core.useCopy, CopyText::copy) }
+
+    /** Gives [onGathered] what a backup of this device holds, for `BackupFile.swift` to encrypt, or null if it can't. */
+    public fun gatherBackup(onGathered: (BackupContent?) -> Unit) {
+        MainScope().launch {
+            onGathered(
+                try {
+                    core.gatherBackup()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                },
+            )
+        }
+    }
+
+    /** Puts back profiles from a backup, [watching] as one, or as nobody yet. Reading it would hold up the window. */
+    public fun restore(watching: Profile?): Screen<RestoreViewModel> =
+        screen {
+            RestoreViewModel(
+                core.restoreProfiles,
+                watching?.id,
+            ) { withContext(Dispatchers.Default) { CopyText.copy(it) } }
+        }
 
     /** Without sports and reminders, which have no screen here yet. [refreshIfDue] keeps the channels up to date. */
     public fun home(profile: Profile): Screen<HomeViewModel> {

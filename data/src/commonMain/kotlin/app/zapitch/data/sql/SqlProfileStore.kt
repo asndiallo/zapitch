@@ -75,6 +75,12 @@ public class SqlProfileStore(
 
 /** With everything it chose. */
 internal fun ZapitchDatabase.deleteProfile(id: Long) {
+    deleteChoices(id)
+    profileQueries.deleteProfile(id)
+}
+
+/** Everything a profile chose, its sources too. */
+internal fun ZapitchDatabase.deleteChoices(id: Long) {
     with(profileQueries) {
         removeSources(id)
         deleteSelectionsOfProfile(id)
@@ -84,7 +90,6 @@ internal fun ZapitchDatabase.deleteProfile(id: Long) {
         deleteFollowedTeams(id)
         deleteFollowedSports(id)
         deleteRemindersOfProfile(id)
-        deleteProfile(id)
     }
     with(titleQueries) {
         deleteWatchOfProfile(id)

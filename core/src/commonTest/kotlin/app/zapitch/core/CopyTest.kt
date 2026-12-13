@@ -1,6 +1,5 @@
 package app.zapitch.core
 
-import app.cash.sqldelight.db.QueryResult
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.ChannelView
@@ -21,12 +20,6 @@ import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respond
-import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -39,81 +32,15 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** From one device to another, each a whole [Core] with its own database. */
+/** From one device to another, as whole apps. */
 class CopyTest {
     private val down = mutableSetOf<String>()
 
-    private inner class Device {
-        val vault = MemoryVault()
-        val guides = MemoryAddresses()
-        val driver = memoryDriver()
-        val core =
-            Core(
-                Platform(
-                    database = driver,
-                    http =
-                        HttpClient(
-                            MockEngine { request ->
-                                val host = request.url.host
-                                if (host in down) respond("", HttpStatusCode.BadGateway) else respond(playlist(host))
-                            },
-                        ),
-                    vault = vault,
-                    guideAddresses = guides,
-                    playbackSettings = FixedSettings(),
-                    pinHasher = PlainHasher(),
-                    io = Dispatchers.Default,
-                    clock = { 1_000_000L },
-                ),
-            )
-
-        suspend fun add(
-            host: String,
-            profile: Profile? = null,
-        ) = core.addSource(account(host), name = host, profile = profile?.id, firstProfileName = "Me")
-
-        suspend fun profiles() = core.profiles.profiles().first()
-
-        suspend fun sources() = core.sources.sources().first()
-
-        suspend fun search(
-            profile: Profile,
-            text: String,
-        ) = core
-            .servicesFor(profile.id)
-            .catalog
-            .channels(ChannelQuery.Search(text))
-            .first()
-
-        suspend fun favorites(profile: Profile) =
-            core
-                .servicesFor(profile.id)
-                .catalog
-                .channels(ChannelQuery.Favorites)
-                .first()
-                .map { it.name }
-    }
-
-    private fun account(host: String) = ProviderAccount.M3u("http://$host/list.m3u")
-
-    private fun playlist(host: String) =
-        """
-        #EXTM3U
-        #EXTINF:-1 group-title="US| News",Harbor of $host
-        http://$host/1
-        #EXTINF:-1 group-title="UK| News",Capital of $host
-        http://$host/2
-        """.trimIndent()
-
-    private val tv = Device()
-    private val mac = Device()
+    private val tv = TestDevice(down)
+    private val mac = TestDevice(down)
 
     @AfterTest
-    fun close() =
-        listOf(tv, mac).forEach {
-            it.core.scope.cancel()
-            it.driver.close()
-        }
+    fun close() = listOf(tv, mac).forEach { it.close() }
 
     private suspend fun copied() = assertNotNull(CopyText.copy(CopyText.of(tv.core.gatherCopy())))
 
@@ -257,21 +184,6 @@ class CopyTest {
                 "buffering suits each device's network",
             )
         }
-
-    private fun Device.rows(sql: String): List<String> =
-        driver
-            .executeQuery(
-                null,
-                sql,
-                { cursor ->
-                    val rows = mutableListOf<String>()
-                    while (cursor.next().value) rows += cursor.getString(0).orEmpty()
-                    QueryResult.Value(rows.toList())
-                },
-                0,
-            ).value
-
-    private fun Device.ids() = rows("SELECT uid FROM profile ORDER BY id") + rows("SELECT uid FROM source ORDER BY id")
 
     @Test
     fun bothDevicesCallProfilesAndSourcesTheSameAfterACopy() =

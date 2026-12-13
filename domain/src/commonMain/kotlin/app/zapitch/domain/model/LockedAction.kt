@@ -17,9 +17,9 @@ public sealed interface LockedAction {
         val profile: Profile,
     ) : LockedAction
 
-    /** Changing [profile] while watching as [from]. */
+    /** Changing or replacing [profile] while watching as [from], or as nobody yet. */
     public data class Edit(
         val profile: Profile,
-        val from: ProfileId,
+        val from: ProfileId?,
     ) : LockedAction
 }

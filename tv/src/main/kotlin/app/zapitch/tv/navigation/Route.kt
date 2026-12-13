@@ -18,6 +18,10 @@ sealed interface Route {
 
     data object AddSource : Route
 
+    data object Backup : Route
+
+    data object Restore : Route
+
     data class EditSource(
         val id: SourceId,
     ) : Route

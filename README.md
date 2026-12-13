@@ -177,6 +177,15 @@ To remove it, use the TV's settings, as for any other app.
 > [!WARNING]
 > This replaces the profiles the Mac had. Do it again at any time to bring it up to date with the TV.
 
+### Back up and restore
+
+On the TV, **Settings → Other devices → Make a backup** shows a recovery code to write down, and a QR code to save the
+file with your phone. On the Mac, choose **File → Make a Backup…**. **Restore a backup** is in the same places, and
+beside **Sign in** on a new device. A backup made on either works on both.
+
+> [!IMPORTANT]
+> Without its recovery code, nothing opens a backup, and the code is shown only once.
+
 ### Update the Mac app
 
 It looks for a new release once a day, never while something plays, and offers it. **Zapitch → Check for Updates…**
@@ -193,6 +202,7 @@ Zapitch has no analytics.
 | **The update check** | Sends nothing about you. On the TV, **Settings → About** turns it off |
 | **Your login, on the TV** | Encrypted with a key in the device's keystore, and excluded from backups |
 | **Your login, on a Mac** | In the Keychain. While the app updates itself, in a file only your user can read, until the app next opens |
+| **A backup** | Holds your logins, encrypted with its recovery code, which is nowhere but on your screen |
 | **Setting up a Mac from your TV** | Goes straight from one to the other, encrypted, and only once you've said on the TV that both show the same number |
 
 > [!CAUTION]

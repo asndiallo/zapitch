@@ -38,10 +38,10 @@ struct CopyFromTvView: View {
                     Text("Loading your channels…")
                 case .done(let done): finished(unloaded: done.unloaded)
                 case .unusable:
-                    note("This Mac can't use what your TV sent. Update Zapitch on both, then try again.")
+                    SheetNote("This Mac can't use what your TV sent. Update Zapitch on both, then try again.")
                 case .failed(let failed):
-                    note(failed.error.message)
-                    note("Nothing on this Mac was changed.")
+                    SheetNote(failed.error.message)
+                    SheetNote("Nothing on this Mac was changed.")
                 }
                 Spacer(minLength: 0)
                 // Not while loading: there's nothing left to stop that would leave things clearer.
@@ -68,7 +68,7 @@ struct CopyFromTvView: View {
         case .connecting: ProgressView()
         case .comparing(let link):
             digits(link)
-            note("Does your TV show the same number?")
+            SheetNote("Does your TV show the same number?")
             if replaces { warning }
             HStack(spacing: 12) {
                 Button("They're Different") { step = .looking }
@@ -77,13 +77,13 @@ struct CopyFromTvView: View {
             }
         case .waiting(let link):
             digits(link)
-            note("Now say on your TV that the numbers match.")
+            SheetNote("Now say on your TV that the numbers match.")
             ProgressView().controlSize(.small)
         }
     }
 
     @ViewBuilder private var looking: some View {
-        note("On your TV, open Zapitch, then Settings, Other devices, and choose Set up another device.")
+        SheetNote("On your TV, open Zapitch, then Settings, Other devices, and choose Set up another device.")
         if replaces { warning }
         if browser.found.isEmpty {
             ProgressView().controlSize(.small)
@@ -103,18 +103,14 @@ struct CopyFromTvView: View {
 
     @ViewBuilder private func finished(unloaded: [String]) -> some View {
         if !unloaded.isEmpty {
-            note("Your profiles are here, but these sources' channels couldn't be loaded:")
+            SheetNote("Your profiles are here, but these sources' channels couldn't be loaded:")
             Text(unloaded.joined(separator: "\n"))
-            note("Set up from your TV again once they work.")
+            SheetNote("Set up from your TV again once they work.")
         }
     }
 
     private var warning: some View {
         Text("This replaces the profiles and favorites on this Mac with your TV's.").fontWeight(.semibold)
-    }
-
-    private func note(_ text: LocalizedStringKey) -> some View {
-        Text(text).foregroundStyle(.softChalk).fixedSize(horizontal: false, vertical: true)
     }
 
     private func digits(_ link: TvLink) -> some View {

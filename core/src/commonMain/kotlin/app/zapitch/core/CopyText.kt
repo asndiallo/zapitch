@@ -44,6 +44,7 @@ public object CopyText {
                 copy.sources.map(::SourceDto),
                 copy.profiles.map(::ProfileDto),
                 copy.preferences?.let { PreferencesDto(it.groupQualities, it.autoplayNext) },
+                copy.leftOut,
             ),
         )
 
@@ -58,6 +59,7 @@ public object CopyText {
                         dto.sources.map { it.toSource() },
                         dto.profiles.map { it.toProfile() },
                         dto.preferences?.let { CopiedPreferences(it.groupQualities, it.autoplayNext) },
+                        dto.leftOut,
                     )
                 }
         } catch (_: IllegalArgumentException) {
@@ -71,6 +73,7 @@ private class CopyDto(
     val sources: List<SourceDto>,
     val profiles: List<ProfileDto>,
     val preferences: PreferencesDto? = null,
+    val leftOut: List<String> = emptyList(),
 )
 
 @Serializable

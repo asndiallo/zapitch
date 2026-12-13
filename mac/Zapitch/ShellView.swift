@@ -8,6 +8,7 @@ struct ShellView: View {
     let profile: Profile
     let switchProfile: (() -> Void)?
     let setUpFromTv: () -> Void
+    let backups: BackupActions?
     @State private var place = Place.home
 
     // Kept here, so leaving the player comes back to the same category and channel.
@@ -26,12 +27,14 @@ struct ShellView: View {
     }
 
     init(
-        container: AppleContainer, profile: Profile, switchProfile: (() -> Void)?, setUpFromTv: @escaping () -> Void
+        container: AppleContainer, profile: Profile, switchProfile: (() -> Void)?, setUpFromTv: @escaping () -> Void,
+        backups: BackupActions?
     ) {
         self.container = container
         self.profile = profile
         self.switchProfile = switchProfile
         self.setUpFromTv = setUpFromTv
+        self.backups = backups
         _refresher = StateObject(wrappedValue: Refresher(container: container, profile: profile))
         _home = StateObject(wrappedValue: HomePlace(container: container, profile: profile))
         _liveTv = StateObject(wrappedValue: LivePlace(container: container, profile: profile))
@@ -83,6 +86,7 @@ struct ShellView: View {
             .toolbar { RefreshButton(container: container, refresher: refresher) }
             .focusedSceneValue(\.refresher, refresher)
             .focusedSceneValue(\.place, $place)
+            .focusedSceneValue(\.backups, backups)
             .finds(find)
         }
     }

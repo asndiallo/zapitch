@@ -519,7 +519,7 @@ class PlacesTest : RemoteTest() {
                     }
 
                     SettingsTopic.Devices -> {
-                        DevicesPane(CopyState.Off, { events += "copy" }, {}, {})
+                        DevicesPane(CopyState.Off, { events += "copy" }, {}, {}, {}, {})
                     }
 
                     SettingsTopic.About -> {
@@ -550,7 +550,7 @@ class PlacesTest : RemoteTest() {
     fun aPressMeantToStopNeverSendsALogin() {
         var state by mutableStateOf<CopyState>(CopyState.Waiting("10.0.0.2:4000"))
         showIn(Place.Settings) {
-            DevicesPane(state, { events += "start" }, { events += "send" }, { events += "stop" })
+            DevicesPane(state, { events += "start" }, { events += "send" }, { events += "stop" }, {}, {})
         }
         press(listOf(right))
         state = CopyState.Matching("123456")

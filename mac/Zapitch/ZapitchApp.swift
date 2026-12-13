@@ -21,8 +21,7 @@ struct ZapitchApp: App {
                 .frame(minWidth: 720, minHeight: 480)
         }
         .commands {
-            // One window, so one player: a provider may allow one connection.
-            CommandGroup(replacing: .newItem) {}
+            BackupCommands()
             BrowseCommands()
             PlayerCommands()
             RefreshCommands()

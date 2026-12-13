@@ -8,7 +8,13 @@ struct RootView: View {
     /// Leaving a kids profile needs its PIN.
     @State private var gate = LockGate()
     @State private var asked: Question?
-    @State private var settingUp = false
+    @State private var sheet: Sheet?
+
+    /// What's done with every profile at once.
+    private enum Sheet: Identifiable {
+        case setUpFromTv, makeBackup, restore
+        var id: Self { self }
+    }
 
     private struct Question: Identifiable {
         let profile: Profile
@@ -26,7 +32,10 @@ struct RootView: View {
             case .loading:
                 ProgressView()
             case .firstRun:
-                SignInView(container: container) { settingUp = true }
+                SignInView(
+                    container: container, setUpFromTv: { show(.setUpFromTv) },
+                    restore: isAsking ? nil : { show(.restore) }
+                )
             case .pickProfile(let pick):
                 ProfilePicker(profiles: pick.profiles) { app.model.select(profile: $0.id) }
             case .unlock(let unlock):
@@ -44,9 +53,12 @@ struct RootView: View {
                             gate.run(action: LockedActionLeave(profile: watching.profile)) { app.model.switchProfile() }
                         }
                         : nil,
-                    setUpFromTv: {
-                        gate.run(action: LockedActionOpenSettings(profile: watching.profile)) { settingUp = true }
-                    }
+                    setUpFromTv: { show(.setUpFromTv, over: watching.profile) },
+                    backups: isAsking
+                        ? nil
+                        : BackupActions(
+                            make: { show(.makeBackup, over: watching.profile) },
+                            restore: { show(.restore, over: watching.profile) })
                 )
                 .id(watching.profile.id)
                 .sheet(item: $asked) { question in
@@ -61,9 +73,19 @@ struct RootView: View {
         }
         .zapitchTheme()
         // Here, where it stays while the profiles beneath are replaced.
-        .sheet(isPresented: $settingUp) {
-            CopyFromTvView(container: container, replaces: !(app.model.state.value is AppStateFirstRun)) {
-                settingUp = false
+        .sheet(item: $sheet) { shown in
+            Group {
+                switch shown {
+                case .setUpFromTv:
+                    CopyFromTvView(container: container, replaces: !(app.model.state.value is AppStateFirstRun)) {
+                        sheet = nil
+                    }
+                case .makeBackup: MakeBackupView(container: container) { sheet = nil }
+                case .restore:
+                    RestoreView(container: container, watching: (app.model.state.value as? AppStateWatching)?.profile) {
+                        sheet = nil
+                    }
+                }
             }
             .frame(width: 480, height: 420)
             .zapitchTheme()
@@ -73,6 +95,20 @@ struct RootView: View {
             HostWindow { window in
                 DispatchQueue.main.async { window.map(WindowPlace.keep) }
             })
+    }
+
+    /// The menu still works over a sheet, and would replace it: a restore at work, or a code not written down yet.
+    private var isAsking: Bool { sheet != nil || asked != nil }
+
+    /// The menu can lag behind what's open, so it isn't trusted with it.
+    private func show(_ sheet: Sheet) {
+        if !isAsking { self.sheet = sheet }
+    }
+
+    /// These show or replace everyone's logins, so a kids profile asks for its PIN.
+    private func show(_ sheet: Sheet, over profile: Profile) {
+        guard !isAsking else { return }
+        gate.run(action: LockedActionOpenSettings(profile: profile)) { self.sheet = sheet }
     }
 }
 

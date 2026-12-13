@@ -34,6 +34,7 @@ import app.zapitch.domain.port.SourceStore
 import app.zapitch.domain.port.StreamLocator
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.usecase.AddSource
+import app.zapitch.domain.usecase.BringSources
 import app.zapitch.domain.usecase.CatchUp
 import app.zapitch.domain.usecase.ChangePin
 import app.zapitch.domain.usecase.CheckPin
@@ -49,9 +50,11 @@ import app.zapitch.domain.usecase.RefreshGuide
 import app.zapitch.domain.usecase.RefreshSource
 import app.zapitch.domain.usecase.RefreshSources
 import app.zapitch.domain.usecase.RemoveSource
+import app.zapitch.domain.usecase.RestoreProfiles
 import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.domain.usecase.UseCopy
 import app.zapitch.presentation.app.ActiveProfile
+import app.zapitch.presentation.backup.BackupContent
 import app.zapitch.presentation.guide.GuideDownloads
 import app.zapitch.presentation.guide.GuideNow
 import app.zapitch.presentation.ondemand.TitleDownloads
@@ -62,6 +65,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.withContext
 
 /**
  * The composition root every platform shares: it names the implementations that aren't a platform's own, and builds
@@ -111,10 +115,20 @@ public class Core(
 
     private val sharedSources = SqlSharedSources(db, io)
     private val copies = SqlProfileCopies(db, io)
+    private val bringSources = BringSources(sources, vault, guideAddresses, refreshSource, removeSource)
     public val gatherCopy: GatherCopy =
         GatherCopy(sources, vault, guideAddresses, copies, playbackSettings, sharedSources)
     public val useCopy: UseCopy =
-        UseCopy(sources, vault, guideAddresses, copies, refreshSource, removeSource, playbackSettings, sharedSources)
+        UseCopy(bringSources, sources, guideAddresses, copies, removeSource, playbackSettings, sharedSources)
+    public val restoreProfiles: RestoreProfiles =
+        RestoreProfiles(bringSources, copies, profiles, playbackSettings, sharedSources)
+
+    /** What a backup of this device holds, before it's encrypted. */
+    public suspend fun gatherBackup(): BackupContent =
+        withContext(io) {
+            val copy = gatherCopy()
+            BackupContent(CopyText.of(copy), copy.leftOut)
+        }
 
     private val pins = SqlPinStore(db, io)
     public val checkPin: CheckPin = CheckPin(pins, platform.pinHasher, clock)

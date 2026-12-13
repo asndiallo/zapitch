@@ -23,15 +23,17 @@ public class GatherCopy(
     /** A source whose login can't be read is left out: the other device couldn't use it. */
     public suspend operator fun invoke(): DeviceCopy {
         val ids = shared.ids()
+        val leftOut = mutableListOf<String>()
         return DeviceCopy(
             sources =
                 sources.sources().first().mapNotNull { source ->
-                    vault.load(source.id)?.let {
-                        CopiedSource(source.id, source.name, it, guides.of(source.id), ids[source.id])
-                    }
+                    val account = vault.load(source.id)
+                    if (account == null) leftOut += source.name
+                    account?.let { CopiedSource(source.id, source.name, it, guides.of(source.id), ids[source.id]) }
                 },
             profiles = profiles.read(),
             preferences = settings.settings.value.let { CopiedPreferences(it.groupQualities, it.autoplayNext) },
+            leftOut = leftOut,
         )
     }
 }

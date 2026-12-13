@@ -6,7 +6,7 @@
 | `data` | Xtream client, SQLite storage | `domain` |
 | `presentation` | View models and UI state | `domain` |
 | `core` | The wiring every platform shares: stores, use cases, per-profile services | `data`, `presentation` |
-| `pairing` | QR sign-in and copying to another device: the local servers and their encryption | `presentation` |
+| `pairing` | QR sign-in, copying to another device and backups: the local servers and their encryption | `presentation` |
 | `tv` | Compose for TV screens, player, keystore, Android's wiring | all of the above |
 | `mac` | The Mac app: SwiftUI screens on `core`, built as the `ZapitchCore` framework with SKIE | `core` |
 
@@ -57,7 +57,16 @@ only classes that name concrete implementations.
 - **The keyboard is detached unless a field is being edited**, because some TV keyboards keep swallowing arrow keys.
 - **QR sign-in stays on the local network.** The TV listens on one private address, only while the code is shown, for
   one submission and at most five minutes. The form is encrypted with a key that exists only in the QR code, which
-  protects against eavesdropping but not against someone who can alter the page in transit.
+  protects against eavesdropping but not against someone who can alter the page in transit. A backup comes back from a
+  phone the same way (`PhonePage`).
+- **A backup is the same text as a copy, encrypted with its recovery code.** `BackupFile` has the format, once in Kotlin
+  and once in Swift, since Kotlin/Native has no AES-GCM; `scripts/check-backup-format.sh` checks that they make the same
+  file. The code is 100 random bits, new for each backup, so it needs no slow hash. It's only ever on the screen: the
+  TV encrypts before serving, so a phone or the network never sees what opens the file.
+- **Restoring adds, copying replaces.** A copy makes a device like another. A restore finds profiles and sources by
+  their shared id, replaces only the profiles chosen, and never replaces a login or a PIN that's here, which may be
+  newer than the backup's. A profile is never replaced by one whose source the backup lacks, as its favorites there
+  would be lost, and another person's locked one needs its PIN.
 - **A profile can use several sources.** Channel ids are unique only within a source, so keys always include it.
 - **Qualities are grouped strictly.** Same source, same country and the same name apart from quality; event channels
   never. A missed match leaves a duplicate, while a wrong one would hide a channel. The rules are in `domain/catalog`
