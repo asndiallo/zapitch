@@ -195,6 +195,83 @@ class TitlePlaybackTest {
             assertEquals(listOf("reload", "ended"), watch.calls)
         }
 
+    /** Opens the stream again where it was, as [TitleWatch.reload] asks for. */
+    private fun TestScope.reopened(
+        playback: TitlePlayback,
+        id: Int,
+        startAt: Long,
+    ) {
+        states.value = states.value.copy(stream = StreamRequest(id, StreamLocation("$id")), startAtMillis = startAt)
+        runCurrent()
+        playback.ready()
+    }
+
+    @Test
+    fun twoDropsCloseTogetherAreNotTheEnd() =
+        runTest {
+            val playback = playing(position = 1_800_000)
+            playback.ended()
+            advanceTimeBy(1_001)
+            reopened(playback, id = 2, startAt = 1_800_000)
+            at(1_808_000)
+            playback.ended()
+            assertEquals(listOf("reload"), watch.calls)
+            assertIs<PlaybackStatus.Reconnecting>(playback.status.value)
+            assertEquals(1_808_000, watch.kept.last())
+        }
+
+    @Test
+    fun aDropWherePlaybackOnceWentPastIsNotTheEnd() =
+        runTest {
+            val playback = playing(position = 1_800_000)
+            playback.ended()
+            advanceTimeBy(1_001)
+            reopened(playback, id = 2, startAt = 1_800_000)
+            at(1_900_000)
+            playback.seekTo(1_800_000)
+            advanceTimeBy(1_000)
+            playback.ended()
+            assertEquals(listOf("reload"), watch.calls)
+        }
+
+    @Test
+    fun aTitleOfUnknownLengthEndsOnlyTheSecondTime() =
+        runTest {
+            val playback = playing(position = 1_200_000)
+            player.durationMillis = 0
+            advanceTimeBy(501)
+            playback.ended()
+            assertEquals(emptyList(), watch.calls)
+            assertIs<PlaybackStatus.Reconnecting>(playback.status.value)
+            advanceTimeBy(1_001)
+            reopened(playback, id = 2, startAt = 1_200_000)
+            player.positionMillis = 1_200_500
+            advanceTimeBy(501)
+            playback.ended()
+            assertEquals(listOf("reload", "ended"), watch.calls)
+        }
+
+    @Test
+    fun nothingMoreWhereItStoppedIsTheEnd() =
+        runTest {
+            val playback = playing(position = 1_800_000)
+            playback.ended()
+            advanceTimeBy(1_001)
+            reopened(playback, id = 2, startAt = 1_800_000)
+            playback.ended()
+            assertEquals(listOf("reload", "ended"), watch.calls)
+        }
+
+    @Test
+    fun leavingRightAfterSeekingKeepsTheNewPlace() =
+        runTest {
+            val playback = playing(position = 10_000)
+            playback.seekTo(3_500_000)
+            playback.close()
+            assertEquals(listOf(3_500_000L), watch.kept)
+            assertEquals(listOf("open a 0", "stop"), player.calls)
+        }
+
     @Test
     fun theEndIsTheEnd() =
         runTest {

@@ -66,7 +66,7 @@ public class TitlePlayback(
     private var reached: Progress? = null
     private var ticks = 0
 
-    /** Where the stream last stopped too early. */
+    /** Where the stream last stopped too early, until playback gets past it. */
     private var cutShortAt: Long? = null
     private var dismissed = false
     private var offeredAt: Long? = null
@@ -114,6 +114,7 @@ public class TitlePlayback(
         if (reached == null || end <= 0) return
         val target = positionMillis.coerceIn(0, end)
         _progress.value = Progress(target, end)
+        cutShortAt = null
         seeking?.cancel()
         seeking =
             scope.launch {
@@ -158,25 +159,24 @@ public class TitlePlayback(
 
     /**
      * A dropped connection also looks like the end. Unless it ends at the same place again, when the file is shorter
-     * than it says, it isn't taken for having been watched.
+     * than it says or doesn't say, it isn't taken for having been watched.
      */
     override fun ended() {
         val last = reached
-        val left = last?.let { it.durationMillis - it.positionMillis }
-        val before = cutShortAt
-        when {
-            last == null || left == null -> {
-                fail(PlaybackFailure.Interrupted)
+        val cut = cutShortAt
+        val over =
+            if (last == null) {
+                // Opened again where it stopped, and there was nothing more.
+                cut != null
+            } else {
+                val nearEnd = last.durationMillis > 0 && last.durationMillis - last.positionMillis <= END_MILLIS
+                nearEnd || (cut != null && abs(last.positionMillis - cut) <= SAME_PLACE_MILLIS)
             }
-
-            left <= END_MILLIS || (before != null && abs(last.positionMillis - before) < END_MILLIS) -> {
-                watch.onEnded()
-            }
-
-            else -> {
-                cutShortAt = last.positionMillis
-                fail(PlaybackFailure.Interrupted)
-            }
+        if (over) {
+            watch.onEnded()
+        } else {
+            cutShortAt = last?.positionMillis
+            fail(PlaybackFailure.Interrupted)
         }
     }
 
@@ -258,6 +258,7 @@ public class TitlePlayback(
         val now = Progress(position, player.durationMillis)
         reached = now
         _progress.value = now
+        cutShortAt?.let { if (position > it + SAME_PLACE_MILLIS) cutShortAt = null }
         if (++ticks % TICKS_PER_RECORD == 0) keepPlace()
         offerNext(now)
     }
@@ -281,7 +282,9 @@ public class TitlePlayback(
     }
 
     private fun keepPlace() {
-        reached?.let { watch.onProgress(it.positionMillis, it.durationMillis) }
+        // Where it's being moved to, if it's left before it gets there.
+        val place = if (seeking != null) _progress.value else reached
+        place?.let { watch.onProgress(it.positionMillis, it.durationMillis) }
     }
 
     private companion object {
@@ -291,5 +294,8 @@ public class TitlePlayback(
         /** Every ten seconds. */
         const val TICKS_PER_RECORD = 20
         const val END_MILLIS = 15_000L
+
+        /** The place is read twice a second, and a stream may open again a little before it. */
+        const val SAME_PLACE_MILLIS = 2_000L
     }
 }

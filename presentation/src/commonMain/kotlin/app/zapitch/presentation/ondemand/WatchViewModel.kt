@@ -65,6 +65,9 @@ public class WatchViewModel(
     private var requests = 0
     private var position: Progress? = null
 
+    /** As in [position], but also for a title whose length isn't known, which has no progress to keep. */
+    private var reachedMillis: Long? = null
+
     private val _state = MutableStateFlow(WatchUiState())
     public val state: StateFlow<WatchUiState> = _state.asStateFlow()
 
@@ -85,6 +88,7 @@ public class WatchViewModel(
         positionMillis: Long,
         durationMillis: Long,
     ) {
+        reachedMillis = positionMillis
         if (durationMillis <= 0) return
         position = Progress(positionMillis, durationMillis)
         record(current, position ?: return)
@@ -108,7 +112,7 @@ public class WatchViewModel(
 
     /** Asks for a new URL, because a provider's links can expire, and goes on where playback was. */
     public fun reload() {
-        val at = position?.positionMillis ?: _state.value.startAtMillis
+        val at = reachedMillis ?: _state.value.startAtMillis
         _state.update { it.copy(startAtMillis = at) }
         viewModelScope.launch { reporting { locate() } }
     }
@@ -128,6 +132,7 @@ public class WatchViewModel(
     ) {
         current = PlayableKey(start.title, episode?.id)
         position = null
+        reachedMillis = null
         // Clearing the stream closes the old one, so two are never open at once.
         _state.update {
             WatchUiState(
