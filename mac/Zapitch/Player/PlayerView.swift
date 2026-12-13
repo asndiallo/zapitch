@@ -5,12 +5,6 @@ import ZapitchCore
 struct PlayerView: View {
     @StateObject private var session: LivePlayerSession
     let close: () -> Void
-    @State private var controlsShown = true
-    @State private var hideControls: Task<Void, Never>?
-    @State private var escape: Any?
-    @State private var window: NSWindow?
-    @State private var floatsOnTop = false
-    private static let escapeKey: UInt16 = 53
 
     init(
         container: AppleContainer, profile: Profile, query: ChannelQuery, channel: ChannelKey,
@@ -22,115 +16,30 @@ struct PlayerView: View {
     }
 
     var body: some View {
-        Observing(
-            session.model.state, session.playback.status, session.playback.pauseState, session.settings.playback
-        ) { state, status, pause, settings in
-            let picture = Binding(get: { settings.picture }, set: { session.settings.choosePicture(picture: $0) })
-            ZStack {
-                VideoView(player: session.player, moved: showControls) {
-                    window?.toggleFullScreen(nil)
+        let model = session.model
+        Observing(model.state, session.playback.status, session.playback.pauseState) {
+            (state: PlayerUiState, status: PlaybackStatus, pause: LivePauseState) in
+            PlayerFrame(
+                session: session, origin: "Live TV", status: status, error: state.error, holdsControls: false,
+                retry: model.reload, close: close
+            ) { picture in
+                HStack(alignment: .bottom, spacing: 16) {
+                    About(state: state)
+                    Spacer()
+                    Buttons(state: state, session: session, picture: picture)
                 }
-                .opacity(session.showsPicture ? 1 : 0)
-                .ignoresSafeArea()
-                StatusView(status: status, error: state.error, retry: session.model.reload)
-                if controlsShown {
-                    controls(state, picture)
-                        .transition(.opacity)
-                }
+            } over: {
             }
-            .focusedSceneValue(\.player, actions(state, picture))
-            .onChange(of: settings.picture, initial: true) { _, picture in session.player.picture = picture }
+            .focusedSceneValue(
+                \.channel,
+                ChannelActions(
+                    previous: model.previous, next: model.next, last: state.last == nil ? nil : model.backToLast)
+            )
             .task(id: NowPlayingInfo(state: state, pause: pause)) {
                 let info = NowPlayingInfo(state: state, pause: pause)
                 session.nowPlaying.show(
                     title: info.title, subtitle: info.subtitle, canPause: info.canPause, paused: info.paused)
             }
-        }
-        .background(.black)
-        .background(HostWindow { window = $0 })
-        .onChange(of: floatsOnTop) { _, floats in
-            window?.level = floats ? .floating : .normal
-        }
-        .onAppear {
-            showControls()
-            // Esc isn't a shortcut a menu can take, so it's caught here while the player shows.
-            escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-                guard event.keyCode == Self.escapeKey else { return event }
-                leave()
-                return nil
-            }
-        }
-        .onDisappear {
-            // Left, or its window closed.
-            session.end()
-            if let escape { NSEvent.removeMonitor(escape) }
-            escape = nil
-            // Only while watching: Live TV's list is an ordinary window.
-            window?.level = .normal
-        }
-    }
-
-    private func controls(_ state: PlayerUiState, _ picture: Binding<PictureFit>) -> some View {
-        VStack {
-            HStack {
-                Button(action: close) { Label("Live TV", systemImage: "chevron.backward") }
-                    .labelStyle(.titleAndIcon)
-                    .help("Back to Live TV (Esc or ⌘[)")
-                Spacer()
-                Button {
-                    window?.toggleFullScreen(nil)
-                } label: {
-                    Label("Full screen", systemImage: "arrow.up.left.and.arrow.down.right")
-                }
-                .help("Full screen")
-            }
-            Spacer()
-            HStack(alignment: .bottom, spacing: 16) {
-                About(state: state)
-                Spacer()
-                Buttons(state: state, session: session, picture: picture)
-            }
-        }
-        .padding(20)
-        .buttonStyle(.bordered)
-        // Over a picture of any color, the accent may not show.
-        .tint(.white)
-        .labelStyle(.iconOnly)
-        .controlSize(.large)
-        .background {
-            LinearGradient(
-                colors: [.black.opacity(0.6), .clear, .clear, .black.opacity(0.7)], startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-        }
-    }
-
-    private func showControls() {
-        withAnimation(.easeOut(duration: 0.15)) { controlsShown = true }
-        hideControls?.cancel()
-        hideControls = Task {
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeIn(duration: 0.3)) { controlsShown = false }
-            NSCursor.setHiddenUntilMouseMoves(true)
-        }
-    }
-
-    private func actions(_ state: PlayerUiState, _ picture: Binding<PictureFit>) -> PlayerActions {
-        let model = session.model
-        return PlayerActions(
-            previous: model.previous, next: model.next, last: state.last == nil ? nil : model.backToLast,
-            leave: leave, floatsOnTop: $floatsOnTop, picture: picture)
-    }
-
-    /// Out of full screen first, as a Mac does.
-    private func leave() {
-        if let window, window.styleMask.contains(.fullScreen) {
-            window.toggleFullScreen(nil)
-        } else {
-            close()
         }
     }
 }
@@ -224,122 +133,8 @@ private struct Buttons: View {
                 .fixedSize()
                 .help("Quality")
             }
-            Menu {
-                PicturePicker(picture: $picture).pickerStyle(.inline)
-            } label: {
-                Label("Picture", systemImage: "aspectratio")
-            }
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Picture")
+            PictureMenu(picture: $picture)
             TracksMenu(tracks: session.tracks, player: session.player)
-        }
-    }
-}
-
-/// Sound and subtitles, when there's a choice.
-private struct TracksMenu: View {
-    let tracks: Tracks
-    let player: MpvPlayer
-
-    var body: some View {
-        if tracks.audio.count > 1 || !tracks.subtitles.isEmpty {
-            Menu {
-                if tracks.audio.count > 1 {
-                    Section("Audio") {
-                        ForEach(tracks.audio) { track in
-                            Toggle(track.name, isOn: chosen(track))
-                        }
-                    }
-                }
-                if !tracks.subtitles.isEmpty {
-                    Section("Subtitles") {
-                        Toggle(
-                            "Off",
-                            isOn: Binding(
-                                get: { !tracks.subtitles.contains(where: \.selected) },
-                                set: { if $0 { player.subtitlesOff() } }))
-                        ForEach(tracks.subtitles) { track in
-                            Toggle(track.name, isOn: chosen(track))
-                        }
-                    }
-                }
-            } label: {
-                Label("Audio and subtitles", systemImage: "captions.bubble")
-            }
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Audio and subtitles")
-        }
-    }
-
-    private func chosen(_ track: Track) -> Binding<Bool> {
-        Binding(get: { track.selected }, set: { if $0 { player.choose(track) } })
-    }
-}
-
-extension Track {
-    /// Its language in the Mac's, with what the stream calls it and how many channels the sound has.
-    fileprivate var name: String {
-        let languageName = language.flatMap { Locale.current.localizedString(forLanguageCode: $0) }
-        var parts = [languageName ?? title ?? String(localized: "Track \(id)")]
-        if let title, languageName != nil, title != languageName { parts.append(title) }
-        if let channels, kind == .audio {
-            parts.append(channels == 6 ? "5.1" : channels == 8 ? "7.1" : channels == 2 ? "Stereo" : "\(channels) ch")
-        }
-        return parts.joined(separator: " · ")
-    }
-}
-
-/// Loading, reconnecting, or why it doesn't play.
-private struct StatusView: View {
-    let status: PlaybackStatus
-    let error: UiError?
-    let retry: () -> Void
-
-    var body: some View {
-        Group {
-            if let error {
-                failed(Text(error.message))
-            } else {
-                switch onEnum(of: status) {
-                case .loading:
-                    ProgressView().controlSize(.large)
-                case .playing:
-                    EmptyView()
-                case .reconnecting(let reconnecting):
-                    VStack(spacing: 12) {
-                        ProgressView().controlSize(.large)
-                        Text("Reconnecting… (\(reconnecting.attempt))")
-                    }
-                case .failed(let failed):
-                    self.failed(Text(failed.failure.message))
-                }
-            }
-        }
-        .foregroundStyle(.white)
-        .tint(.white)
-    }
-
-    private func failed(_ message: Text) -> some View {
-        VStack(spacing: 12) {
-            message.font(.title3).multilineTextAlignment(.center)
-            Button("Try again", action: retry).buttonStyle(.borderedProminent)
-        }
-        .padding(24)
-        .background(.black.opacity(0.6), in: .rect(cornerRadius: 12))
-    }
-}
-
-extension PlaybackFailure {
-    fileprivate var message: LocalizedStringKey {
-        switch self {
-        case .refused: "The provider refused this stream. Another device may be using your connection."
-        case .notFound: "The provider says this channel isn't available."
-        case .serverError: "The provider had a problem with this stream."
-        case .interrupted: "The stream stopped responding."
-        case .unplayable: "This Mac can't play this stream."
-        case .notVideo: "The provider isn't sending video for this right now."
         }
     }
 }

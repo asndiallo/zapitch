@@ -23,7 +23,8 @@ struct LiveTvView: View {
                 .focused($area, equals: .countries)
                 HStack(alignment: .top, spacing: 20) {
                     CategoryList(
-                        categories: state.categories, chosen: state.category, group: state.group,
+                        categories: state.categories, key: \.key, chosen: state.category,
+                        name: { GroupPrefix.shared.remove(name: $0.name, group: state.group) },
                         hasKeyboard: area == .categories
                     ) {
                         model.openCategory(category: $0)
@@ -80,51 +81,12 @@ struct LiveTvView: View {
     private func startWithChannels() {
         guard !opened else { return }
         opened = true
-        // The window refuses it while it's still putting the list in the player's place, and says nothing when it does.
+        var asked = false
         Task {
-            try? await Task.sleep(for: .milliseconds(250))
-            if area == nil || area == .countries { area = .channels }
-        }
-    }
-}
-
-private struct CategoryList: View {
-    let categories: [ZapitchCore.Category]
-    let chosen: CategoryKey?
-    /// The country already shown above, left out of the names.
-    let group: String?
-    let hasKeyboard: Bool
-    let choose: (ZapitchCore.Category) -> Void
-
-    var body: some View {
-        ScrollViewReader { scroll in
-            ScrollView {
-                LazyVStack(spacing: 4) {
-                    ForEach(categories, id: \.key) { category in
-                        let isChosen = category.key == chosen
-                        Button {
-                            choose(category)
-                        } label: {
-                            Text(GroupPrefix.shared.remove(name: category.name, group: group))
-                                .fontWeight(isChosen ? .semibold : .regular)
-                                .foregroundStyle(isChosen ? .chalk : .softChalk)
-                                .lineLimit(1)
-                                .padding(.horizontal, 14)
-                                .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-                                .background(isChosen ? .turf : .clear, in: .rect(cornerRadius: 8))
-                                .keyboardMark(isChosen && hasKeyboard, cornerRadius: 8)
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isChosen ? .isSelected : [])
-                    }
-                }
-                .padding(3)
-            }
-            .arrowKeys(through: categories.map(\.key), from: chosen, down: 1) { key in
-                guard let category = categories.first(where: { $0.key == key }) else { return }
-                choose(category)
-                scroll.scrollTo(key)
+            // Shown before there was anything to choose, the countries above may have been given it.
+            await takeKeyboard(has: { area != nil && (asked || area != .countries) }) {
+                asked = true
+                area = .channels
             }
         }
     }

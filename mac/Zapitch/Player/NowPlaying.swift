@@ -1,18 +1,24 @@
 import MediaPlayer
+import ZapitchCore
 
-/// What Control Center, the media keys and headphones see of the player, as Android's SystemControls: they play and
-/// pause only as the screen can, and never choose what plays or move through live TV. It ends with the player.
+/// What Control Center, the media keys and headphones see of the player, as Android's SystemControls: they play, pause
+/// and move only as the screen can, and never choose what plays. It ends with the player.
 @MainActor
 final class NowPlaying {
-    private let center = MPRemoteCommandCenter.shared()
-    private var targets: [(MPRemoteCommand, Any)] = []
+    /// Moving through a film, which live TV can't do.
+    struct Move {
+        let skip: (_ forward: Bool) -> Void
+        let seek: (_ positionMillis: Int64) -> Void
+    }
 
-    init(play: @escaping () -> Void, pause: @escaping () -> Void) {
-        listen(center.playCommand, play)
-        listen(center.pauseCommand, pause)
-        listen(center.togglePlayPauseCommand) { [weak self] in
-            if self?.paused == true { play() } else { pause() }
-        }
+    private static let skipped: NSNumber = 10
+    private let center = MPRemoteCommandCenter.shared()
+    private let moves: Bool
+    private var targets: [(MPRemoteCommand, Any)] = []
+    private var paused = false
+
+    init(play: @escaping () -> Void, pause: @escaping () -> Void, move: Move? = nil) {
+        moves = move != nil
         for command in [
             center.nextTrackCommand, center.previousTrackCommand, center.changePlaybackPositionCommand,
             center.skipForwardCommand, center.skipBackwardCommand, center.seekForwardCommand,
@@ -21,22 +27,48 @@ final class NowPlaying {
         ] {
             command.isEnabled = false
         }
+        listen(center.playCommand) { _ in play() }
+        listen(center.pauseCommand) { _ in pause() }
+        listen(center.togglePlayPauseCommand) { [weak self] _ in
+            if self?.paused == true { play() } else { pause() }
+        }
+        guard let move else { return }
+        center.skipForwardCommand.preferredIntervals = [Self.skipped]
+        center.skipBackwardCommand.preferredIntervals = [Self.skipped]
+        listen(center.skipForwardCommand) { _ in move.skip(true) }
+        listen(center.skipBackwardCommand) { _ in move.skip(false) }
+        listen(center.changePlaybackPositionCommand) { event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return }
+            move.seek(Int64(event.positionTime * 1000))
+        }
     }
 
-    private var paused = false
-
-    /// [title] is the channel, [subtitle] what's on it.
-    func show(title: String, subtitle: String?, canPause: Bool, paused: Bool) {
+    /// [title] is the channel or the film, [subtitle] what's on it or the episode. [progress] is nil for live TV; the
+    /// system moves it along by itself.
+    func show(title: String, subtitle: String?, canPause: Bool, paused: Bool, progress: ZapitchCore.Progress? = nil) {
         self.paused = paused
         center.pauseCommand.isEnabled = canPause && !paused
         center.playCommand.isEnabled = paused
         center.togglePlayPauseCommand.isEnabled = canPause || paused
+        if moves {
+            let known = progress.map { $0.durationMillis > 0 } ?? false
+            for command in [
+                center.skipForwardCommand, center.skipBackwardCommand, center.changePlaybackPositionCommand,
+            ] {
+                command.isEnabled = known
+            }
+        }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: title,
-            MPNowPlayingInfoPropertyIsLiveStream: true,
+            MPNowPlayingInfoPropertyIsLiveStream: !moves,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.video.rawValue,
         ]
         if let subtitle { info[MPMediaItemPropertyArtist] = subtitle }
+        if let progress, progress.durationMillis > 0 {
+            info[MPMediaItemPropertyPlaybackDuration] = Double(progress.durationMillis) / 1000
+            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = Double(progress.positionMillis) / 1000
+            info[MPNowPlayingInfoPropertyPlaybackRate] = paused ? 0.0 : 1.0
+        }
         let infoCenter = MPNowPlayingInfoCenter.default()
         infoCenter.nowPlayingInfo = info
         infoCenter.playbackState = paused ? .paused : .playing
@@ -51,11 +83,11 @@ final class NowPlaying {
         infoCenter.playbackState = .stopped
     }
 
-    private func listen(_ command: MPRemoteCommand, _ action: @escaping () -> Void) {
+    private func listen(_ command: MPRemoteCommand, _ action: @escaping (MPRemoteCommandEvent) -> Void) {
         command.isEnabled = false
         // The system calls these on the main thread.
-        let target = command.addTarget { _ in
-            MainActor.assumeIsolated { action() }
+        let target = command.addTarget { event in
+            MainActor.assumeIsolated { action(event) }
             return .success
         }
         targets.append((command, target))

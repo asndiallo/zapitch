@@ -2,15 +2,29 @@ package app.zapitch.core
 
 import app.zapitch.core.player.LivePlayback
 import app.zapitch.core.player.StreamPlayer
+import app.zapitch.core.player.TitlePlayback
+import app.zapitch.core.player.TitlePlayer
+import app.zapitch.core.player.TitleWatch
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.Episode
+import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.Section
+import app.zapitch.domain.model.TitleCategoryKey
+import app.zapitch.domain.model.TitleKey
+import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.Clock
+import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.presentation.app.AppViewModel
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
 import app.zapitch.presentation.copy.UseCopyViewModel
+import app.zapitch.presentation.library.LibraryViewModel
 import app.zapitch.presentation.lock.PinPrompt
+import app.zapitch.presentation.ondemand.TitleBrowserViewModel
+import app.zapitch.presentation.ondemand.TitleSearchViewModel
+import app.zapitch.presentation.ondemand.TitleViewModel
+import app.zapitch.presentation.ondemand.WatchViewModel
 import app.zapitch.presentation.player.PlayerViewModel
 import app.zapitch.presentation.settings.SettingsViewModel
 import app.zapitch.presentation.signin.SignInViewModel
@@ -133,6 +147,103 @@ public class AppleContainer {
             model.state.map { it.stream }.distinctUntilChanged(),
             requestStream = model::reload,
             onFailed = model::onFailed,
+            scope = MainScope(),
+        )
+
+    public fun titles(
+        profile: Profile,
+        kind: TitleKind,
+    ): Screen<TitleBrowserViewModel> {
+        val services = core.servicesFor(profile.id)
+        return screen { TitleBrowserViewModel(kind, profile.sources, services.titles, core.loadTitles) }
+    }
+
+    public fun library(profile: Profile): Screen<LibraryViewModel> {
+        val services = core.servicesFor(profile.id)
+        return screen {
+            LibraryViewModel(
+                services.observeStations,
+                services.library,
+                services.watch,
+                services.toggleFavorite,
+                services.guideNow,
+            )
+        }
+    }
+
+    /** In [category], or in everything of its kind. */
+    public fun titleSearch(
+        profile: Profile,
+        category: TitleCategoryKey,
+    ): Screen<TitleSearchViewModel> {
+        val services = core.servicesFor(profile.id)
+        return screen { TitleSearchViewModel(category, profile.sources, services.titles, core.titleDownloads) }
+    }
+
+    public fun title(
+        profile: Profile,
+        key: TitleKey,
+    ): Screen<TitleViewModel> {
+        val services = core.servicesFor(profile.id)
+        return screen {
+            TitleViewModel(
+                key,
+                services.titles,
+                core.titleDetails,
+                FindSimilarTitles(services.titles),
+                services.watch,
+                core.clock,
+            )
+        }
+    }
+
+    /** A film or an episode, from where it was left unless [fromBeginning]. */
+    public fun watch(
+        profile: Profile,
+        playable: PlayableKey,
+        fromBeginning: Boolean,
+    ): Screen<WatchViewModel> {
+        val services = core.servicesFor(profile.id)
+        return screen {
+            WatchViewModel(
+                playable,
+                fromBeginning,
+                services.titles,
+                core.titleDetails,
+                services.watch,
+                core.vault,
+                core.onDemand,
+                core.clock,
+                core.playbackSettings,
+                core.scope,
+            )
+        }
+    }
+
+    /** Plays in [player] what [model] asks for, from the main thread, until [TitlePlayback.close]. */
+    public fun titlePlayback(
+        model: WatchViewModel,
+        player: TitlePlayer,
+    ): TitlePlayback =
+        TitlePlayback(
+            player,
+            model.state,
+            object : TitleWatch {
+                override fun reload() = model.reload()
+
+                override fun onProgress(
+                    positionMillis: Long,
+                    durationMillis: Long,
+                ) = model.onProgress(positionMillis, durationMillis)
+
+                override fun onEnded() = model.onEnded()
+
+                override fun next() {
+                    model.next()
+                }
+
+                override fun play(episode: Episode) = model.play(episode)
+            },
             scope = MainScope(),
         )
 

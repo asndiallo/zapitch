@@ -14,8 +14,16 @@ struct ShellView: View {
     @StateObject private var liveTv: Held<ChannelBrowserViewModel>
     @StateObject private var refresher: Refresher
     @State private var chosen: String?
-    /// The channel playing, and the category it was chosen in, which the player zaps through.
-    @State private var playing: (query: ChannelQuery, channel: ChannelKey)?
+    @StateObject private var movies: TitlePlace
+    @StateObject private var shows: TitlePlace
+    @StateObject private var library: LibraryPlace
+    @State private var playing: Playing?
+
+    private enum Playing {
+        /// With the list it was chosen in, which the player zaps through.
+        case channel(ChannelKey, ChannelQuery)
+        case title(Watching)
+    }
 
     init(
         container: AppleContainer, profile: Profile, switchProfile: (() -> Void)?, setUpFromTv: @escaping () -> Void
@@ -26,22 +34,32 @@ struct ShellView: View {
         self.setUpFromTv = setUpFromTv
         _refresher = StateObject(wrappedValue: Refresher(container: container, profile: profile))
         _liveTv = StateObject(wrappedValue: Held(container.liveTv(profile: profile)))
+        _movies = StateObject(wrappedValue: TitlePlace(container: container, profile: profile, kind: .movie))
+        _shows = StateObject(wrappedValue: TitlePlace(container: container, profile: profile, kind: .show))
+        _library = StateObject(wrappedValue: LibraryPlace(container: container, profile: profile))
     }
 
     var body: some View {
-        if let playing {
-            PlayerView(container: container, profile: profile, query: playing.query, channel: playing.channel) {
-                self.playing = nil
-            }
-        } else {
+        switch playing {
+        case .channel(let channel, let query):
+            PlayerView(container: container, profile: profile, query: query, channel: channel) { playing = nil }
+        case .title(let watching):
+            TitlePlayerView(container: container, profile: profile, watching: watching) { playing = nil }
+        case nil:
             NavigationSplitView {
                 Sidebar(profile: profile, switchProfile: switchProfile, setUpFromTv: setUpFromTv, place: $place)
                     .navigationSplitViewColumnWidth(min: 170, ideal: 216, max: 280)
             } detail: {
                 switch place {
                 case .liveTv:
-                    LiveTvView(model: liveTv.model, chosen: $chosen) { query, station in
-                        playing = (query, station.preferred.key)
+                    LiveTvView(model: liveTv.model, chosen: $chosen, play: playChannel)
+                case .movies:
+                    titles(in: movies)
+                case .shows:
+                    titles(in: shows)
+                case .library:
+                    TitleStack(path: library, play: playTitle) {
+                        LibraryView(model: library.library.model, place: library, play: playChannel)
                     }
                 }
             }
@@ -57,4 +75,15 @@ struct ShellView: View {
             .focusedSceneValue(\.refresher, refresher)
         }
     }
+
+    private func titles(in place: TitlePlace) -> some View {
+        TitleStack(path: place, play: playTitle) { TitleBrowserView(place: place) }
+            .id(place.kind)
+    }
+
+    private func playChannel(_ query: ChannelQuery, _ station: Station) {
+        playing = .channel(station.preferred.key, query)
+    }
+
+    private func playTitle(_ watching: Watching) { playing = .title(watching) }
 }

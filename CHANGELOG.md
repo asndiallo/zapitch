@@ -11,6 +11,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   qualities and recordings. They show as a list or as tiles, and a click plays one.
 - What's on now, and how far through it is, from the guide the Mac app now downloads.
 - Channels and the guide stay up to date while nothing plays, and a button, or Command-R, refreshes them at once.
+- Movies and Shows, by category and with a search, each with its page: what it's about, its seasons and episodes, and
+  more like it. They resume where you left off, and the next episode is offered at the end of one.
+- Library, with your favorite channels, My list and what you watched.
 - The arrow keys go through countries, categories and channels, Return plays, and leaving the player comes back to the
   channel you chose.
 - A list of places at the side, with your profile. Click it to switch, when there's more than one.

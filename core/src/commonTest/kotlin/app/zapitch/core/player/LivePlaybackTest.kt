@@ -270,7 +270,10 @@ class LivePlaybackTest {
         var playback: LivePlayback? = null
         var opensAtOnce = true
 
-        override fun open(location: StreamLocation) {
+        override fun open(
+            location: StreamLocation,
+            startAtMillis: Long,
+        ) {
             calls += "open ${location.url}"
             if (opensAtOnce) playback?.opening()
         }

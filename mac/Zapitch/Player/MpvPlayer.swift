@@ -3,14 +3,16 @@ import Libmpv
 import ZapitchCore
 
 /// One libmpv player, drawing into [layer], so at most one provider connection is open. It tells [playback] what
-/// happens to the stream. Used from the main thread; mpv's own threads only wake it.
+/// happens to the stream. Used from the main thread; mpv's own threads only wake it, and read films through [files].
 @MainActor
-final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
+final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
+    enum Content { case live, titles }
+
     let layer = MetalLayer()
 
     /// False from opening a stream until its first picture, so the last channel's isn't shown meanwhile.
     @Published private(set) var showsPicture = false
-    weak var playback: LivePlayback?
+    weak var playback: (any StreamEvents)?
     private(set) var tracks = Tracks()
     var onTracks: (() -> Void)?
 
@@ -26,14 +28,18 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
     private var loaded = false
 
     /// What to open once the stream that's loaded has let go of its connection.
-    private var waiting: StreamLocation?
+    private var waiting: (location: StreamLocation, startAtMillis: Int64)?
+
+    /// Where films are read from, or nil for live TV, which mpv reads itself.
+    private let files: TitleFiles?
 
     private var settle: Task<Void, Never>?
 
     /// Whether the shape was last given the other way, to have mpv read the layer's size again.
     private var nudged = false
 
-    override init() {
+    init(_ content: Content) {
+        files = content == .titles ? TitleFiles() : nil
         super.init()
         layer.backgroundColor = NSColor.black.cgColor
         layer.framebufferOnly = true
@@ -42,8 +48,8 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
         // Drawn with Metal through MoltenVK, decoded by the Mac's hardware where it can. mpv takes the layer's address.
         var target = Int64(Int(bitPattern: Unmanaged.passUnretained(layer).toOpaque()))
         mpv_set_option(mpv, "wid", MPV_FORMAT_INT64, &target)
-        for (name, value) in Self.options {
-            mpv_set_option_string(mpv, name, value)
+        for options in [Self.options, content == .titles ? Self.titleOptions : Self.liveOptions] {
+            for (name, value) in options { mpv_set_option_string(mpv, name, value) }
         }
         mpv_request_log_messages(mpv, "warn")
         guard mpv_initialize(mpv) >= 0 else {
@@ -52,6 +58,7 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
             return
         }
         defaultUserAgent = string("user-agent") ?? ""
+        files?.serve(mpv)
         mpv_observe_property(mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG)
         mpv_observe_property(mpv, 0, "track-list", MPV_FORMAT_NONE)
         waker.player = self
@@ -65,13 +72,23 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
         guard let mpv else { return }
         mpv_set_wakeup_callback(mpv, nil, nil)
         self.mpv = nil
+        // mpv waits for what it's reading, so that ends first.
+        files?.cancel()
         mpv_terminate_destroy(mpv)
     }
 
-    // MARK: StreamPlayer
+    // MARK: TitlePlayer
+
+    var positionMillis: Int64 { millis("time-pos") ?? -1 }
+
+    var durationMillis: Int64 { millis("duration") ?? 0 }
+
+    func seekTo(positionMillis: Int64) {
+        command("seek", Self.seconds(positionMillis), "absolute")
+    }
 
     /// mpv stops a stream in the background, so the next one waits: a provider may allow only one connection.
-    func open(location: StreamLocation) {
+    func open(location: StreamLocation, startAtMillis: Int64) {
         showsPicture = false
         guard mpv != nil else {
             // libmpv didn't start: nothing will ever play, and saying so is better than loading forever. Told once the
@@ -80,10 +97,11 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
             return
         }
         if loaded {
-            waiting = location
+            waiting = (location, startAtMillis)
+            files?.cancel()
             command("stop")
         } else {
-            load(location)
+            load(location, startAtMillis)
         }
     }
 
@@ -94,10 +112,11 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
     func stop() {
         waiting = nil
         showsPicture = false
+        files?.cancel()
         command("stop")
     }
 
-    private func load(_ location: StreamLocation) {
+    private func load(_ location: StreamLocation, _ startAtMillis: Int64) {
         httpStatus = nil
         loaded = true
         // The last video's shape isn't this one's.
@@ -107,7 +126,9 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
         set("user-agent", location.headers.userAgent ?? defaultUserAgent)
         set("referrer", location.headers.referrer ?? "")
         set("pause", "no")
-        command("loadfile", location.url, "replace")
+        set("start", startAtMillis > 0 ? Self.seconds(startAtMillis) : "none")
+        let address = files?.address(for: location, userAgent: location.headers.userAgent ?? defaultUserAgent)
+        command("loadfile", address ?? location.url, "replace")
     }
 
     /// The video's place changed size. MPVKit's Metal context reads the size only when mpv sets up the video, which a
@@ -181,6 +202,8 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
                 httpStatus = nil
                 showsPicture = true
                 playback?.ready()
+            case MPV_EVENT_SEEK:
+                if files != nil { playback?.buffering() }
             case MPV_EVENT_END_FILE:
                 loaded = false
                 // A refusal of the next stream may be the provider still counting this one.
@@ -188,7 +211,7 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
                 if let next = waiting {
                     // What ended was let go of for this one.
                     waiting = nil
-                    load(next)
+                    load(next.location, next.startAtMillis)
                 } else if let ended = event.data?.assumingMemoryBound(to: mpv_event_end_file.self).pointee {
                     endFile(ended)
                 }
@@ -214,6 +237,7 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
         case MPV_END_FILE_REASON_EOF:
             playback?.ended()
         case MPV_END_FILE_REASON_ERROR:
+            let httpStatus = files?.refusedWith ?? httpStatus
             let notVideo = ended.error == MPV_ERROR_UNKNOWN_FORMAT.rawValue && httpStatus == nil
             playback?.failed(httpStatus: httpStatus.map { KotlinInt(int: Int32($0)) }, notVideo: notVideo)
         default:
@@ -275,6 +299,14 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
         return String(cString: value)
     }
 
+    private func millis(_ name: String) -> Int64? {
+        var seconds = 0.0
+        guard let mpv, mpv_get_property(mpv, name, MPV_FORMAT_DOUBLE, &seconds) >= 0 else { return nil }
+        return Int64(seconds * 1000)
+    }
+
+    private static func seconds(_ millis: Int64) -> String { String(Double(millis) / 1000) }
+
     private func set(_ name: String, _ value: String) {
         guard let mpv else { return }
         mpv_set_property_string(mpv, name, value)
@@ -306,12 +338,22 @@ final class MpvPlayer: NSObject, @MainActor StreamPlayer, ObservableObject {
         "keep-open": "no",
         "audio-client-name": "Zapitch",
         "subs-fallback": "yes",
+        // Simpler scaling, as a TV's player does: it took a third of the graphics memory, 57 MB, and a quarter of the CPU.
+        "profile": "fast",
+    ]
+
+    private static let liveOptions: KeyValuePairs<String, String> = [
         // Live TV isn't rewound yet, so nothing behind what plays is kept, and a few seconds ahead are enough, where
         // mpv's default would keep up to 150 MB of a stream with no end.
         "demuxer-max-back-bytes": "0",
         "demuxer-max-bytes": "32MiB",
-        // Simpler scaling, as a TV's player does: it took a third of the graphics memory, 57 MB, and a quarter of the CPU.
-        "profile": "fast",
+    ]
+
+    private static let titleOptions: KeyValuePairs<String, String> = [
+        "cache": "yes",
+        // A minute or so ahead, to ride out a slow moment, and enough behind to go back 10 seconds without asking again.
+        "demuxer-max-bytes": "48MiB",
+        "demuxer-max-back-bytes": "16MiB",
     ]
 }
 
