@@ -1,7 +1,9 @@
 CREATE TABLE source (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
-  refreshedAt INTEGER NOT NULL DEFAULT 0
+  refreshedAt INTEGER NOT NULL DEFAULT 0,
+  -- The same on every device, where the id differs.
+  uid TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE category (
@@ -70,7 +72,7 @@ CREATE TABLE event (
 ) WITHOUT ROWID;
 
 insertSource:
-INSERT INTO source (name) VALUES (?);
+INSERT INTO source (name, uid) VALUES (?, lower(hex(randomblob(16))));
 
 renameSource:
 UPDATE source SET name = ? WHERE id = ?;
@@ -79,7 +81,13 @@ lastInsertedId:
 SELECT last_insert_rowid();
 
 sources:
-SELECT * FROM source ORDER BY id;
+SELECT id, name, refreshedAt FROM source ORDER BY id;
+
+sourceUids:
+SELECT id, uid FROM source;
+
+setSourceUid:
+UPDATE source SET uid = ? WHERE id = ?;
 
 setRefreshed:
 UPDATE source SET refreshedAt = :at WHERE id = :sourceId;

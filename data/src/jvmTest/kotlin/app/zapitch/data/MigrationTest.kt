@@ -420,6 +420,31 @@ class MigrationTest {
         }
 
     @Test
+    fun version17KeepsEveryChoiceAndNotesChangesFromThenOn() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source VALUES (4, 'S', 99), (5, 'T', 99)",
+                    "INSERT INTO profile(id, name, color) VALUES (6, 'P', 'Sky'), (7, 'Q', 'Sky')",
+                    "INSERT INTO profileSource VALUES (6, 4), (6, 5)",
+                    "INSERT INTO favorite VALUES (6, 4, 1, 1)",
+                    from = 17,
+                )
+            val ids =
+                db.catalogQueries
+                    .sourceUids()
+                    .executeAsList()
+                    .map { it.uid } +
+                    listOf(6L, 7L).map { db.profileQueries.uid(it).executeAsOne() }
+            assertEquals(4, ids.filter { it.length == 32 }.toSet().size, "each has its own")
+            val library = SqlUserLibrary(db, ProfileId(6), io)
+            assertEquals(setOf(ChannelKey(SourceId(4), 1)), library.favorites().first())
+            assertEquals(0, db.changeQueries.lastId().executeAsOne(), "what was there isn't a change")
+            library.setFavorite(ChannelKey(SourceId(4), 1), false)
+            assertEquals(1, db.changeQueries.lastId().executeAsOne())
+        }
+
+    @Test
     fun version11KeepsMyListInTheOrderItHad() =
         runTest {
             val db =

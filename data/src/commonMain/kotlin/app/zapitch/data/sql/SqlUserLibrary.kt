@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 public class SqlUserLibrary(
-    db: ZapitchDatabase,
+    private val db: ZapitchDatabase,
     private val profile: ProfileId,
     private val ioDispatcher: CoroutineDispatcher,
 ) : UserLibrary {
@@ -73,7 +73,7 @@ public class SqlUserLibrary(
         withContext(ioDispatcher) {
             queries.transaction {
                 queries.markWatched(profile.value, channel.source.value, channel.id, atEpochMillis)
-                queries.keepNewestWatched(profile.value, MAX_WATCHED)
+                db.tidying { queries.keepNewestWatched(profile.value, MAX_WATCHED) }
             }
         }
     }

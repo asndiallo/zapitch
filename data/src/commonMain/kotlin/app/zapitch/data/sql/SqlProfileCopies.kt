@@ -15,6 +15,7 @@ import app.zapitch.domain.model.HashedPin
 import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.Progress
+import app.zapitch.domain.model.SharedId
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.Title
@@ -42,6 +43,7 @@ public class SqlProfileCopies(
                         val hash = pin.pinHash
                         val salt = pin.pinSalt
                         CopiedProfile(
+                            id = SharedId(queries.uid(id).executeAsOne()),
                             name = first.name,
                             color = ProfileColor.entries.firstOrNull { it.name == first.color } ?: ProfileColor.Lime,
                             pin = if (hash != null && salt != null) HashedPin(hash, salt) else null,
@@ -134,7 +136,7 @@ public class SqlProfileCopies(
         }
 
     private fun add(profile: CopiedProfile) {
-        queries.insertProfile(profile.name, profile.color.name)
+        queries.insertProfile(profile.name, profile.color.name, profile.id?.value)
         val id = queries.lastInsertedId().executeAsOne()
         queries.setLock(pinHash = profile.pin?.hash, pinSalt = profile.pin?.salt, kids = profile.kids.toLong(), id = id)
         queries.setChannelView(profile.channelView.name, id)

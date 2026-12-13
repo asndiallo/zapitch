@@ -1,0 +1,236 @@
+-- What was last done to each thing a person chose, for their other devices: one row per thing, kept after it's gone.
+-- Triggers write it, so no way of changing a choice can forget to. What was there before this table has no row, and
+-- counts as older than any change.
+CREATE TABLE change (
+  -- Only grows, so what's new to another device is everything after the last one it got.
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  -- In epoch milliseconds.
+  at INTEGER NOT NULL DEFAULT (CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)),
+  -- Both are this device's numbers, and 0 when it isn't about one.
+  profileId INTEGER NOT NULL,
+  sourceId INTEGER NOT NULL,
+  -- The table it's in, or the part of a profile or a source.
+  kind TEXT NOT NULL,
+  -- Which one, by the rest of its table's key. For a profile or a source it's the uid, which outlives its number.
+  item TEXT NOT NULL,
+  deleted INTEGER NOT NULL
+);
+
+CREATE INDEX changeOfItem ON change(profileId, sourceId, kind, item);
+
+-- A change is always later than the one it follows, even one that came from a device whose clock is ahead: otherwise
+-- what the person did last would lose to it. Not INSERT OR REPLACE, as inside a trigger SQLite follows the outer
+-- statement's OR clause instead.
+CREATE TRIGGER changeIsTheLast AFTER INSERT ON change
+BEGIN
+  UPDATE change SET at = max(at, 1 + coalesce((
+    SELECT max(earlier.at) FROM change AS earlier
+    WHERE earlier.profileId = new.profileId AND earlier.sourceId = new.sourceId AND earlier.kind = new.kind
+      AND earlier.item = new.item AND earlier.id < new.id
+  ), 0)) WHERE id = new.id;
+  DELETE FROM change
+  WHERE profileId = new.profileId AND sourceId = new.sourceId AND kind = new.kind AND item = new.item AND id < new.id;
+END;
+
+CREATE TRIGGER profileAdded AFTER INSERT ON profile
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.id, 0, 'profile', new.uid, 0);
+END;
+
+CREATE TRIGGER profileEdited AFTER UPDATE OF name, color ON profile
+WHEN new.name IS NOT old.name OR new.color IS NOT old.color
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.id, 0, 'profile', new.uid, 0);
+END;
+
+-- What was chosen in it goes with it.
+CREATE TRIGGER profileRemoved AFTER DELETE ON profile
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (old.id, 0, 'profile', old.uid, 1);
+  DELETE FROM change WHERE profileId = old.id AND kind != 'profile';
+END;
+
+CREATE TRIGGER profileLocked AFTER UPDATE OF pinHash, pinSalt, kids ON profile
+WHEN new.pinHash IS NOT old.pinHash OR new.pinSalt IS NOT old.pinSalt OR new.kids IS NOT old.kids
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.id, 0, 'lock', '', 0);
+END;
+
+CREATE TRIGGER myListOrdered AFTER UPDATE OF myListOrder ON profile
+WHEN new.myListOrder IS NOT old.myListOrder
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.id, 0, 'myListOrder', '', 0);
+END;
+
+CREATE TRIGGER channelViewChosen AFTER UPDATE OF channelView ON profile
+WHEN new.channelView IS NOT old.channelView
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.id, 0, 'channelView', '', 0);
+END;
+
+CREATE TRIGGER sourceAdded AFTER INSERT ON source
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (0, new.id, 'source', new.uid, 0);
+END;
+
+CREATE TRIGGER sourceEdited AFTER UPDATE OF name ON source
+WHEN new.name IS NOT old.name
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (0, new.id, 'source', new.uid, 0);
+END;
+
+-- What was chosen from it goes with it.
+CREATE TRIGGER sourceRemoved AFTER DELETE ON source
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (0, old.id, 'source', old.uid, 1);
+  DELETE FROM change WHERE sourceId = old.id AND kind != 'source';
+END;
+
+CREATE TRIGGER profileSourceAdded AFTER INSERT ON profileSource
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.profileId, new.sourceId, 'profileSource', '', 0);
+END;
+
+CREATE TRIGGER profileSourceRemoved AFTER DELETE ON profileSource
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (old.profileId, old.sourceId, 'profileSource', '', 1);
+END;
+
+CREATE TRIGGER selectedGroupAdded AFTER INSERT ON selectedGroup
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.profileId, new.sourceId, 'selectedGroup', new.name, 0);
+END;
+
+CREATE TRIGGER selectedGroupRemoved AFTER DELETE ON selectedGroup
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (old.profileId, old.sourceId, 'selectedGroup', old.name, 1);
+END;
+
+CREATE TRIGGER favoriteAdded AFTER INSERT ON favorite
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.profileId, new.sourceId, 'favorite', new.channelId, 0);
+END;
+
+CREATE TRIGGER favoriteRemoved AFTER DELETE ON favorite
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (old.profileId, old.sourceId, 'favorite', old.channelId, 1);
+END;
+
+CREATE TRIGGER favoriteMoved AFTER UPDATE OF position ON favorite
+WHEN new.position IS NOT old.position
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.profileId, new.sourceId, 'favorite', new.channelId, 0);
+END;
+
+CREATE TRIGGER recentAdded AFTER INSERT ON recent
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.profileId, new.sourceId, 'recent', new.channelId, 0);
+END;
+
+CREATE TRIGGER recentRemoved AFTER DELETE ON recent
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (old.profileId, old.sourceId, 'recent', old.channelId, 1);
+END;
+
+CREATE TRIGGER chosenVariantAdded AFTER INSERT ON chosenVariant
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.profileId, new.sourceId, 'chosenVariant', new.stem, 0);
+END;
+
+CREATE TRIGGER chosenVariantRemoved AFTER DELETE ON chosenVariant
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (old.profileId, old.sourceId, 'chosenVariant', old.stem, 1);
+END;
+
+CREATE TRIGGER followedTeamAdded AFTER INSERT ON followedTeam
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.profileId, 0, 'followedTeam', new.name, 0);
+END;
+
+CREATE TRIGGER followedTeamRemoved AFTER DELETE ON followedTeam
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (old.profileId, 0, 'followedTeam', old.name, 1);
+END;
+
+CREATE TRIGGER followedSportAdded AFTER INSERT ON followedSport
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.profileId, 0, 'followedSport', new.sport, 0);
+END;
+
+CREATE TRIGGER followedSportRemoved AFTER DELETE ON followedSport
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (old.profileId, 0, 'followedSport', old.sport, 1);
+END;
+
+CREATE TRIGGER reminderAdded AFTER INSERT ON reminder
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.profileId, new.sourceId, 'reminder', new.channelId || '/' || new.startAt, 0);
+END;
+
+CREATE TRIGGER reminderRemoved AFTER DELETE ON reminder
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (old.profileId, old.sourceId, 'reminder', old.channelId || '/' || old.startAt, 1);
+END;
+
+CREATE TRIGGER watchAdded AFTER INSERT ON watch
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.profileId, new.sourceId, 'watch', new.kind || '/' || new.titleId || '/' || new.episodeId, 0);
+END;
+
+CREATE TRIGGER watchRemoved AFTER DELETE ON watch
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (old.profileId, old.sourceId, 'watch', old.kind || '/' || old.titleId || '/' || old.episodeId, 1);
+END;
+
+CREATE TRIGGER myListAdded AFTER INSERT ON myList
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.profileId, new.sourceId, 'myList', new.kind || '/' || new.titleId, 0);
+END;
+
+CREATE TRIGGER myListRemoved AFTER DELETE ON myList
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (old.profileId, old.sourceId, 'myList', old.kind || '/' || old.titleId, 1);
+END;
+
+-- For what's kept outside the database: a source's login and guides.
+noteSource:
+INSERT INTO change(profileId, sourceId, kind, item, deleted) VALUES (0, :sourceId, :kind, '', 0);
+
+lastId:
+SELECT coalesce(max(id), 0) FROM change;
+
+forgetAfter:
+DELETE FROM change WHERE id > ?;
+
+forgetAll:
+DELETE FROM change;

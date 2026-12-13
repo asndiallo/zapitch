@@ -34,7 +34,7 @@ public class SqlProfileStore(
     ): ProfileId =
         withContext(ioDispatcher) {
             queries.transactionWithResult {
-                queries.insertProfile(name, color.name)
+                queries.insertProfile(name, color.name, uid = null)
                 ProfileId(queries.lastInsertedId().executeAsOne()).also { attach(it, sources) }
             }
         }
@@ -43,7 +43,8 @@ public class SqlProfileStore(
         withContext(ioDispatcher) {
             queries.transaction {
                 queries.updateProfile(name = profile.name, color = profile.color.name, id = profile.id.value)
-                queries.removeSources(profile.id.value)
+                // Not all of them: those that stay haven't changed.
+                queries.keepSources(profile.id.value, profile.sources.map { it.value })
                 attach(profile.id, profile.sources)
             }
         }
