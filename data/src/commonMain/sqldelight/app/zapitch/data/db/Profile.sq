@@ -323,3 +323,19 @@ DELETE FROM reminder WHERE profileId = ?;
 
 deleteRemindersOfSource:
 DELETE FROM reminder WHERE sourceId = ?;
+
+-- For copying profiles to another device, which needs more of each choice than any screen does.
+copiedGroups:
+SELECT sourceId, name FROM selectedGroup WHERE profileId = ?;
+
+copiedFavorites:
+SELECT sourceId, channelId, position FROM favorite WHERE profileId = ?;
+
+copiedRecents:
+SELECT sourceId, channelId, watchedAt FROM recent WHERE profileId = ?;
+
+copiedVariants:
+SELECT sourceId, channelId, stem FROM chosenVariant WHERE profileId = ?;
+
+addCopiedFavorite:
+INSERT OR IGNORE INTO favorite(profileId, sourceId, channelId, position) VALUES (?, ?, ?, ?);

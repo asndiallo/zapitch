@@ -1,7 +1,7 @@
 import SwiftUI
 import ZapitchCore
 
-/// A profile's first letter on the accent.
+/// A profile's first letter on its color.
 struct ProfileBadge: View {
     let profile: Profile
     let side: CGFloat
@@ -11,7 +11,7 @@ struct ProfileBadge: View {
             .font(.system(size: side / 2, weight: .semibold))
             .foregroundStyle(.deepGreen)
             .frame(width: side, height: side)
-            .background(.lime, in: .circle)
+            .background(Color(profile.color), in: .circle)
             .accessibilityHidden(true)
     }
 }

@@ -5,6 +5,15 @@ import ZapitchCore
 struct RootView: View {
     let container: AppleContainer
     @StateObject private var app: Held<AppViewModel>
+    /// Leaving a kids profile needs its PIN.
+    @State private var gate = LockGate()
+    @State private var asked: Question?
+    @State private var settingUp = false
+
+    private struct Question: Identifiable {
+        let profile: Profile
+        var id: String { "\(profile.id)" }
+    }
 
     init(container: AppleContainer) {
         self.container = container
@@ -17,21 +26,48 @@ struct RootView: View {
             case .loading:
                 ProgressView()
             case .firstRun:
-                SignInView(container: container)
+                SignInView(container: container) { settingUp = true }
             case .pickProfile(let pick):
                 ProfilePicker(profiles: pick.profiles) { app.model.select(profile: $0.id) }
-            case .unlock:
-                // The Mac can't set a PIN yet, so a profile here has none. Unlocking comes with profiles.
-                ProgressView()
+            case .unlock(let unlock):
+                PinView(
+                    container.unlock(profile: unlock.profile),
+                    unlocked: { app.model.unlocked(profile: unlock.profile.id) },
+                    cancel: unlock.canCancel ? { app.model.cancelUnlock() } : nil
+                )
+                .id(unlock.profile.id)
             case .watching(let watching):
                 ShellView(
                     container: container, profile: watching.profile,
-                    switchProfile: watching.canSwitch ? { app.model.switchProfile() } : nil
+                    switchProfile: watching.canSwitch
+                        ? {
+                            gate.run(action: LockedActionLeave(profile: watching.profile)) { app.model.switchProfile() }
+                        }
+                        : nil,
+                    setUpFromTv: {
+                        gate.run(action: LockedActionOpenSettings(profile: watching.profile)) { settingUp = true }
+                    }
                 )
                 .id(watching.profile.id)
+                .sheet(item: $asked) { question in
+                    PinView(container.unlock(profile: question.profile), unlocked: gate.unlocked, cancel: gate.cancel)
+                        .frame(width: 420, height: 380)
+                        .zapitchTheme()
+                }
+                .task {
+                    for await profile in gate.asking { asked = profile.map(Question.init) }
+                }
             }
         }
         .zapitchTheme()
+        // Here, where it stays while the profiles beneath are replaced.
+        .sheet(isPresented: $settingUp) {
+            CopyFromTvView(container: container, replaces: !(app.model.state.value is AppStateFirstRun)) {
+                settingUp = false
+            }
+            .frame(width: 480, height: 420)
+            .zapitchTheme()
+        }
         // Once SwiftUI has centered the window, which it does after it's shown.
         .background(
             HostWindow { window in

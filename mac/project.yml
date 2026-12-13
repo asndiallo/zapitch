@@ -43,6 +43,9 @@ targets:
         SUPublicEDKey: GPJmGp6zPcufvVOyI0h7DpQZfr1NuwkQropc3L5t97k=
         # Once a day, as on Android; never while something plays (Updates.swift).
         SUEnableAutomaticChecks: true
+        # For finding a TV to copy from (TvBrowser.swift).
+        NSBonjourServices: [_zapitch._tcp]
+        NSLocalNetworkUsageDescription: Zapitch looks for your TV, to copy its logins and profiles to this Mac.
         # Most providers serve plain http from their own names, as Android's usesCleartextTraffic allows.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true

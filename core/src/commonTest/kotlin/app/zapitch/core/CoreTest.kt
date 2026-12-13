@@ -28,49 +28,6 @@ expect fun memoryDriver(): SqlDriver
 
 /** The shared wiring, built as a platform builds it, from signing in to browsing. */
 class CoreTest {
-    private class Vault : AccountVault {
-        val accounts = mutableMapOf<SourceId, ProviderAccount>()
-
-        override suspend fun load(source: SourceId) = accounts[source]
-
-        override suspend fun save(
-            source: SourceId,
-            account: ProviderAccount,
-        ) {
-            accounts[source] = account
-        }
-
-        override suspend fun remove(source: SourceId) {
-            accounts -= source
-        }
-    }
-
-    private class Addresses : GuideAddresses {
-        override suspend fun of(source: SourceId) = emptyList<String>()
-
-        override suspend fun save(
-            source: SourceId,
-            addresses: List<String>,
-        ) = Unit
-
-        override suspend fun remove(source: SourceId) = Unit
-    }
-
-    private class Settings : PlaybackSettingsStore {
-        override val settings: StateFlow<PlaybackSettings> = MutableStateFlow(PlaybackSettings())
-
-        override fun update(settings: PlaybackSettings) = Unit
-    }
-
-    private class Hasher : PinHasher {
-        override fun newSalt() = ByteArray(16)
-
-        override fun hash(
-            pin: String,
-            salt: ByteArray,
-        ) = pin.encodeToByteArray()
-    }
-
     private val playlist =
         """
         #EXTM3U
@@ -80,7 +37,7 @@ class CoreTest {
         http://tv.example/2
         """.trimIndent()
 
-    private val vault = Vault()
+    private val vault = MemoryVault()
     private val driver = memoryDriver()
     private val core =
         Core(
@@ -88,9 +45,9 @@ class CoreTest {
                 database = driver,
                 http = HttpClient(MockEngine { respond(playlist) }),
                 vault = vault,
-                guideAddresses = Addresses(),
-                playbackSettings = Settings(),
-                pinHasher = Hasher(),
+                guideAddresses = MemoryAddresses(),
+                playbackSettings = FixedSettings(),
+                pinHasher = PlainHasher(),
                 io = Dispatchers.Default,
                 clock = Clock { 1_000_000L },
             ),

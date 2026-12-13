@@ -1,0 +1,27 @@
+package app.zapitch.domain.usecase
+
+import app.zapitch.domain.model.CopiedSource
+import app.zapitch.domain.model.DeviceCopy
+import app.zapitch.domain.port.AccountVault
+import app.zapitch.domain.port.GuideAddresses
+import app.zapitch.domain.port.ProfileCopies
+import app.zapitch.domain.port.SourceStore
+import kotlinx.coroutines.flow.first
+
+/** Gathers this device's logins and profiles, for another device to use. */
+public class GatherCopy(
+    private val sources: SourceStore,
+    private val vault: AccountVault,
+    private val guides: GuideAddresses,
+    private val profiles: ProfileCopies,
+) {
+    /** A source whose login can't be read is left out: the other device couldn't use it. */
+    public suspend operator fun invoke(): DeviceCopy =
+        DeviceCopy(
+            sources =
+                sources.sources().first().mapNotNull { source ->
+                    vault.load(source.id)?.let { CopiedSource(source.id, source.name, it, guides.of(source.id)) }
+                },
+            profiles = profiles.read(),
+        )
+}

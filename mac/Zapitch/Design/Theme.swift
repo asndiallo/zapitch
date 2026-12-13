@@ -1,4 +1,5 @@
 import SwiftUI
+import ZapitchCore
 
 /// The TV app's colors (`Theme.kt`), so Zapitch looks the same everywhere.
 extension ShapeStyle where Self == Color {
@@ -25,6 +26,18 @@ extension Color {
         self.init(
             .sRGB, red: Double(rgb >> 16 & 0xFF) / 255, green: Double(rgb >> 8 & 0xFF) / 255,
             blue: Double(rgb & 0xFF) / 255)
+    }
+
+    /// As on the TV.
+    init(_ profile: ProfileColor) {
+        switch profile {
+        case .lime: self = .lime
+        case .sky: self.init(rgb: 0x7CC7FF)
+        case .coral: self.init(rgb: 0xFF9B85)
+        case .violet: self.init(rgb: 0xC9A7FF)
+        case .amber: self.init(rgb: 0xFFCB57)
+        case .teal: self.init(rgb: 0x5FE0C8)
+        }
     }
 }
 

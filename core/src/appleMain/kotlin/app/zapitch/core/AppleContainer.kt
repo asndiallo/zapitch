@@ -9,6 +9,8 @@ import app.zapitch.domain.model.Section
 import app.zapitch.domain.port.Clock
 import app.zapitch.presentation.app.AppViewModel
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
+import app.zapitch.presentation.copy.UseCopyViewModel
+import app.zapitch.presentation.lock.PinPrompt
 import app.zapitch.presentation.player.PlayerViewModel
 import app.zapitch.presentation.settings.SettingsViewModel
 import app.zapitch.presentation.signin.SignInViewModel
@@ -58,9 +60,16 @@ public class AppleContainer {
 
     public fun app(): Screen<AppViewModel> = screen { AppViewModel(core.profiles, core.activeProfile) }
 
+    /** Asks for [profile]'s PIN. */
+    public fun unlock(profile: Profile): Unlocking =
+        Unlocking(profile, MainScope()) { PinPrompt(profile, core.checkPin, core.recoverPin, core.clock, it) }
+
     /** Adds the first source, and with it a first profile called [firstProfileName]. */
     public fun signIn(firstProfileName: String): Screen<SignInViewModel> =
         screen { SignInViewModel(core.addSource, profile = null, firstProfileName = firstProfileName) }
+
+    /** Takes another device's sources and profiles. */
+    public fun useCopy(): Screen<UseCopyViewModel> = screen { UseCopyViewModel(core.useCopy, CopyText::copy) }
 
     public fun liveTv(profile: Profile): Screen<ChannelBrowserViewModel> {
         val services = core.servicesFor(profile.id)

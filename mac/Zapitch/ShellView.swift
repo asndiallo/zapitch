@@ -6,6 +6,7 @@ struct ShellView: View {
     let container: AppleContainer
     let profile: Profile
     let switchProfile: (() -> Void)?
+    let setUpFromTv: () -> Void
     @State private var place = Place.liveTv
 
     // Kept here, so leaving the player comes back to the same category and channel.
@@ -14,10 +15,13 @@ struct ShellView: View {
     /// The channel playing, and the category it was chosen in, which the player zaps through.
     @State private var playing: (query: ChannelQuery, channel: ChannelKey)?
 
-    init(container: AppleContainer, profile: Profile, switchProfile: (() -> Void)?) {
+    init(
+        container: AppleContainer, profile: Profile, switchProfile: (() -> Void)?, setUpFromTv: @escaping () -> Void
+    ) {
         self.container = container
         self.profile = profile
         self.switchProfile = switchProfile
+        self.setUpFromTv = setUpFromTv
         _liveTv = StateObject(wrappedValue: Held(container.liveTv(profile: profile)))
     }
 
@@ -28,7 +32,7 @@ struct ShellView: View {
             }
         } else {
             NavigationSplitView {
-                Sidebar(profile: profile, switchProfile: switchProfile, place: $place)
+                Sidebar(profile: profile, switchProfile: switchProfile, setUpFromTv: setUpFromTv, place: $place)
                     .navigationSplitViewColumnWidth(min: 170, ideal: 216, max: 280)
             } detail: {
                 switch place {

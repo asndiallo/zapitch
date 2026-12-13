@@ -50,19 +50,7 @@ public class SqlProfileStore(
 
     override suspend fun remove(profile: ProfileId): Unit =
         withContext(ioDispatcher) {
-            queries.transaction {
-                queries.removeSources(profile.value)
-                queries.deleteSelectionsOfProfile(profile.value)
-                queries.deleteFavoritesOfProfile(profile.value)
-                queries.deleteRecentsOfProfile(profile.value)
-                queries.deleteChosenVariantsOfProfile(profile.value)
-                db.titleQueries.deleteWatchOfProfile(profile.value)
-                db.titleQueries.deleteMyListOfProfile(profile.value)
-                queries.deleteFollowedTeams(profile.value)
-                queries.deleteFollowedSports(profile.value)
-                queries.deleteRemindersOfProfile(profile.value)
-                queries.deleteProfile(profile.value)
-            }
+            db.transaction { db.deleteProfile(profile.value) }
         }
 
     private fun attach(
@@ -81,5 +69,24 @@ public class SqlProfileStore(
             hasPin = first.hasPin,
             kids = first.kids != 0L,
         )
+    }
+}
+
+/** With everything it chose. */
+internal fun ZapitchDatabase.deleteProfile(id: Long) {
+    with(profileQueries) {
+        removeSources(id)
+        deleteSelectionsOfProfile(id)
+        deleteFavoritesOfProfile(id)
+        deleteRecentsOfProfile(id)
+        deleteChosenVariantsOfProfile(id)
+        deleteFollowedTeams(id)
+        deleteFollowedSports(id)
+        deleteRemindersOfProfile(id)
+        deleteProfile(id)
+    }
+    with(titleQueries) {
+        deleteWatchOfProfile(id)
+        deleteMyListOfProfile(id)
     }
 }

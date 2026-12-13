@@ -5,12 +5,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.zapitch.core.CopyText
 import app.zapitch.core.ProfileServices
 import app.zapitch.domain.model.LockedAction
 import app.zapitch.domain.model.Profile
 import app.zapitch.presentation.common.Operation
+import app.zapitch.presentation.copy.CopyToDeviceViewModel
 import app.zapitch.presentation.groups.GroupsViewModel
 import app.zapitch.presentation.lock.LockGate
 import app.zapitch.presentation.source.SourceEditorViewModel
@@ -21,6 +24,7 @@ import app.zapitch.tv.player.offersOtherRefreshRates
 import app.zapitch.tv.ui.groups.GroupsPane
 import app.zapitch.tv.ui.profile.ProfilesPane
 import app.zapitch.tv.ui.settings.AboutPane
+import app.zapitch.tv.ui.settings.DevicesPane
 import app.zapitch.tv.ui.settings.PlaybackPane
 import app.zapitch.tv.ui.settings.SettingsPlace
 import app.zapitch.tv.ui.settings.SettingsTopic
@@ -45,6 +49,7 @@ internal fun SettingsEntry(
             SettingsTopic.Countries -> Countries(container, services)
             SettingsTopic.Follows -> Follows(services)
             SettingsTopic.Playback -> Playback(container)
+            SettingsTopic.Devices -> Devices(container)
             SettingsTopic.About -> About(container)
         }
     }
@@ -130,6 +135,18 @@ private fun Follows(services: ProfileServices) {
     val viewModel = viewModel(key = "follows") { FollowsViewModel(services.follows) }
     val follows by viewModel.follows.collectAsStateWithLifecycle()
     FollowsPane(follows, viewModel::addTeam, viewModel::removeTeam, viewModel::toggle)
+}
+
+@Composable
+private fun Devices(container: AppContainer) {
+    val viewModel =
+        viewModel(key = "devices") {
+            CopyToDeviceViewModel(container.copyHost) { CopyText.of(container.core.gatherCopy()) }
+        }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    // Nothing can be had from this TV once this is left.
+    LifecycleStartEffect(Unit) { onStopOrDispose { viewModel.stop() } }
+    DevicesPane(state, viewModel::start, viewModel::confirm, viewModel::stop)
 }
 
 @Composable

@@ -6,7 +6,7 @@
 | `data` | Xtream client, SQLite storage | `domain` |
 | `presentation` | View models and UI state | `domain` |
 | `core` | The wiring every platform shares: stores, use cases, per-profile services | `data`, `presentation` |
-| `pairing` | QR sign-in: the local form server and its encryption | `presentation` |
+| `pairing` | QR sign-in and copying to another device: the local servers and their encryption | `presentation` |
 | `tv` | Compose for TV screens, player, keystore, Android's wiring | all of the above |
 | `mac` | The Mac app: SwiftUI screens on `core`, built as the `ZapitchCore` framework with SKIE | `core` |
 

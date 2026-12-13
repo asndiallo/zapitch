@@ -4,10 +4,12 @@ import ZapitchCore
 /// The first source: the fields come from the shared sign-in methods, so a new method needs no change here.
 struct SignInView: View {
     @StateObject private var signIn: Held<SignInViewModel>
+    private let setUpFromTv: () -> Void
     @State private var method: SignInMethod = .xtream
     @State private var values: [SignInField: String] = [:]
 
-    init(container: AppleContainer) {
+    init(container: AppleContainer, setUpFromTv: @escaping () -> Void) {
+        self.setUpFromTv = setUpFromTv
         _signIn = StateObject(
             wrappedValue: Held(
                 container.signIn(firstProfileName: String(localized: "Me", comment: "The first profile's name"))))
@@ -39,7 +41,9 @@ struct SignInView: View {
                             .buttonStyle(PrimaryButtonStyle())
                             .keyboardShortcut(.defaultAction)
                             .disabled(running || method.fields.contains { values[$0, default: ""].isEmpty })
-                        if running {
+                        if !running {
+                            Button("Set Up from Your TV", action: setUpFromTv)
+                        } else {
                             ProgressView().controlSize(.small)
                             Text("Signing in and loading channels…")
                         }
