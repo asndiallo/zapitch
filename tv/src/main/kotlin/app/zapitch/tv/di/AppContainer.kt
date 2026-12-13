@@ -9,8 +9,10 @@ import app.zapitch.data.update.ReleaseDownload
 import app.zapitch.domain.model.VersionName
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.usecase.CheckForUpdate
+import app.zapitch.pairing.LanCopyHost
 import app.zapitch.pairing.LanPairingHost
 import app.zapitch.pairing.PairingPage
+import app.zapitch.presentation.copy.CopyHost
 import app.zapitch.presentation.pairing.PairingHost
 import app.zapitch.presentation.update.AppUpdates
 import app.zapitch.tv.R
@@ -18,6 +20,7 @@ import app.zapitch.tv.platform.AppVersion
 import app.zapitch.tv.platform.KeystoreAccountVault
 import app.zapitch.tv.platform.KeystoreGuideAddresses
 import app.zapitch.tv.platform.LocalNetwork
+import app.zapitch.tv.platform.NsdAdvertiser
 import app.zapitch.tv.platform.PackageUpdateInstaller
 import app.zapitch.tv.platform.Pbkdf2PinHasher
 import app.zapitch.tv.platform.PreferencesUpdates
@@ -57,7 +60,9 @@ class AppContainer(
         context.packageManager.getPackageInfo(context.packageName, 0).let {
             AppVersion(it.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(it))
         }
-    val pairingHost: PairingHost = LanPairingHost(pairingPage(context), io, LocalNetwork(context)::address)
+    private val network = LocalNetwork(context)
+    val pairingHost: PairingHost = LanPairingHost(pairingPage(context), io, network::address)
+    val copyHost: CopyHost = LanCopyHost(io, NsdAdvertiser(context), network::address)
 
     /** Null in a build that doesn't take releases: a trial build, or one signed with someone's own key. */
     val updates: AppUpdates? = updates(context)

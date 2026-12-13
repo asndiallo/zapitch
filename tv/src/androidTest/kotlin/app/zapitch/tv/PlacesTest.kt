@@ -49,6 +49,7 @@ import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.model.VersionName
 import app.zapitch.presentation.browse.ChannelBrowserUiState
 import app.zapitch.presentation.common.Operation
+import app.zapitch.presentation.copy.CopyState
 import app.zapitch.presentation.groups.GroupSection
 import app.zapitch.presentation.guide.GuideCursor
 import app.zapitch.presentation.guide.GuideDay
@@ -81,6 +82,7 @@ import app.zapitch.tv.ui.profile.ProfilesPane
 import app.zapitch.tv.ui.reminder.ReminderBanner
 import app.zapitch.tv.ui.search.SearchPlace
 import app.zapitch.tv.ui.settings.AboutPane
+import app.zapitch.tv.ui.settings.DevicesPane
 import app.zapitch.tv.ui.settings.PlaybackPane
 import app.zapitch.tv.ui.settings.SettingsPlace
 import app.zapitch.tv.ui.settings.SettingsTopic
@@ -516,6 +518,10 @@ class PlacesTest : RemoteTest() {
                         )
                     }
 
+                    SettingsTopic.Devices -> {
+                        DevicesPane(CopyState.Off, { events += "copy" }, {}, {})
+                    }
+
                     SettingsTopic.About -> {
                         AboutPane(
                             AppVersion("1", 1),
@@ -529,7 +535,7 @@ class PlacesTest : RemoteTest() {
             }
         }
         assertFocused("Profiles")
-        listOf("edit", "add-source", "US", "Soccer", "start", "check").forEachIndexed { index, expected ->
+        listOf("edit", "add-source", "US", "Soccer", "start", "copy", "check").forEachIndexed { index, expected ->
             press(List(index) { down } + ok)
             press(listOf(right))
             press(listOf(ok))
@@ -538,6 +544,29 @@ class PlacesTest : RemoteTest() {
             assertFocused(compose.activity.getString(SettingsTopic.entries[index].label))
             press(List(index) { up })
         }
+    }
+
+    @Test
+    fun aPressMeantToStopNeverSendsALogin() {
+        var state by mutableStateOf<CopyState>(CopyState.Waiting("10.0.0.2:4000"))
+        showIn(Place.Settings) {
+            DevicesPane(state, { events += "start" }, { events += "send" }, { events += "stop" })
+        }
+        press(listOf(right))
+        state = CopyState.Matching("123456")
+        compose.waitForIdle()
+        press(listOf(ok))
+        assertEquals(listOf("stop"), events)
+        press(listOf(up, ok))
+        assertEquals(listOf("stop", "send"), events)
+        state = CopyState.Sending
+        compose.waitForIdle()
+        press(listOf(ok))
+        assertEquals("stop", events.last())
+        state = CopyState.Sent
+        compose.waitForIdle()
+        press(listOf(ok))
+        assertEquals("start", events.last())
     }
 
     @Composable

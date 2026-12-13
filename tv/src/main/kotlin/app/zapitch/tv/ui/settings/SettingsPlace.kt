@@ -33,6 +33,7 @@ enum class SettingsTopic(
     Countries(R.string.countries_and_themes),
     Follows(R.string.teams_and_sports),
     Playback(R.string.playback),
+    Devices(R.string.other_devices),
     About(R.string.about),
 }
 
