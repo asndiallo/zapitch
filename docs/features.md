@@ -73,3 +73,30 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
   channels with how far through their programme is, then what the provider added in the last 90 days.
 - Updates: a new release is offered on Home, checked, and installed once you confirm. It can be turned off in About.
 - Search, favorites and recently watched.
+
+## Mac keyboard shortcuts
+
+The menus show them too.
+
+| Keys | What they do |
+|---|---|
+| <kbd>⌘F</kbd> or <kbd>⌘P</kbd> | Search where you are: channels, movies, shows or your library. Over the picture while live TV plays |
+| <kbd>Return</kbd> | From the search, go to what was found. On a channel or a title, open it |
+| <kbd>⌘1</kbd> to <kbd>⌘4</kbd> | Live TV, Movies, Shows, Library |
+| <kbd>⌥⌘↑</kbd> <kbd>⌥⌘↓</kbd> | Previous or next category |
+| <kbd>⌥⌘←</kbd> <kbd>⌥⌘→</kbd> | Previous or next country, language or shelf |
+| <kbd>⌘D</kbd> | Add or remove a favorite channel, or a title of My list on its page |
+| <kbd>⇧⌘L</kbd> | Channels as a list or as tiles |
+| <kbd>⌘R</kbd> | Refresh channels and guide |
+| <kbd>⌘[</kbd> or <kbd>Esc</kbd> | Back |
+
+In the player:
+
+| Keys | What they do |
+|---|---|
+| <kbd>F</kbd>, <kbd>M</kbd> | Full screen, mute |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Live TV: previous or next channel |
+| <kbd>⌫</kbd> | Live TV: the last channel watched |
+| <kbd>Space</kbd> | Movies and shows: play or pause |
+| <kbd>←</kbd> <kbd>→</kbd> | Movies and shows: 10 seconds back or forward |
+| <kbd>⌘→</kbd> | Shows: next episode |

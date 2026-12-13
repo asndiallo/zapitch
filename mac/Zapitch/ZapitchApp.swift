@@ -23,6 +23,7 @@ struct ZapitchApp: App {
         .commands {
             // One window, so one player: a provider may allow one connection.
             CommandGroup(replacing: .newItem) {}
+            BrowseCommands()
             PlayerCommands()
             RefreshCommands()
             UpdateCommands(updates: updates)

@@ -21,8 +21,7 @@ struct LibraryView: View {
                         hasKeyboard: area == .shelves, leave: { if $0 { enter(state) } }
                     ) { label in
                         guard let shelf = LibraryShelf.allCases.first(where: { $0.label == label }) else { return }
-                        model.open(target: shelf)
-                        area = .shelves
+                        open(shelf)
                     }
                     .focused($area, equals: .shelves)
                     tools(state)
@@ -33,20 +32,51 @@ struct LibraryView: View {
             .padding(.top, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .overlay {
-                if state.loaded && state.isEmpty {
+                if !state.text.isEmpty && state.isEmpty {
+                    ContentUnavailableView.search(text: state.text)
+                } else if state.loaded && state.isEmpty {
                     ContentUnavailableView(state.emptyText, systemImage: state.shelf.icon)
                 }
             }
+            .focusedSceneValue(
+                \.lists,
+                ListActions(group: { step in
+                    guard let shelf = LibraryShelf.allCases.item(step, from: state.shelf) else { return }
+                    open(shelf)
+                })
+            )
+            .focusedSceneValue(\.keep, keep(state))
         }
         .background(.pitch)
         .toolbarBackground(.hidden, for: .windowToolbar)
         .navigationTitle("Library")
+        .searchField($place.search, prompt: "Search library")
+        .onChange(of: place.search.text, initial: true) { _, text in model.search(query: text) }
+        .onChange(of: place.search.entered) {
+            Task {
+                await takeKeyboard(has: { area == .titles || area == .stations }, ask: { enter(model.state.value) })
+            }
+        }
         .task {
             // Back from a page or the player, it's on what was opened.
             let wanted = place.last ?? .shelves
             await takeKeyboard(has: { area != nil }, ask: { area = wanted })
         }
         .onChange(of: area) { _, area in if let area { place.last = area } }
+    }
+
+    private func open(_ shelf: LibraryShelf) {
+        model.open(target: shelf)
+        area = .shelves
+    }
+
+    /// Only a channel: a title is taken out of My list on its page.
+    private func keep(_ state: LibraryUiState) -> KeepAction? {
+        guard area == .stations, let id = place.station else { return nil }
+        return KeepAction(label: "Add to or Remove from Favorites") {
+            guard let item = state.stations.first(where: { $0.station.id == id }) else { return }
+            model.toggle(station: item.station)
+        }
     }
 
     /// Down from the shelves, to the first thing on this one unless one was chosen.
@@ -139,11 +169,12 @@ struct LibraryView: View {
             toggleFavorite: { model.toggle(station: $0) },
             play: { play(state.query, $0) }
         ) { station in
+            Divider()
             if isFavorites {
                 Button("Move Up") { model.move(station: station, up: true) }
-                    .disabled(station.id == state.stations.first?.station.id)
+                    .disabled(!state.text.isEmpty || station.id == state.stations.first?.station.id)
                 Button("Move Down") { model.move(station: station, up: false) }
-                    .disabled(station.id == state.stations.last?.station.id)
+                    .disabled(!state.text.isEmpty || station.id == state.stations.last?.station.id)
             } else {
                 Button("Remove from History") { model.forget(station: station) }
             }
@@ -154,7 +185,8 @@ struct LibraryView: View {
 
 /// Where someone is in the library, kept while something plays.
 @MainActor
-final class LibraryPlace: TitlePath {
+final class LibraryPlace: TitlePath, Searchable {
+    @Published var search = SearchField()
     @Published var title: TitleId?
     @Published var station: String?
     var last: LibraryView.Area?
@@ -168,62 +200,6 @@ private struct Watched: Identifiable {
     init(_ item: ContinueItem) {
         self.item = item
         id = TitleId(item.playable.title)
-    }
-}
-
-/// A few channels as rows, with [actions] of the list's own in each one's menu.
-private struct StationRows<Actions: View>: View {
-    let stations: [StationItem]
-    @Binding var chosen: String?
-    let hasKeyboard: Bool
-    let toggleFavorite: (Station) -> Void
-    let play: (Station) -> Void
-    @ViewBuilder let actions: (Station) -> Actions
-
-    var body: some View {
-        GeometryReader { space in
-            ScrollViewReader { scroll in
-                ScrollView {
-                    LazyVStack(spacing: 2) {
-                        ForEach(stations, id: \.station.id) { item in
-                            let station = item.station
-                            StationRow(
-                                item: item, name: station.name, chosen: station.id == chosen, width: space.size.width,
-                                play: { start(station) }, toggleFavorite: { toggleFavorite(station) }
-                            )
-                            .keyboardMark(station.id == chosen && hasKeyboard, cornerRadius: 10)
-                            .contextMenu {
-                                Button("Play") { start(station) }
-                                Button(item.favoriteAction) { toggleFavorite(station) }
-                                Divider()
-                                actions(station)
-                            }
-                        }
-                    }
-                    .padding(3)
-                    .padding(.bottom, 17)
-                }
-                .arrowKeys(through: stations.map(\.station.id), from: chosen, down: 1) { id in
-                    chosen = id
-                    scroll.scrollTo(id)
-                }
-                .onKeyPress(.return) {
-                    guard let station = stations.first(where: { $0.station.id == chosen })?.station else {
-                        return .ignored
-                    }
-                    start(station)
-                    return .handled
-                }
-                .onAppear {
-                    if let chosen { scroll.scrollTo(chosen, anchor: .center) }
-                }
-            }
-        }
-    }
-
-    private func start(_ station: Station) {
-        chosen = station.id
-        play(station)
     }
 }
 

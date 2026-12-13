@@ -49,11 +49,11 @@ enum TitleAction: Hashable { case play, startOver, retry, myList, forget }
 
 /// Movies, or shows: where someone is among them.
 @MainActor
-final class TitlePlace: TitlePath {
+final class TitlePlace: TitlePath, Searchable {
     let kind: TitleKind
     @Published var chosen: TitleId?
     @Published var found: TitleId?
-    @Published var search = ""
+    @Published var search = SearchField()
     @Published var scope = TitleSearchScope.category
     /// Made when the place is first opened, since it asks the provider for its categories.
     private(set) lazy var browser = Held(container.titles(profile: profile, kind: kind))

@@ -5,22 +5,19 @@ import ZapitchCore
 struct TitleBrowserView: View {
     @ObservedObject var place: TitlePlace
 
-    private enum Area { case groups, categories, titles }
-    @FocusState private var area: Area?
-    @State private var opened = false
-    @State private var listed = ListedTitles()
-
     private var isMovies: Bool { place.kind == .movie }
 
     var body: some View {
         let model = place.browser.model
         Observing(model.state) { state in
             Group {
-                if let category = state.categories.first(where: { $0.key == state.category }), !place.search.isEmpty {
+                if let category = state.categories.first(where: { $0.key == state.category }),
+                    !place.search.text.isEmpty
+                {
                     TitleSearchView(place: place, category: category)
                         .id(category.key)
                 } else {
-                    browser(model, state)
+                    TitleLists(place: place, state: state)
                 }
             }
             .padding(.horizontal, 20)
@@ -30,14 +27,24 @@ struct TitleBrowserView: View {
         .background(.pitch)
         .toolbarBackground(.hidden, for: .windowToolbar)
         .navigationTitle(isMovies ? "Movies" : "Shows")
-        .searchable(text: $place.search, prompt: isMovies ? "Search movies" : "Search shows")
+        .searchField($place.search, prompt: isMovies ? "Search movies" : "Search shows")
     }
+}
 
-    private func browser(_ model: TitleBrowserViewModel, _ state: TitleBrowserUiState) -> some View {
+/// Languages across the top, categories at the side, and the chosen one's titles.
+private struct TitleLists: View {
+    @ObservedObject var place: TitlePlace
+    let state: TitleBrowserUiState
+
+    private enum Area { case groups, categories, titles }
+    @FocusState private var area: Area?
+    @State private var opened = false
+    @State private var listed = ListedTitles()
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Chips(choices: state.groups, chosen: state.group, hasKeyboard: area == .groups) {
-                model.openGroup(group: $0)
-                area = .groups
+                openGroup($0)
             }
             .focused($area, equals: .groups)
             HStack(alignment: .top, spacing: 20) {
@@ -46,14 +53,22 @@ struct TitleBrowserView: View {
                     name: { GroupPrefix.shared.remove(name: $0.name, group: state.group) },
                     hasKeyboard: area == .categories
                 ) {
-                    model.openCategory(category: $0)
-                    area = .categories
+                    openCategory($0)
                 }
                 .focused($area, equals: .categories)
                 .frame(width: 184)
                 titles(state)
             }
         }
+        .focusedSceneValue(
+            \.lists,
+            ListActions(
+                category: {
+                    state.categories.item($0, from: state.categories.first { $0.key == state.category }).map(
+                        openCategory)
+                },
+                group: { state.groups.item($0, from: state.group).map(openGroup) })
+        )
         .overlay {
             if state.groups.isEmpty && state.loading is OperationDone {
                 ContentUnavailableView(
@@ -62,6 +77,16 @@ struct TitleBrowserView: View {
                         "Only Xtream sources have them for now, and Countries and themes in Settings can hide them."))
             }
         }
+    }
+
+    private func openGroup(_ group: String) {
+        place.browser.model.openGroup(group: group)
+        area = .groups
+    }
+
+    private func openCategory(_ category: TitleCategory) {
+        place.browser.model.openCategory(category: category)
+        area = .categories
     }
 
     /// Titles already there stay on screen while newer ones load.
@@ -93,7 +118,11 @@ struct TitleBrowserView: View {
         Task {
             // Shown before there was anything to choose, the groups above may have been given it.
             await takeKeyboard(has: { area != nil && (asked || area != .groups) }) {
+                guard !place.search.isTyping else { return }
                 asked = true
+                if place.chosen == nil {
+                    place.chosen = place.browser.model.state.value.titles.first.map { TitleId($0.key) }
+                }
                 area = .titles
             }
         }
@@ -143,8 +172,22 @@ private struct TitleSearchView: View {
                 }
             }
         }
-        .onChange(of: place.search, initial: true) { _, text in model.search(text: text) }
+        .onChange(of: place.search.text, initial: true) { _, text in model.search(text: text) }
         .onChange(of: place.scope, initial: true) { _, scope in model.searchIn(scope: scope) }
+        .onChange(of: place.search.entered) {
+            Task { await takeKeyboard(has: { hasKeyboard }, ask: startWithFound) }
+        }
+        .task { if place.search.inResults { await takeKeyboard(has: { hasKeyboard }, ask: startWithFound) } }
+        .onChange(of: hasKeyboard) { if hasKeyboard { place.search.inResults = true } }
+    }
+}
+
+extension TitleSearchView {
+    private func startWithFound() {
+        let found = held.model.state.value.titles.map { TitleId($0.key) }
+        guard let first = found.first else { return }
+        if !found.contains(where: { $0 == place.found }) { place.found = first }
+        hasKeyboard = true
     }
 }
 

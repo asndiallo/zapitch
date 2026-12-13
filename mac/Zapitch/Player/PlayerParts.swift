@@ -55,6 +55,20 @@ extension Track {
     }
 }
 
+struct MuteButton: View {
+    @ObservedObject var player: MpvPlayer
+
+    var body: some View {
+        let label: LocalizedStringKey = player.muted ? "Unmute" : "Mute"
+        Button {
+            player.muted.toggle()
+        } label: {
+            Label(label, systemImage: player.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+        }
+        .help("\(Text(label)) (M)")
+    }
+}
+
 /// How the picture fills the window.
 struct PictureMenu: View {
     @Binding var picture: PictureFit

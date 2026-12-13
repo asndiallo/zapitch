@@ -11,6 +11,8 @@ struct PlayerFrame<Controls: View, Over: View>: View {
     let error: UiError?
     /// The controls stay, as while a film is paused or its seek bar held.
     let holdsControls: Bool
+    /// Something is over the picture that Esc closes first, and that may be typed in, so the player's keys are off.
+    @Binding var covered: Bool
     let retry: () -> Void
     let close: () -> Void
     @ViewBuilder let controls: (Binding<PictureFit>) -> Controls
@@ -34,13 +36,21 @@ struct PlayerFrame<Controls: View, Over: View>: View {
                 .opacity(session.showsPicture ? 1 : 0)
                 .ignoresSafeArea()
                 StatusView(status: status, error: error, retry: retry)
-                if controlsShown || holdsControls {
+                if (controlsShown || holdsControls) && !covered {
                     frame(picture)
                         .transition(.opacity)
                 }
                 over
             }
-            .focusedSceneValue(\.player, PlayerActions(leave: leave, floatsOnTop: $floatsOnTop, picture: picture))
+            .focusedSceneValue(
+                \.player,
+                covered
+                    ? nil
+                    : PlayerActions(
+                        leave: leave, floatsOnTop: $floatsOnTop, picture: picture,
+                        muted: Binding(get: { session.player.muted }, set: { session.player.muted = $0 }),
+                        fullScreen: { window?.toggleFullScreen(nil) })
+            )
             .onChange(of: settings.picture, initial: true) { _, picture in session.player.picture = picture }
         }
         .background(.black)
@@ -54,7 +64,7 @@ struct PlayerFrame<Controls: View, Over: View>: View {
             // Esc isn't a shortcut a menu can take, so it's caught here while the player shows.
             escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
                 guard event.keyCode == Self.escapeKey else { return event }
-                leave()
+                if covered { covered = false } else { leave() }
                 return nil
             }
         }
@@ -80,7 +90,7 @@ struct PlayerFrame<Controls: View, Over: View>: View {
                 } label: {
                     Label("Full screen", systemImage: "arrow.up.left.and.arrow.down.right")
                 }
-                .help("Full screen")
+                .help("Full screen (F)")
             }
             Spacer()
             controls(picture)

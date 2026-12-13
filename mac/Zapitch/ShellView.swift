@@ -11,9 +11,8 @@ struct ShellView: View {
     @State private var place = Place.liveTv
 
     // Kept here, so leaving the player comes back to the same category and channel.
-    @StateObject private var liveTv: Held<ChannelBrowserViewModel>
+    @StateObject private var liveTv: LivePlace
     @StateObject private var refresher: Refresher
-    @State private var chosen: String?
     @StateObject private var movies: TitlePlace
     @StateObject private var shows: TitlePlace
     @StateObject private var library: LibraryPlace
@@ -33,7 +32,7 @@ struct ShellView: View {
         self.switchProfile = switchProfile
         self.setUpFromTv = setUpFromTv
         _refresher = StateObject(wrappedValue: Refresher(container: container, profile: profile))
-        _liveTv = StateObject(wrappedValue: Held(container.liveTv(profile: profile)))
+        _liveTv = StateObject(wrappedValue: LivePlace(container: container, profile: profile))
         _movies = StateObject(wrappedValue: TitlePlace(container: container, profile: profile, kind: .movie))
         _shows = StateObject(wrappedValue: TitlePlace(container: container, profile: profile, kind: .show))
         _library = StateObject(wrappedValue: LibraryPlace(container: container, profile: profile))
@@ -52,7 +51,7 @@ struct ShellView: View {
             } detail: {
                 switch place {
                 case .liveTv:
-                    LiveTvView(model: liveTv.model, chosen: $chosen, play: playChannel)
+                    LiveTvView(place: liveTv, play: playChannel)
                 case .movies:
                     titles(in: movies)
                 case .shows:
@@ -73,7 +72,24 @@ struct ShellView: View {
             }
             .toolbar { RefreshButton(container: container, refresher: refresher) }
             .focusedSceneValue(\.refresher, refresher)
+            .focusedSceneValue(\.place, $place)
+            .finds(find)
         }
+    }
+
+    private var find: FindAction {
+        switch place {
+        case .liveTv: FindAction(label: "Search Channels", run: liveTv.askForSearch)
+        case .movies: FindAction(label: "Search Movies") { search(movies) }
+        case .shows: FindAction(label: "Search Shows") { search(shows) }
+        case .library: FindAction(label: "Search Library") { search(library) }
+        }
+    }
+
+    /// From a title's page, back to the list it was opened from.
+    private func search(_ place: TitlePath & Searchable) {
+        place.pages.removeAll()
+        place.askForSearch()
     }
 
     private func titles(in place: TitlePlace) -> some View {

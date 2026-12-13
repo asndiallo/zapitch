@@ -21,6 +21,7 @@ struct TitlePlayerView: View {
             let paused = pausedNow.boolValue
             PlayerFrame(
                 session: session, origin: "Back", status: status, error: state.error, holdsControls: paused || seeking,
+                covered: .constant(false),
                 retry: session.model.reload, close: close
             ) { picture in
                 VStack(alignment: .leading, spacing: 14) {
@@ -163,6 +164,7 @@ private struct Buttons: View {
             }
             Spacer()
             if !state.seasons.isEmpty { EpisodesMenu(state: state) { playback.play(episode: $0) } }
+            MuteButton(player: session.player)
             PictureMenu(picture: $picture)
             TracksMenu(tracks: session.tracks, player: session.player)
         }

@@ -5,6 +5,7 @@ import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.Station
 import app.zapitch.domain.model.StreamLocation
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.domain.usecase.ToggleFavorite
@@ -101,6 +102,20 @@ internal class PlayerViewModelTest : ViewModelTest() {
             // The channel before is one press away, as after any zap.
             viewModel.backToLast()
             assertEquals(1, viewModel.playing())
+        }
+
+    @Test
+    fun aChannelFoundBySearchPlaysAndZappingGoesOnThroughWhatWasFound() =
+        test {
+            val viewModel = viewModel(firstId = 1)
+            advanceUntilIdle()
+            val found = listOf(8L, 9L).map(::testChannel).map { Station(it.name, listOf(it), it) }
+            viewModel.choose(found[1], found)
+            assertEquals(9, viewModel.playing())
+            viewModel.next()
+            assertEquals(8, viewModel.playing())
+            viewModel.backToLast()
+            assertEquals(9, viewModel.playing())
         }
 
     private fun PlayerViewModel.playing() =
