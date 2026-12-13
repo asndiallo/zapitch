@@ -32,6 +32,9 @@ public data class CopiedProfile(
     val favorites: List<CopiedFavorite>,
     val recents: List<CopiedRecent>,
     val variants: List<CopiedVariant>,
+    val myList: List<CopiedListed> = emptyList(),
+    val myListOrder: MyListOrder = MyListOrder.Added,
+    val watched: List<CopiedWatch> = emptyList(),
 )
 
 /** A country or theme the profile watches. */
@@ -47,6 +50,23 @@ public data class CopiedFavorite(
 
 public data class CopiedRecent(
     val channel: ChannelKey,
+    val watchedAtEpochMillis: Long,
+)
+
+/** The whole title, since the other device may never have loaded its category, and opens it by what it stored. */
+public data class CopiedListed(
+    val title: Title,
+    val addedAtEpochMillis: Long,
+)
+
+/** How far a movie or an episode was watched. */
+public data class CopiedWatch(
+    val title: Title,
+    /** Null for a movie. */
+    val episode: Long?,
+    val season: Int?,
+    val number: Int?,
+    val progress: Progress,
     val watchedAtEpochMillis: Long,
 )
 
