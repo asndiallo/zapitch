@@ -10,6 +10,7 @@ import app.zapitch.data.sql.SqlGroupSelection
 import app.zapitch.data.sql.SqlGuideReader
 import app.zapitch.data.sql.SqlGuideWriter
 import app.zapitch.data.sql.SqlPinStore
+import app.zapitch.data.sql.SqlProfileCopies
 import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlProgrammeReader
 import app.zapitch.data.sql.SqlRecordingAddresses
@@ -34,6 +35,7 @@ import app.zapitch.domain.usecase.CatchUp
 import app.zapitch.domain.usecase.ChangePin
 import app.zapitch.domain.usecase.CheckPin
 import app.zapitch.domain.usecase.EditSource
+import app.zapitch.domain.usecase.GatherCopy
 import app.zapitch.domain.usecase.GetTitleDetails
 import app.zapitch.domain.usecase.LargeWork
 import app.zapitch.domain.usecase.LoadTitles
@@ -45,6 +47,7 @@ import app.zapitch.domain.usecase.RefreshSource
 import app.zapitch.domain.usecase.RefreshStaleSources
 import app.zapitch.domain.usecase.RemoveSource
 import app.zapitch.domain.usecase.ToggleFavorite
+import app.zapitch.domain.usecase.UseCopy
 import app.zapitch.presentation.app.ActiveProfile
 import app.zapitch.presentation.guide.GuideDownloads
 import app.zapitch.presentation.guide.GuideNow
@@ -100,6 +103,10 @@ public class Core(
     public val catchUp: CatchUp =
         CatchUp(providers, SqlProgrammeReader(db, io), SqlRecordingAddresses(db, io), vault, playbackSettings, clock)
     public val removeSource: RemoveSource = RemoveSource(sources, vault, guideAddresses)
+
+    private val copies = SqlProfileCopies(db, io)
+    public val gatherCopy: GatherCopy = GatherCopy(sources, vault, guideAddresses, copies)
+    public val useCopy: UseCopy = UseCopy(sources, vault, guideAddresses, copies, refreshSource, removeSource)
 
     private val pins = SqlPinStore(db, io)
     public val checkPin: CheckPin = CheckPin(pins, platform.pinHasher, clock)

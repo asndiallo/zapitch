@@ -1,0 +1,232 @@
+package app.zapitch.core
+
+import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.ChannelView
+import app.zapitch.domain.model.PinChange
+import app.zapitch.domain.model.PinCheck
+import app.zapitch.domain.model.Profile
+import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.ProviderAccount
+import app.zapitch.domain.model.ProviderException
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** From one device to another, each a whole [Core] with its own database. */
+class CopyTest {
+    private val down = mutableSetOf<String>()
+
+    private inner class Device {
+        val vault = MemoryVault()
+        val guides = MemoryAddresses()
+        val driver = memoryDriver()
+        val core =
+            Core(
+                Platform(
+                    database = driver,
+                    http =
+                        HttpClient(
+                            MockEngine { request ->
+                                val host = request.url.host
+                                if (host in down) respond("", HttpStatusCode.BadGateway) else respond(playlist(host))
+                            },
+                        ),
+                    vault = vault,
+                    guideAddresses = guides,
+                    playbackSettings = FixedSettings(),
+                    pinHasher = PlainHasher(),
+                    io = Dispatchers.Default,
+                    clock = { 1_000_000L },
+                ),
+            )
+
+        suspend fun add(
+            host: String,
+            profile: Profile? = null,
+        ) = core.addSource(account(host), name = host, profile = profile?.id, firstProfileName = "Me")
+
+        suspend fun profiles() = core.profiles.profiles().first()
+
+        suspend fun sources() = core.sources.sources().first()
+
+        suspend fun search(
+            profile: Profile,
+            text: String,
+        ) = core
+            .servicesFor(profile.id)
+            .catalog
+            .channels(ChannelQuery.Search(text))
+            .first()
+
+        suspend fun favorites(profile: Profile) =
+            core
+                .servicesFor(profile.id)
+                .catalog
+                .channels(ChannelQuery.Favorites)
+                .first()
+                .map { it.name }
+    }
+
+    private fun account(host: String) = ProviderAccount.M3u("http://$host/list.m3u")
+
+    private fun playlist(host: String) =
+        """
+        #EXTM3U
+        #EXTINF:-1 group-title="US| News",Harbor of $host
+        http://$host/1
+        #EXTINF:-1 group-title="UK| News",Capital of $host
+        http://$host/2
+        """.trimIndent()
+
+    private val tv = Device()
+    private val mac = Device()
+
+    @AfterTest
+    fun close() =
+        listOf(tv, mac).forEach {
+            it.core.scope.cancel()
+            it.driver.close()
+        }
+
+    private suspend fun copied() = assertNotNull(CopyText.copy(CopyText.of(tv.core.gatherCopy())))
+
+    @Test
+    fun everythingAProfileChoseArrivesUnderTheOtherDevicesOwnNumbers() =
+        runTest {
+            mac.add("old.example")
+            tv.add("one.example")
+            val me = tv.profiles().single()
+            tv.add("two.example", me)
+            val sources = tv.sources().map { it.id }
+            tv.guides.save(sources[0], listOf("http://g/b.xml", "http://g/a.xml"))
+            val library = tv.core.servicesFor(me.id).library
+            val (harbor, capital) = listOf("Harbor of two", "Capital of one").map { tv.search(me, it).single() }
+            library.setFavorite(harbor.key, true)
+            library.setFavorite(capital.key, true)
+            library.markWatched(capital.key, 42)
+            library.setChannelView(ChannelView.Tiles)
+            val kid = tv.core.profiles.create("Kid", ProfileColor.Coral, setOf(sources[1]))
+            tv.core.changePin(kid, PinChange.Set("1234"), kids = true)
+
+            assertEquals(emptyList(), mac.core.useCopy(copied()))
+
+            val (mine, kids) = mac.profiles()
+            assertEquals(listOf("Me", "Kid"), listOf(mine.name, kids.name))
+            assertEquals(listOf("Harbor of two.example", "Capital of one.example"), mac.favorites(mine))
+            assertEquals(
+                listOf("Capital of one.example"),
+                mac.core
+                    .servicesFor(mine.id)
+                    .catalog
+                    .channels(ChannelQuery.Recent)
+                    .first()
+                    .map { it.name },
+            )
+            assertEquals(
+                ChannelView.Tiles,
+                mac.core
+                    .servicesFor(mine.id)
+                    .library
+                    .channelView()
+                    .first(),
+            )
+            assertTrue(kids.kids && kids.hasPin)
+            assertEquals(PinCheck.Correct, mac.core.checkPin(kids.id, "1234"))
+            assertEquals(listOf("one.example", "two.example"), mac.sources().map { it.name }, "the old one is gone")
+            assertEquals(
+                setOf(account("one.example"), account("two.example")),
+                mac.vault.accounts.values
+                    .toSet(),
+            )
+            val one = mac.sources().first { it.name == "one.example" }.id
+            assertEquals(listOf("http://g/b.xml", "http://g/a.xml"), mac.guides.of(one))
+        }
+
+    @Test
+    fun copyingAgainKeepsTheSourceAndDropsWhatWasUndone() =
+        runTest {
+            tv.add("one.example")
+            val me = tv.profiles().single()
+            val library = tv.core.servicesFor(me.id).library
+            val harbor = tv.search(me, "Harbor").single()
+            library.setFavorite(harbor.key, true)
+            mac.core.useCopy(copied())
+            val source = mac.sources().single()
+            library.setFavorite(harbor.key, false)
+            down += "one.example"
+
+            assertEquals(emptyList(), mac.core.useCopy(copied()), "its channels are still there")
+
+            assertEquals(source.id, mac.sources().single().id)
+            assertEquals(emptyList(), mac.favorites(mac.profiles().single()))
+            assertEquals(2, mac.search(mac.profiles().single(), "example").size)
+        }
+
+    @Test
+    fun oneProviderBeingDownDoesNotLoseTheRest() =
+        runTest {
+            tv.add("one.example")
+            tv.add("two.example", tv.profiles().single())
+            down += "two.example"
+            assertEquals(listOf("two.example"), mac.core.useCopy(copied()))
+            assertEquals(2, mac.sources().size)
+        }
+
+    @Test
+    fun aFailedCopyLeavesTheDeviceAsItWas() =
+        runTest {
+            mac.add("old.example")
+            val before = mac.profiles()
+            tv.add("one.example")
+            down += "one.example"
+            assertFailsWith<ProviderException> { mac.core.useCopy(copied()) }
+            assertEquals(before, mac.profiles())
+            assertEquals(listOf("old.example"), mac.sources().map { it.name })
+            assertEquals(
+                listOf<ProviderAccount>(account("old.example")),
+                mac.vault.accounts.values
+                    .toList(),
+            )
+        }
+
+    @Test
+    fun aSourceWhoseLoginIsGoneIsLeftOut() =
+        runTest {
+            tv.add("one.example")
+            tv.add("two.example", tv.profiles().single())
+            tv.vault.remove(tv.sources()[1].id)
+            mac.core.useCopy(copied())
+            assertEquals(
+                1,
+                mac
+                    .profiles()
+                    .single()
+                    .sources.size,
+            )
+        }
+
+    @Test
+    fun damagedNewerOrUnlockedKidsTextIsRefused() =
+        runTest {
+            tv.add("one.example")
+            val text = CopyText.of(tv.core.gatherCopy())
+            assertNull(CopyText.copy("{"))
+            assertNull(CopyText.copy(text.replace("\"format\":1", "\"format\":2")))
+            assertNull(CopyText.copy(text.replace("\"kids\":false", "\"kids\":true")), "a kids profile has a PIN")
+            assertNotNull(CopyText.copy(text.replace("\"format\":1", "\"format\":1,\"new\":[]")))
+            assertFalse("example" in tv.core.gatherCopy().toString(), "logs never show an address")
+        }
+}

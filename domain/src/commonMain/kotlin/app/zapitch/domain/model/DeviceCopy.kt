@@ -1,0 +1,57 @@
+package app.zapitch.domain.model
+
+/**
+ * What another device needs to start where this one is: the sources and the profiles. Channels and guides aren't in
+ * it, since each device downloads its own.
+ */
+public data class DeviceCopy(
+    val sources: List<CopiedSource>,
+    val profiles: List<CopiedProfile>,
+)
+
+/** [id] is the sending device's, and only ties profiles to their sources: each device numbers its own. */
+public data class CopiedSource(
+    val id: SourceId,
+    val name: String,
+    val account: ProviderAccount,
+    val guides: List<String>,
+) {
+    /** A guide's address can carry a personal key. */
+    override fun toString(): String = "CopiedSource(redacted)"
+}
+
+public data class CopiedProfile(
+    val name: String,
+    val color: ProfileColor,
+    /** A kids profile always has one. */
+    val pin: HashedPin?,
+    val kids: Boolean,
+    val channelView: ChannelView,
+    val sources: Set<SourceId>,
+    val groups: List<CopiedGroup>,
+    val favorites: List<CopiedFavorite>,
+    val recents: List<CopiedRecent>,
+    val variants: List<CopiedVariant>,
+)
+
+/** A country or theme the profile watches. */
+public data class CopiedGroup(
+    val source: SourceId,
+    val name: String,
+)
+
+public data class CopiedFavorite(
+    val channel: ChannelKey,
+    val position: Long,
+)
+
+public data class CopiedRecent(
+    val channel: ChannelKey,
+    val watchedAtEpochMillis: Long,
+)
+
+/** The quality chosen by hand for the station called [stem]. */
+public data class CopiedVariant(
+    val channel: ChannelKey,
+    val stem: String,
+)
