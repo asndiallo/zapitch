@@ -34,7 +34,10 @@ internal suspend fun <T> serveOnce(
                 .first()
                 .port
         onReady("$host:$port")
-        return result.await().also { delay(RESPONSE_GRACE) }
+        // Not await, which would skip the grace when the routes gave up.
+        result.join()
+        delay(RESPONSE_GRACE)
+        return result.await()
     } finally {
         withContext(NonCancellable) { server.stopSuspend(0, STOP_TIMEOUT_MILLIS) }
     }

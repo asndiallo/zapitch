@@ -41,6 +41,7 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
 | Live TV with what's on now, numbered favorites, and back to the last channel | ✓ | ✓ |
 | Movies and shows with resume, next episode, audio and subtitles | ✓ | ✓ |
 | My list and history | ✓ | ✓ |
+| A Home with what to continue, your list and your channels | ✓ | ✓ |
 | A picture that's whole, fills the screen or is stretched | ✓ | ✓ |
 | Updates from its releases, checked before they install | ✓ | ✓ |
 | Sign in from your phone with a QR code | ✓ | |

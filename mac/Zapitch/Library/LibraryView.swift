@@ -193,24 +193,6 @@ final class LibraryPlace: TitlePath, Searchable {
     private(set) lazy var library = Held(container.library(profile: profile))
 }
 
-private struct Watched: Identifiable {
-    let item: ContinueItem
-    let id: TitleId
-
-    init(_ item: ContinueItem) {
-        self.item = item
-        id = TitleId(item.playable.title)
-    }
-}
-
-extension ContinueItem {
-    /// Nil for a movie.
-    fileprivate var episodeCode: String? {
-        guard let season, let number else { return nil }
-        return String(localized: "S\(season.int32Value) E\(number.int32Value)")
-    }
-}
-
 extension LibraryShelf {
     fileprivate var label: String {
         switch self {
