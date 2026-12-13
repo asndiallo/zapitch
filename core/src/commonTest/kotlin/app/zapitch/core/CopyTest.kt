@@ -1,17 +1,23 @@
 package app.zapitch.core
 
+import app.cash.sqldelight.db.QueryResult
+import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PinChange
 import app.zapitch.domain.model.PinCheck
 import app.zapitch.domain.model.PlayableKey
+import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.Reminder
+import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
@@ -222,6 +228,72 @@ class CopyTest {
         }
 
     @Test
+    fun teamsSportsRemindersAndPreferencesArriveToo() =
+        runTest {
+            mac.add("old.example")
+            tv.add("one.example")
+            val me = tv.profiles().single()
+            val harbor = tv.search(me, "Harbor").single()
+            val services = tv.core.servicesFor(me.id)
+            services.follows.setTeam("Harbor FC", true)
+            services.follows.setSport(Sport.Cricket, true)
+            val reminder = Reminder(harbor.key, harbor.name, "Evening Report", 2_000_000, 3_000_000)
+            services.reminders.add(reminder)
+            tv.core.playbackSettings.update(PlaybackSettings(groupQualities = false, autoplayNext = false))
+            mac.core.playbackSettings.update(PlaybackSettings(buffering = Buffering.Stable))
+
+            mac.core.useCopy(copied())
+
+            val mine = mac.core.servicesFor(mac.profiles().single().id)
+            val here = mac.sources().single().id
+            assertEquals(Follows(setOf("Harbor FC"), setOf(Sport.Cricket)), mine.follows.follows().first())
+            assertEquals(
+                listOf(reminder.copy(channel = reminder.channel.copy(source = here))),
+                mine.reminders.reminders().first(),
+            )
+            assertEquals(
+                PlaybackSettings(buffering = Buffering.Stable, groupQualities = false, autoplayNext = false),
+                mac.core.playbackSettings.settings.value,
+                "buffering suits each device's network",
+            )
+        }
+
+    /** A choice added to profiles later, and forgotten here, would silently not be copied. */
+    @Test
+    fun everyTableOfAProfileIsCopied() =
+        runTest {
+            val tables =
+                tv.driver
+                    .executeQuery(
+                        null,
+                        "SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c " +
+                            "WHERE m.type = 'table' AND c.name = 'profileId' ORDER BY m.name",
+                        { cursor ->
+                            val names = mutableListOf<String>()
+                            while (cursor.next().value) names += assertNotNull(cursor.getString(0))
+                            QueryResult.Value(names.toList())
+                        },
+                        0,
+                    ).value
+            assertEquals(
+                listOf(
+                    "chosenVariant",
+                    "favorite",
+                    "followedSport",
+                    "followedTeam",
+                    "myList",
+                    "profileSource",
+                    "recent",
+                    "reminder",
+                    "selectedGroup",
+                    "watch",
+                ),
+                tables,
+                "copy a new one in SqlProfileCopies, then add it here",
+            )
+        }
+
+    @Test
     fun aCopyFromBeforeFilmsWereInItIsStillRead() {
         val older =
             """{"format":1,"sources":[],"profiles":[{"name":"Me","color":"Lime","pinHash":null,"pinSalt":null,
@@ -229,6 +301,7 @@ class CopyTest {
         val profile = assertNotNull(CopyText.copy(older)).profiles.single()
         assertEquals(emptyList(), profile.myList)
         assertEquals(emptyList(), profile.watched)
+        assertTrue(profile.follows.isEmpty)
     }
 
     @Test

@@ -39,6 +39,8 @@ public class CopyToDeviceViewModel(
                         throw e
                     } catch (_: CopyUnavailableException) {
                         CopyState.Unavailable
+                    } catch (_: CopyFailedException) {
+                        CopyState.Failed
                     }
             }
     }

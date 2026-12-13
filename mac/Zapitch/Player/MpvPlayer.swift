@@ -17,7 +17,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     var onTracks: (() -> Void)?
 
     private var mpv: OpaquePointer?
-    @Published var muted = false { didSet { set("mute", muted ? "yes" : "no") } }
+    @Published var muted = false { didSet { applyMute() } }
     private let waker = Waker()
     private var defaultUserAgent = ""
 
@@ -33,6 +33,9 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
 
     /// Where films are read from, or nil for live TV, which mpv reads itself.
     private let files: TitleFiles?
+
+    /// Kept, as a stream can be paused before it's loaded.
+    private var paused = false
 
     private var settle: Task<Void, Never>?
 
@@ -91,6 +94,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     /// mpv stops a stream in the background, so the next one waits: a provider may allow only one connection.
     func open(location: StreamLocation, startAtMillis: Int64) {
         showsPicture = false
+        paused = false
         guard mpv != nil else {
             // libmpv didn't start: nothing will ever play, and saying so is better than loading forever. Told once the
             // caller is done asking, as a player tells of a failure.
@@ -106,9 +110,15 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         }
     }
 
-    func resume() { set("pause", "no") }
+    func resume() {
+        paused = false
+        set("pause", "no")
+    }
 
-    func pause() { set("pause", "yes") }
+    func pause() {
+        paused = true
+        set("pause", "yes")
+    }
 
     func stop() {
         waiting = nil
@@ -126,7 +136,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         playback?.opening()
         set("user-agent", location.headers.userAgent ?? defaultUserAgent)
         set("referrer", location.headers.referrer ?? "")
-        set("pause", "no")
+        set("pause", paused ? "yes" : "no")
         set("start", startAtMillis > 0 ? Self.seconds(startAtMillis) : "none")
         let address = files?.address(for: location, userAgent: location.headers.userAgent ?? defaultUserAgent)
         command("loadfile", address ?? location.url, "replace")
@@ -169,6 +179,9 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         set("video-aspect-override", nudged ? again : plain)
     }
 
+    /// At the output, since mpv's own mute is only heard once the two seconds it has handed over have played.
+    private func applyMute() { set("ao-mute", muted ? "yes" : "no") }
+
     // MARK: Tracks
 
     /// Plays [track], and starts the next channel in its language.
@@ -203,6 +216,9 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
                 httpStatus = nil
                 showsPicture = true
                 playback?.ready()
+            case MPV_EVENT_AUDIO_RECONFIG:
+                // Each output starts with its sound on.
+                if muted { applyMute() }
             case MPV_EVENT_SEEK:
                 if files != nil { playback?.buffering() }
             case MPV_EVENT_END_FILE:
@@ -338,10 +354,10 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         "idle": "yes",
         "keep-open": "no",
         "audio-client-name": "Zapitch",
-        // All but mono, which is played as stereo. On macOS 27, mpv 0.41 fails to open Core Audio for mono, plays it
-        // another way, and leaves behind a listener that crashes the app once headphones or a speaker come or go:
+        // Not Core Audio, mpv's first choice: when it fails to open, mpv 0.41 leaves behind a listener that crashes the
+        // app once headphones or a speaker come or go, even long after. So it mustn't be what's tried next either.
         // https://github.com/mpv-player/mpv/issues/18274
-        "audio-channels": "7.1,5.1,stereo",
+        "ao": "avfoundation",
         "subs-fallback": "yes",
         // Simpler scaling, as a TV's player does: it took a third of the graphics memory, 57 MB, and a quarter of the CPU.
         "profile": "fast",

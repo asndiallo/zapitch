@@ -10,11 +10,13 @@ import app.zapitch.domain.model.CopiedProfile
 import app.zapitch.domain.model.CopiedRecent
 import app.zapitch.domain.model.CopiedVariant
 import app.zapitch.domain.model.CopiedWatch
+import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.HashedPin
 import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.port.ProfileCopies
 import kotlinx.coroutines.CoroutineDispatcher
@@ -74,10 +76,20 @@ public class SqlProfileCopies(
                                     MyListOrder.entries.firstOrNull { it.name == name } ?: MyListOrder.Added
                                 },
                             watched = watched(id),
+                            follows = follows(id),
+                            reminders = queries.reminders(id, ::reminderOf).executeAsList(),
                         )
                     }
             }
         }
+
+    private fun follows(profile: Long): Follows {
+        val sports = queries.followedSports(profile).executeAsList()
+        return Follows(
+            teams = queries.followedTeams(profile).executeAsList().toSet(),
+            sports = Sport.entries.filter { it.name in sports }.toSet(),
+        )
+    }
 
     private fun myList(profile: Long): List<CopiedListed> =
         titles
@@ -140,6 +152,9 @@ public class SqlProfileCopies(
         queries.setMyListOrder(profile.myListOrder.name, id)
         profile.myList.forEach { add(id, it) }
         profile.watched.forEach { add(id, it) }
+        profile.follows.teams.forEach { queries.followTeam(id, it) }
+        profile.follows.sports.forEach { queries.followSport(id, it.name) }
+        profile.reminders.forEach { queries.add(id, it) }
     }
 
     private fun add(

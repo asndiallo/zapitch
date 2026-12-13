@@ -66,6 +66,12 @@ public class TitlePlayback(
     private var reached: Progress? = null
     private var ticks = 0
 
+    /** Whether the stream failed and the next one isn't open yet, so the player has nothing to move through. */
+    private var dropped = false
+
+    /** Where it was moved to while [dropped], for the next stream to start at: its link may already be on its way. */
+    private var movedTo: Long? = null
+
     /** Where the stream last stopped too early, until playback gets past it. */
     private var cutShortAt: Long? = null
     private var dismissed = false
@@ -115,6 +121,12 @@ public class TitlePlayback(
         val target = positionMillis.coerceIn(0, end)
         _progress.value = Progress(target, end)
         cutShortAt = null
+        if (dropped) {
+            movedTo = target
+            reached = _progress.value
+            keepPlace()
+            return
+        }
         seeking?.cancel()
         seeking =
             scope.launch {
@@ -132,6 +144,7 @@ public class TitlePlayback(
 
     public fun play(episode: Episode) {
         keepPlace()
+        _paused.value = false
         watch.play(episode)
     }
 
@@ -173,6 +186,8 @@ public class TitlePlayback(
                 nearEnd || (cut != null && abs(last.positionMillis - cut) <= SAME_PLACE_MILLIS)
             }
         if (over) {
+            // It was watched to the end, so closing has no place to keep.
+            forgetPlace()
             watch.onEnded()
         } else {
             cutShortAt = last?.positionMillis
@@ -192,7 +207,9 @@ public class TitlePlayback(
         if (reconnect?.isActive == true) return
         keepPlace()
         lag.forget()
+        if (seeking != null) reached = _progress.value
         cancelSeek()
+        dropped = true
         player.stop()
         val wait = recovery.failed(failure) ?: return
         reconnect =
@@ -209,6 +226,8 @@ public class TitlePlayback(
             cutShortAt = null
             _upNext.value = null
             offeredAt = null
+            // Not for the first one, which can be paused before it's known.
+            if (shown.episode != null) _paused.value = false
         }
         // The state also changes as progress is kept, which is nothing to the player.
         val changed = state.stream != shown.stream
@@ -224,11 +243,14 @@ public class TitlePlayback(
     ) {
         reconnect?.cancel()
         reconnect = null
+        val from = movedTo ?: startAtMillis
         forgetPlace()
-        _progress.value = Progress(startAtMillis, 0)
-        _paused.value = false
+        _progress.value = Progress(from, 0)
         recovery.opening()
-        lag.open { player.open(stream.location, startAtMillis) }
+        lag.open {
+            player.open(stream.location, from)
+            if (_paused.value) player.pause()
+        }
     }
 
     private fun stop() {
@@ -243,6 +265,8 @@ public class TitlePlayback(
     private fun forgetPlace() {
         cancelSeek()
         reached = null
+        dropped = false
+        movedTo = null
         ticks = 0
     }
 

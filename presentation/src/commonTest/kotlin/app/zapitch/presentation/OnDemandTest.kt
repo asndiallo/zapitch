@@ -375,6 +375,19 @@ internal class OnDemandTest : ViewModelTest() {
         }
 
     @Test
+    fun leavingAfterTheEndDoesNotUnfinishIt() =
+        test {
+            val viewModel = player(PlayableKey(show.key, 22))
+            viewModel.onProgress(8_000, 10_000)
+            viewModel.onEnded()
+            // The player says where it was as it's left.
+            viewModel.onProgress(8_000, 10_000)
+            runCurrent()
+            advanceUntilIdle()
+            assertEquals(true, titles.progress(PlayableKey(show.key, 22))?.finished)
+        }
+
+    @Test
     fun theUpNextCountdownFollowsPlaybackFromWhenItWasOffered() =
         test {
             assertEquals(10_000, UpNext.countdownLeft(offeredAtMillis = 50_000, positionMillis = 50_000))

@@ -107,8 +107,9 @@ public class Core(
     public val removeSource: RemoveSource = RemoveSource(sources, vault, guideAddresses)
 
     private val copies = SqlProfileCopies(db, io)
-    public val gatherCopy: GatherCopy = GatherCopy(sources, vault, guideAddresses, copies)
-    public val useCopy: UseCopy = UseCopy(sources, vault, guideAddresses, copies, refreshSource, removeSource)
+    public val gatherCopy: GatherCopy = GatherCopy(sources, vault, guideAddresses, copies, playbackSettings)
+    public val useCopy: UseCopy =
+        UseCopy(sources, vault, guideAddresses, copies, refreshSource, removeSource, playbackSettings)
 
     private val pins = SqlPinStore(db, io)
     public val checkPin: CheckPin = CheckPin(pins, platform.pinHasher, clock)

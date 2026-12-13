@@ -5,17 +5,21 @@ import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.CopiedFavorite
 import app.zapitch.domain.model.CopiedGroup
 import app.zapitch.domain.model.CopiedListed
+import app.zapitch.domain.model.CopiedPreferences
 import app.zapitch.domain.model.CopiedProfile
 import app.zapitch.domain.model.CopiedRecent
 import app.zapitch.domain.model.CopiedSource
 import app.zapitch.domain.model.CopiedVariant
 import app.zapitch.domain.model.CopiedWatch
 import app.zapitch.domain.model.DeviceCopy
+import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.HashedPin
 import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.ProfileColor
 import app.zapitch.domain.model.Progress
+import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
@@ -34,7 +38,12 @@ public object CopyText {
 
     public fun of(copy: DeviceCopy): String =
         json.encodeToString(
-            CopyDto(FORMAT, copy.sources.map(::SourceDto), copy.profiles.map(::ProfileDto)),
+            CopyDto(
+                FORMAT,
+                copy.sources.map(::SourceDto),
+                copy.profiles.map(::ProfileDto),
+                copy.preferences?.let { PreferencesDto(it.groupQualities, it.autoplayNext) },
+            ),
         )
 
     /** Null when [text] is damaged or of a format this version doesn't know. */
@@ -43,7 +52,13 @@ public object CopyText {
             json
                 .decodeFromString<CopyDto>(text)
                 .takeIf { it.format == FORMAT }
-                ?.let { dto -> DeviceCopy(dto.sources.map { it.toSource() }, dto.profiles.map { it.toProfile() }) }
+                ?.let { dto ->
+                    DeviceCopy(
+                        dto.sources.map { it.toSource() },
+                        dto.profiles.map { it.toProfile() },
+                        dto.preferences?.let { CopiedPreferences(it.groupQualities, it.autoplayNext) },
+                    )
+                }
         } catch (_: IllegalArgumentException) {
             null
         }
@@ -54,6 +69,13 @@ private class CopyDto(
     val format: Int,
     val sources: List<SourceDto>,
     val profiles: List<ProfileDto>,
+    val preferences: PreferencesDto? = null,
+)
+
+@Serializable
+private class PreferencesDto(
+    val groupQualities: Boolean,
+    val autoplayNext: Boolean,
 )
 
 /** [account] is a [StoredText]. */
@@ -88,6 +110,9 @@ private class ProfileDto(
     val myList: List<ListedDto> = emptyList(),
     val myListOrder: String = MyListOrder.Added.name,
     val watched: List<WatchDto> = emptyList(),
+    val teams: List<String> = emptyList(),
+    val sports: List<String> = emptyList(),
+    val reminders: List<ReminderDto> = emptyList(),
 ) {
     constructor(profile: CopiedProfile) : this(
         name = profile.name,
@@ -105,6 +130,9 @@ private class ProfileDto(
         myList = profile.myList.map { ListedDto(TitleDto(it.title), it.addedAtEpochMillis) },
         myListOrder = profile.myListOrder.name,
         watched = profile.watched.map(::WatchDto),
+        teams = profile.follows.teams.toList(),
+        sports = profile.follows.sports.map { it.name },
+        reminders = profile.reminders.map(::ReminderDto),
     )
 
     fun toProfile(): CopiedProfile {
@@ -124,6 +152,8 @@ private class ProfileDto(
             myList = myList.mapNotNull { item -> item.title.toTitle()?.let { CopiedListed(it, item.addedAt) } },
             myListOrder = MyListOrder.entries.firstOrNull { it.name == myListOrder } ?: MyListOrder.Added,
             watched = watched.mapNotNull { it.toWatch() },
+            follows = Follows(teams.toSet(), Sport.entries.filter { it.name in sports }.toSet()),
+            reminders = reminders.map { it.toReminder() },
         )
     }
 
@@ -212,4 +242,25 @@ private class WatchDto(
 
     fun toWatch(): CopiedWatch? =
         title.toTitle()?.let { CopiedWatch(it, episode, season, number, Progress(position, duration), watchedAt) }
+}
+
+@Serializable
+private class ReminderDto(
+    val source: Long,
+    val channel: Long,
+    val channelName: String,
+    val title: String,
+    val start: Long,
+    val end: Long,
+) {
+    constructor(reminder: Reminder) : this(
+        reminder.channel.source.value,
+        reminder.channel.id,
+        reminder.channelName,
+        reminder.title,
+        reminder.startMillis,
+        reminder.endMillis,
+    )
+
+    fun toReminder() = Reminder(ChannelKey(SourceId(source), channel), channelName, title, start, end)
 }

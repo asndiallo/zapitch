@@ -360,4 +360,114 @@ class TitlePlaybackTest {
             assertEquals(listOf("open a 0", "pause", "resume"), player.calls)
             assertEquals(false, playback.paused.value)
         }
+
+    @Test
+    fun closingAfterTheEndKeepsNoOlderPlace() =
+        runTest {
+            val playback = playing(position = hour - 10_000)
+            watch.kept.clear()
+            playback.ended()
+            playback.close()
+            assertEquals(listOf("ended"), watch.calls)
+            assertEquals(emptyList(), watch.kept)
+        }
+
+    @Test
+    fun pausingHoldsWhileTheStreamIsOpenedAgain() =
+        runTest {
+            val playback = playing(position = 600_000)
+            playback.ended()
+            playback.pause()
+            player.calls.clear()
+            advanceTimeBy(2_000)
+            states.value = states.value.copy(stream = StreamRequest(2, StreamLocation("b")), startAtMillis = 600_000)
+            runCurrent()
+            assertEquals(listOf("open b 600000", "pause"), player.calls)
+            assertEquals(true, playback.paused.value)
+        }
+
+    @Test
+    fun pausingHoldsWhenARefusedStreamIsTriedAgain() =
+        runTest {
+            val playback = playing(position = 1_000)
+            playback.letGo()
+            states.value = states.value.copy(stream = StreamRequest(2, StreamLocation("b")), startAtMillis = 60_000)
+            runCurrent()
+            playback.opening()
+            playback.failed(httpStatus = 403, notVideo = false)
+            playback.pause()
+            player.calls.clear()
+            advanceTimeBy(2_000)
+            assertEquals(listOf("open b 60000", "pause"), player.calls)
+            assertEquals(true, playback.paused.value)
+        }
+
+    @Test
+    fun anotherEpisodeStartsPlayingAfterAPause() =
+        runTest {
+            val playback = playing(position = 600_000, state = WatchUiState(episode = episode(1)))
+            playback.pause()
+            states.value = WatchUiState(episode = episode(2))
+            runCurrent()
+            player.calls.clear()
+            states.value = states.value.copy(stream = StreamRequest(2, StreamLocation("b")))
+            runCurrent()
+            assertEquals(listOf("open b 0"), player.calls)
+            assertEquals(false, playback.paused.value)
+        }
+
+    @Test
+    fun theSameEpisodeChosenAgainStartsPlayingAfterAPause() =
+        runTest {
+            val playback = playing(position = 600_000, state = WatchUiState(episode = episode(1)))
+            playback.pause()
+            playback.play(episode(1))
+            states.value = WatchUiState(episode = episode(1))
+            runCurrent()
+            player.calls.clear()
+            states.value = states.value.copy(stream = StreamRequest(2, StreamLocation("b")))
+            runCurrent()
+            assertEquals(listOf("open b 0"), player.calls)
+            assertEquals(false, playback.paused.value)
+        }
+
+    @Test
+    fun movingWhileItReconnectsGoesOnFromThere() =
+        runTest {
+            val playback = playing(position = 600_000)
+            playback.ended()
+            player.calls.clear()
+            playback.seekTo(1_800_000)
+            assertEquals(1_800_000, watch.kept.last())
+            // Even when the new link was already being asked for.
+            states.value = states.value.copy(stream = StreamRequest(2, StreamLocation("b")), startAtMillis = 600_000)
+            runCurrent()
+            advanceTimeBy(1_000)
+            assertEquals(listOf("open b 1800000"), player.calls)
+            assertEquals(1_800_000, playback.progress.value.positionMillis)
+        }
+
+    @Test
+    fun aMoveMadeWhileReconnectingIsNotUsedTwice() =
+        runTest {
+            val playback = playing(position = 600_000)
+            playback.ended()
+            playback.seekTo(1_800_000)
+            reopened(playback, id = 2, startAt = 1_800_000)
+            playback.ended()
+            player.calls.clear()
+            states.value = states.value.copy(stream = StreamRequest(9, StreamLocation("c")), startAtMillis = 1_900_000)
+            runCurrent()
+            assertEquals(listOf("open c 1900000"), player.calls)
+        }
+
+    @Test
+    fun aMoveStillSettlingAsItDropsIsKept() =
+        runTest {
+            val playback = playing(position = 600_000)
+            playback.seekTo(1_800_000)
+            playback.failed(httpStatus = 500, notVideo = false)
+            playback.close()
+            assertEquals(1_800_000, watch.kept.last())
+        }
 }

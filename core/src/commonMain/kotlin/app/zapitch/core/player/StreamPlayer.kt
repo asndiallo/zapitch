@@ -7,7 +7,7 @@ import app.zapitch.domain.model.StreamLocation
  * stream lets go of the last one first. What happens to the stream it tells its [StreamEvents].
  */
 public interface StreamPlayer {
-    /** Plays [location] from [startAtMillis], always 0 for live TV. */
+    /** Plays [location] from [startAtMillis], always 0 for live TV. Any [pause] before it no longer counts. */
     public fun open(
         location: StreamLocation,
         startAtMillis: Long,
@@ -15,6 +15,7 @@ public interface StreamPlayer {
 
     public fun resume()
 
+    /** Also holds a stream that's still being opened, which then starts paused. */
     public fun pause()
 
     /** Lets go of the stream and its connection. */

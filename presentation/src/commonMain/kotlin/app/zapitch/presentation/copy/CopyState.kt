@@ -22,4 +22,6 @@ public sealed interface CopyState {
     public data object Expired : CopyState
 
     public data object Unavailable : CopyState
+
+    public data object Failed : CopyState
 }

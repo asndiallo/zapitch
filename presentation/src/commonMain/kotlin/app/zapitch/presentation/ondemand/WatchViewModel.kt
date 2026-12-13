@@ -83,11 +83,12 @@ public class WatchViewModel(
         play(episode, saved?.positionMillis ?: 0)
     }
 
-    /** Called while playing, and when leaving. */
+    /** Called while playing, and when leaving, which changes nothing once it has ended. */
     public fun onProgress(
         positionMillis: Long,
         durationMillis: Long,
     ) {
+        if (_state.value.finished) return
         reachedMillis = positionMillis
         if (durationMillis <= 0) return
         position = Progress(positionMillis, durationMillis)

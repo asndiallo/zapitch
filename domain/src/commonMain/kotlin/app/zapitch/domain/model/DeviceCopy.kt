@@ -7,6 +7,14 @@ package app.zapitch.domain.model
 public data class DeviceCopy(
     val sources: List<CopiedSource>,
     val profiles: List<CopiedProfile>,
+    /** Null from a version before it was copied. */
+    val preferences: CopiedPreferences? = null,
+)
+
+/** The settings that are someone's taste. The others suit one device's screen, storage or network. */
+public data class CopiedPreferences(
+    val groupQualities: Boolean,
+    val autoplayNext: Boolean,
 )
 
 /** [id] is the sending device's, and only ties profiles to their sources: each device numbers its own. */
@@ -35,6 +43,8 @@ public data class CopiedProfile(
     val myList: List<CopiedListed> = emptyList(),
     val myListOrder: MyListOrder = MyListOrder.Added,
     val watched: List<CopiedWatch> = emptyList(),
+    val follows: Follows = Follows(),
+    val reminders: List<Reminder> = emptyList(),
 )
 
 /** A country or theme the profile watches. */

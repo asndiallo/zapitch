@@ -1,5 +1,6 @@
 package app.zapitch.presentation
 
+import app.zapitch.presentation.copy.CopyFailedException
 import app.zapitch.presentation.copy.CopyHost
 import app.zapitch.presentation.copy.CopyState
 import app.zapitch.presentation.copy.CopyStep
@@ -87,20 +88,26 @@ internal class CopyToDeviceViewModelTest : ViewModelTest() {
             assertEquals(0, listening)
         }
 
+    private fun hostThatThrows(problem: Exception) =
+        object : CopyHost {
+            override suspend fun send(
+                text: suspend () -> String,
+                onStep: (CopyStep) -> Unit,
+                confirmed: suspend () -> Unit,
+            ): Unit = throw problem
+        }
+
     @Test
-    fun withoutANetworkItSaysSo() =
+    fun aCopyThatCannotBeGivenSaysWhyAtOnce() =
         test {
-            val offline =
-                object : CopyHost {
-                    override suspend fun send(
-                        text: suspend () -> String,
-                        onStep: (CopyStep) -> Unit,
-                        confirmed: suspend () -> Unit,
-                    ): Unit = throw CopyUnavailableException()
-                }
-            val viewModel = CopyToDeviceViewModel(offline) { "" }
-            viewModel.start()
-            advanceUntilIdle()
-            assertEquals(CopyState.Unavailable, viewModel.state.value)
+            mapOf(
+                CopyUnavailableException() to CopyState.Unavailable,
+                CopyFailedException() to CopyState.Failed,
+            ).forEach { (problem, state) ->
+                val viewModel = CopyToDeviceViewModel(hostThatThrows(problem)) { "" }
+                viewModel.start()
+                runCurrent()
+                assertEquals(state, viewModel.state.value)
+            }
         }
 }

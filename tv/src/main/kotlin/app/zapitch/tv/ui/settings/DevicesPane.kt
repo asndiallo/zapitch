@@ -83,5 +83,9 @@ private fun Explanation(state: CopyState) {
         CopyState.Unavailable -> {
             SoftText(stringResource(R.string.copy_unavailable))
         }
+
+        CopyState.Failed -> {
+            SoftText(stringResource(R.string.copy_failed))
+        }
     }
 }

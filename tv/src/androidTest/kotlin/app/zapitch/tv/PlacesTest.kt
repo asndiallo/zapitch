@@ -563,10 +563,13 @@ class PlacesTest : RemoteTest() {
         compose.waitForIdle()
         press(listOf(ok))
         assertEquals("stop", events.last())
-        state = CopyState.Sent
-        compose.waitForIdle()
-        press(listOf(ok))
-        assertEquals("start", events.last())
+        for (over in listOf(CopyState.Sent, CopyState.Failed)) {
+            events.clear()
+            state = over
+            compose.waitForIdle()
+            press(listOf(ok))
+            assertEquals(listOf("start"), events)
+        }
     }
 
     @Composable
