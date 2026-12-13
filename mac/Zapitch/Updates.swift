@@ -9,6 +9,8 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
     private var controller: SPUStandardUpdaterController?
     private let beforeReplaced: () -> Void
     private var unpacked = false
+    /// Whether it was unpacked in the update cycle that's running, so that its failure is that update's.
+    private var unpackedNow = false
     @Published private(set) var canCheck = false
 
     /// Whether this build looks for updates at all.
@@ -35,7 +37,21 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
     }
 
     nonisolated func updater(_ updater: SPUUpdater, didExtractUpdate item: SUAppcastItem) {
-        MainActor.assumeIsolated { unpacked = true }
+        MainActor.assumeIsolated {
+            unpacked = true
+            unpackedNow = true
+        }
+    }
+
+    /// An update put off is still installed when the app quits. A later cycle that fails, as one refused while something
+    /// plays, changes nothing about it.
+    nonisolated func updater(
+        _ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?
+    ) {
+        MainActor.assumeIsolated {
+            if unpackedNow && error != nil { unpacked = false }
+            unpackedNow = false
+        }
     }
 
     func check() {
