@@ -13,6 +13,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The arrow keys go through countries, categories and channels, Return plays, and leaving the player comes back to the
   channel you chose.
 - A list of places at the side, with your profile. Click it to switch, when there's more than one.
+- The app has Zapitch's icon.
 
 ## [0.10.0] - 2026-12-12
 
