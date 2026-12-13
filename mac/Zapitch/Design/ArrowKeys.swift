@@ -11,6 +11,14 @@ func takeKeyboard(has: @escaping () -> Bool, ask: @escaping () -> Void) async {
     }
 }
 
+extension Array where Element: Equatable {
+    /// The one [step] away from [current], nil past either end, or the first when there's no such current one.
+    func item(_ step: Int, from current: Element?) -> Element? {
+        guard let current, let index = firstIndex(of: current) else { return first }
+        return indices.contains(index + step) ? self[index + step] : nil
+    }
+}
+
 extension View {
     /// Lets the arrow keys go through [items] from [current] while this has the keyboard: left and right by [across],
     /// up and down by [down], either of them 0 where it goes nowhere.
@@ -37,10 +45,7 @@ extension View {
                     if direction == .up || direction == .down { leave(direction == .down) }
                     return
                 }
-                let items = items()
-                guard let first = items.first else { return }
-                guard let current, let index = items.firstIndex(of: current) else { return choose(first) }
-                if items.indices.contains(index + step) { choose(items[index + step]) }
+                if let next = items().item(step, from: current) { choose(next) }
             }
     }
 

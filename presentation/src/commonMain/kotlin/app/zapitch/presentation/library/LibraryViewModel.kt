@@ -39,6 +39,8 @@ public data class LibraryUiState(
     /** My list shows only this kind, or both when null. */
     val kind: TitleKind? = null,
     val order: MyListOrder = MyListOrder.Added,
+    /** Only what has this in its name is shown. */
+    val text: String = "",
 ) {
     val isEmpty: Boolean get() = stations.isEmpty() && titles.isEmpty() && watched.isEmpty()
 }
@@ -52,12 +54,13 @@ public class LibraryViewModel(
 ) : ViewModel() {
     private val shelf = MutableStateFlow(LibraryShelf.Favorites)
     private val kind = MutableStateFlow<TitleKind?>(null)
+    private val text = MutableStateFlow("")
 
     @OptIn(ExperimentalCoroutinesApi::class)
     public val state: StateFlow<LibraryUiState> =
         guide
             .fill(
-                shelf.flatMapLatest(::content),
+                combine(shelf.flatMapLatest(::content), text) { state, text -> state.matching(text.trim()) },
                 { it.stations },
             ) { state, stations -> state.copy(stations = stations) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MILLIS), LibraryUiState())
@@ -76,6 +79,22 @@ public class LibraryViewModel(
                 LibraryUiState(loaded = true, LibraryShelf.MyList, titles = titles, kind = kind, order = order)
             }
         }
+
+    /** On the shelf that's open, and on those opened after it. */
+    public fun search(query: String) {
+        text.value = query
+    }
+
+    /** Favorites keep the number they have among all of them. */
+    private fun LibraryUiState.matching(text: String): LibraryUiState {
+        if (text.isEmpty()) return this
+        return copy(
+            stations = stations.filter { it.station.name.contains(text, ignoreCase = true) },
+            titles = titles.filter { it.name.contains(text, ignoreCase = true) },
+            watched = watched.filter { it.name.contains(text, ignoreCase = true) },
+            text = text,
+        )
+    }
 
     /** Only movies, only shows, or both when null. */
     public fun showOnly(kind: TitleKind?) {
@@ -101,13 +120,16 @@ public class LibraryViewModel(
             state.copy(stations = state.stations.mapIndexed { index, item -> item.copy(number = index + 1) })
         }
 
-    /** Swaps a favorite with the one above or below, which swaps their numbers. */
+    /**
+     * Swaps a favorite with the one above or below, which swaps their numbers. Not among those found by name, as the
+     * order is of all of them.
+     */
     public fun move(
         station: Station,
         up: Boolean,
     ) {
         val current = state.value
-        if (current.shelf != LibraryShelf.Favorites) return
+        if (current.shelf != LibraryShelf.Favorites || current.text.isNotEmpty()) return
         val order = current.stations.map { it.station }.toMutableList()
         val from = order.indexOfFirst { it.id == station.id }
         val to = if (up) from - 1 else from + 1

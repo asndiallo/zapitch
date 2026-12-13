@@ -18,6 +18,7 @@ import app.zapitch.domain.port.Clock
 import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.presentation.app.AppViewModel
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
+import app.zapitch.presentation.browse.ChannelSearchViewModel
 import app.zapitch.presentation.copy.UseCopyViewModel
 import app.zapitch.presentation.library.LibraryViewModel
 import app.zapitch.presentation.lock.PinPrompt
@@ -91,6 +92,18 @@ public class AppleContainer {
             ChannelBrowserViewModel(
                 Section.LiveTv,
                 services.catalog,
+                services.observeStations,
+                services.library,
+                services.toggleFavorite,
+                services.guideNow,
+            )
+        }
+    }
+
+    public fun channelSearch(profile: Profile): Screen<ChannelSearchViewModel> {
+        val services = core.servicesFor(profile.id)
+        return screen {
+            ChannelSearchViewModel(
                 services.observeStations,
                 services.library,
                 services.toggleFavorite,

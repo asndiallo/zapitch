@@ -26,7 +26,7 @@ struct StationRow: View {
                     .lineLimit(1)
                     Spacer(minLength: 0)
                     if width > 560 { progress }
-                    if width > 400 { qualities }
+                    if width > 460 { qualities }
                 }
                 .contentShape(.rect)
             }

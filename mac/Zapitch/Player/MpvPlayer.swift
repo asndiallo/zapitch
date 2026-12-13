@@ -17,6 +17,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     var onTracks: (() -> Void)?
 
     private var mpv: OpaquePointer?
+    @Published var muted = false { didSet { set("mute", muted ? "yes" : "no") } }
     private let waker = Waker()
     private var defaultUserAgent = ""
 

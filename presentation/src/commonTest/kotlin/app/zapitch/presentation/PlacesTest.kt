@@ -25,6 +25,7 @@ import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.usecase.LoadTitles
 import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
+import app.zapitch.presentation.browse.ChannelSearchViewModel
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.UiError
 import app.zapitch.presentation.home.HomeUiState
@@ -281,6 +282,53 @@ internal class PlacesTest : ViewModelTest() {
             )
             runCurrent()
             assertEquals(listOf(1 to 1L, 2 to 3L), numbered())
+        }
+
+    @Test
+    fun searchingFavoritesKeepsTheirNumbersAndOrder() =
+        test {
+            listOf(3L, 1L).forEach { catalog.setFavorite(testKey(it), true) }
+            val viewModel = LibraryViewModel(world.observeStations, catalog, titles, toggle, world.guideNow)
+            watch(viewModel.state)
+            val second = viewModel.state.value.stations[1]
+            viewModel.search(" ${second.station.name.uppercase()} ")
+            runCurrent()
+            assertEquals(listOf(second), viewModel.state.value.stations)
+            viewModel.move(second.station, up = true)
+            viewModel.search("")
+            runCurrent()
+            assertEquals(
+                listOf(3L, 1L),
+                viewModel.state.value.stations
+                    .map { it.station.preferred.key.id },
+            )
+        }
+
+    @Test
+    fun channelsAreFoundByNameAndFavoritesMarked() =
+        test {
+            val viewModel = ChannelSearchViewModel(world.observeStations, catalog, toggle, world.guideNow)
+            watch(viewModel.state)
+            val name = testChannel(1).name
+            viewModel.search(name)
+            runCurrent()
+            assertEquals(true, viewModel.state.value.searching)
+            advanceTimeBy(300)
+            val found =
+                viewModel.state.value.stations
+                    .single { it.station.name == name }
+            assertEquals(false, found.favorite)
+            viewModel.toggle(found.station)
+            runCurrent()
+            assertEquals(
+                true,
+                viewModel.state.value.stations
+                    .single { it.station.name == name }
+                    .favorite,
+            )
+            viewModel.search("nothing has this name")
+            advanceTimeBy(300)
+            assertEquals(true, viewModel.state.value.foundNothing)
         }
 
     @Test

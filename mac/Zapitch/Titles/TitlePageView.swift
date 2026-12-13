@@ -36,6 +36,10 @@ struct TitlePageView: View {
                 }
             }
             .navigationTitle(state.title?.name ?? "")
+            .focusedSceneValue(
+                \.keep,
+                KeepAction(
+                    label: state.inMyList ? "Remove from My List" : "Add to My List", run: visit.model.toggleMyList))
         }
         .background(.pitch)
         .toolbarBackground(.hidden, for: .windowToolbar)

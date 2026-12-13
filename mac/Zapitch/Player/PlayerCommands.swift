@@ -7,6 +7,8 @@ struct PlayerActions {
     /// Whether the player's window stays above other apps' windows.
     let floatsOnTop: Binding<Bool>
     let picture: Binding<PictureFit>
+    let muted: Binding<Bool>
+    let fullScreen: () -> Void
 }
 
 /// While live TV plays.
@@ -61,6 +63,12 @@ struct PlayerCommands: Commands {
                 .keyboardShortcut(.delete, modifiers: [])
                 .disabled(channel?.last == nil)
             Divider()
+            Toggle("Mute", isOn: player?.muted ?? .constant(false))
+                .keyboardShortcut("m", modifiers: [])
+                .disabled(player == nil)
+            Button("Full Screen") { player?.fullScreen() }
+                .keyboardShortcut("f", modifiers: [])
+                .disabled(player == nil)
             PicturePicker(picture: player?.picture ?? .constant(.whole))
                 .disabled(player == nil)
             Toggle("Float on Top", isOn: player?.floatsOnTop ?? .constant(false))

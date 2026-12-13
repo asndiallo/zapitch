@@ -161,6 +161,19 @@ public class PlayerViewModel(
         viewModelScope.launch { toggleFavorite.invoke(station) }
     }
 
+    /** Plays a channel found elsewhere, and goes on zapping through the [found] it was among. */
+    public fun choose(
+        station: Station,
+        found: List<Station>,
+    ) {
+        val position = found.indexOfFirst { it.id == station.id }
+        if (position < 0 || station.id == queue.getOrNull(index)?.id) return
+        last = Position(queue, index).takeIf { queue.isNotEmpty() }
+        queue = found
+        index = position
+        showStation()
+    }
+
     /** Plays a channel picked from [channels]. */
     public fun choose(station: Station) {
         val found = queue.indexOfFirst { it.id == station.id }

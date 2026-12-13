@@ -4,6 +4,11 @@ import ZapitchCore
 /// Live TV from one channel, zapping through the list it was chosen from. The controls show while the mouse moves.
 struct PlayerView: View {
     @StateObject private var session: LivePlayerSession
+    /// A search of every channel, over the picture that goes on playing.
+    @StateObject private var finder: Held<ChannelSearchViewModel>
+    @State private var search = SearchField()
+    @State private var searching = false
+    @State private var found: String?
     let close: () -> Void
 
     init(
@@ -12,7 +17,14 @@ struct PlayerView: View {
     ) {
         _session = StateObject(
             wrappedValue: LivePlayerSession(container: container, profile: profile, query: query, channel: channel))
+        _finder = StateObject(wrappedValue: Held(container.channelSearch(profile: profile)))
         self.close = close
+    }
+
+    /// Starts anew each time, as the channel looked for last time has been played.
+    private func find() {
+        search = SearchField()
+        searching = true
     }
 
     var body: some View {
@@ -21,19 +33,39 @@ struct PlayerView: View {
             (state: PlayerUiState, status: PlaybackStatus, pause: LivePauseState) in
             PlayerFrame(
                 session: session, origin: "Live TV", status: status, error: state.error, holdsControls: false,
+                covered: $searching,
                 retry: model.reload, close: close
             ) { picture in
                 HStack(alignment: .bottom, spacing: 16) {
                     About(state: state)
                     Spacer()
-                    Buttons(state: state, session: session, picture: picture)
+                    Buttons(state: state, session: session, picture: picture, find: find)
                 }
             } over: {
+                if searching {
+                    ChannelFinder(
+                        model: finder.model, search: $search, found: $found,
+                        play: { results, station in
+                            searching = false
+                            model.choose(station: station, found: results.stations.map(\.station))
+                        }, close: { searching = false })
+                }
             }
+            .finds(searching ? nil : FindAction(label: "Search Channels", run: find))
+            .focusedSceneValue(
+                \.keep,
+                searching
+                    ? nil
+                    : KeepAction(
+                        label: state.favorite ? "Remove from Favorites" : "Add to Favorites",
+                        run: { model.toggleFavorite() })
+            )
             .focusedSceneValue(
                 \.channel,
-                ChannelActions(
-                    previous: model.previous, next: model.next, last: state.last == nil ? nil : model.backToLast)
+                searching
+                    ? nil
+                    : ChannelActions(
+                        previous: model.previous, next: model.next, last: state.last == nil ? nil : model.backToLast)
             )
             .task(id: NowPlayingInfo(state: state, pause: pause)) {
                 let info = NowPlayingInfo(state: state, pause: pause)
@@ -56,6 +88,42 @@ private struct NowPlayingInfo: Equatable {
         subtitle = state.guide.now?.title
         canPause = pause.available
         paused = pause.paused
+    }
+}
+
+/// Beside the picture, so the channel can still be watched while another is looked for.
+private struct ChannelFinder: View {
+    let model: ChannelSearchViewModel
+    @Binding var search: SearchField
+    @Binding var found: String?
+    let play: (ChannelSearchUiState, Station) -> Void
+    let close: () -> Void
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                TextField("Search channels", text: $search.text)
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.large)
+                    .focused($typing)
+                    .onSubmit { search.entered += 1 }
+                Button {
+                    close()
+                } label: {
+                    Label("Close", systemImage: "xmark")
+                }
+                .labelStyle(.iconOnly)
+                .help("Close (Esc)")
+            }
+            ChannelSearchView(model: model, search: $search, chosen: $found, play: play)
+        }
+        .padding(16)
+        .frame(width: 460)
+        .frame(maxHeight: .infinity)
+        .background(.pitch.opacity(0.94))
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .task { await takeKeyboard(has: { typing }, ask: { typing = true }) }
     }
 }
 
@@ -96,6 +164,7 @@ private struct Buttons: View {
     let state: PlayerUiState
     @ObservedObject var session: LivePlayerSession
     @Binding var picture: PictureFit
+    let find: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -109,6 +178,8 @@ private struct Buttons: View {
                 }
                 .help("Back to \(last.name)")
             }
+            Button(action: find) { Label("Search channels", systemImage: "magnifyingglass") }
+                .help("Search channels (⌘F)")
             Button {
                 session.model.toggleFavorite()
             } label: {
@@ -116,7 +187,7 @@ private struct Buttons: View {
                     state.favorite ? "Remove from favorites" : "Add to favorites",
                     systemImage: state.favorite ? "star.fill" : "star")
             }
-            .help(state.favorite ? "Remove from favorites" : "Add to favorites")
+            .help(state.favorite ? "Remove from favorites (⌘D)" : "Add to favorites (⌘D)")
             if let station = state.station, station.variants.count > 1 {
                 Menu {
                     ForEach(station.variants, id: \.key) { channel in
@@ -133,6 +204,7 @@ private struct Buttons: View {
                 .fixedSize()
                 .help("Quality")
             }
+            MuteButton(player: session.player)
             PictureMenu(picture: $picture)
             TracksMenu(tracks: session.tracks, player: session.player)
         }
