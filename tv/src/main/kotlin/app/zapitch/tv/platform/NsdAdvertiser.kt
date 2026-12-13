@@ -25,7 +25,13 @@ class NsdAdvertiser(
             }
         val listener = Listener()
         nsd.registerService(service, NsdManager.PROTOCOL_DNS_SD, listener)
-        return AutoCloseable { nsd.unregisterService(listener) }
+        return AutoCloseable {
+            try {
+                nsd.unregisterService(listener)
+            } catch (_: IllegalArgumentException) {
+                // The announcement failed, and Android has forgotten about it already.
+            }
+        }
     }
 
     /** There's nothing to do about a failure: the address is on screen too. */
