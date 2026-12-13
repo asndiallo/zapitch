@@ -34,6 +34,9 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     /// Where films are read from, or nil for live TV, which mpv reads itself.
     private let files: TitleFiles?
 
+    /// Kept, as a stream can be paused before it's loaded.
+    private var paused = false
+
     private var settle: Task<Void, Never>?
 
     /// Whether the shape was last given the other way, to have mpv read the layer's size again.
@@ -91,6 +94,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     /// mpv stops a stream in the background, so the next one waits: a provider may allow only one connection.
     func open(location: StreamLocation, startAtMillis: Int64) {
         showsPicture = false
+        paused = false
         guard mpv != nil else {
             // libmpv didn't start: nothing will ever play, and saying so is better than loading forever. Told once the
             // caller is done asking, as a player tells of a failure.
@@ -106,9 +110,15 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         }
     }
 
-    func resume() { set("pause", "no") }
+    func resume() {
+        paused = false
+        set("pause", "no")
+    }
 
-    func pause() { set("pause", "yes") }
+    func pause() {
+        paused = true
+        set("pause", "yes")
+    }
 
     func stop() {
         waiting = nil
@@ -126,7 +136,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         playback?.opening()
         set("user-agent", location.headers.userAgent ?? defaultUserAgent)
         set("referrer", location.headers.referrer ?? "")
-        set("pause", "no")
+        set("pause", paused ? "yes" : "no")
         set("start", startAtMillis > 0 ? Self.seconds(startAtMillis) : "none")
         let address = files?.address(for: location, userAgent: location.headers.userAgent ?? defaultUserAgent)
         command("loadfile", address ?? location.url, "replace")
