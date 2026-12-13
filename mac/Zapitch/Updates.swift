@@ -7,12 +7,16 @@ import SwiftUI
 @MainActor
 final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
     private var controller: SPUStandardUpdaterController?
+    private let beforeReplaced: () -> Void
+    private var unpacked = false
     @Published private(set) var canCheck = false
 
     /// Whether this build looks for updates at all.
     var available: Bool { controller != nil }
 
-    override init() {
+    /// Calls [beforeReplaced] as the app quits to be replaced by a newer version.
+    init(beforeReplaced: @escaping () -> Void) {
+        self.beforeReplaced = beforeReplaced
         super.init()
         guard let feed = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String, !feed.isEmpty else {
             return
@@ -21,6 +25,17 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
             startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
         controller.updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheck)
         self.controller = controller
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(willQuit), name: NSApplication.willTerminateNotification, object: nil)
+    }
+
+    /// Sparkle installs an unpacked update whenever the app quits, and doesn't always say so just before.
+    @objc private func willQuit() {
+        if unpacked { beforeReplaced() }
+    }
+
+    nonisolated func updater(_ updater: SPUUpdater, didExtractUpdate item: SUAppcastItem) {
+        MainActor.assumeIsolated { unpacked = true }
     }
 
     func check() {

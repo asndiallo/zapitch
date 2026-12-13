@@ -11,8 +11,6 @@ public class KeychainAccountVault internal constructor(
     private val keychain: KeychainText,
     private val io: CoroutineDispatcher,
 ) : AccountVault {
-    public constructor(io: CoroutineDispatcher) : this(KeychainText(SERVICE), io)
-
     override suspend fun load(source: SourceId): ProviderAccount? =
         withContext(io) { keychain.read(source.key)?.let(StoredText::account) }
 

@@ -14,6 +14,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   channel you chose.
 - A list of places at the side, with your profile. Click it to switch, when there's more than one.
 - The app has Zapitch's icon.
+- Updating no longer makes macOS ask for your Mac's password, from the update after this one.
 
 ## [0.10.0] - 2026-12-12
 
