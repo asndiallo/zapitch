@@ -18,25 +18,25 @@ body:
     id: steps
     attributes:
       label: How can it be repeated?
-      description: Which place in the sidebar you were in, and which buttons you pressed. Say if it only happens sometimes.
+      description: Which place in the sidebar you were in, and which buttons or keys you pressed. Say if it only happens sometimes.
       placeholder: |
         1. Open Live TV and choose a channel
-        2. Press OK, then …
+        2. Press OK, or click, then …
     validations:
       required: true
   - type: input
     id: build
     attributes:
       label: Zapitch build
-      description: In Settings → About
-      placeholder: 0.3.0 (31)
+      description: On a TV, in Settings → About. On a Mac, in Zapitch → About Zapitch
+      placeholder: 0.11.0 (53)
     validations:
       required: true
   - type: input
-    id: tv
+    id: device
     attributes:
-      label: TV or box, and its Android version
-      placeholder: Brand and model, Android TV 12
+      label: TV, box or Mac, and its system version
+      placeholder: Brand and model with Android TV 12, or MacBook Air M2 with macOS 15
     validations:
       required: true
   - type: dropdown

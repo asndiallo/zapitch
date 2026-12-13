@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-13
+
+The Mac app grows from live TV to movies, shows, a Home and a library, and is set up from your TV.
+
 ### Mac
 
 - The Mac app looks like Zapitch on the TV: the same colors, countries across the top, and channels with their logo,

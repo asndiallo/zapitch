@@ -13,8 +13,9 @@ need no agreement.
 
 - Use [Conventional Commits](https://www.conventionalcommits.org).
 - Warnings are errors. Run the checks in the README before committing.
-- Every behavior change needs a test. Every screen must be fully usable with a remote.
-- Put user-facing text in `strings.xml`.
+- Every behavior change needs a test. Every TV screen must be fully usable with a remote, and every Mac
+  screen with the keyboard.
+- Put the TV app's user-facing text in `strings.xml`.
 - Never commit, log or put in a test a real provider address or login.
 - Add user-visible changes to `[Unreleased]` in `CHANGELOG.md`, in words a user would understand.
 - Add a new feature to [docs/features.md](docs/features.md), and to the README's short list only if it's among the
