@@ -96,7 +96,7 @@ internal class PlacesTest : ViewModelTest() {
             world.clock,
             toggle,
             titles,
-            world.refreshStale,
+            world.refreshSources,
             profile,
             world.guideNow,
             world.reminders,

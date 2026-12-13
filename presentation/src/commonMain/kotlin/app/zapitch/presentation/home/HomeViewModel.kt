@@ -20,7 +20,7 @@ import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.port.WatchStore
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.usecase.ObserveStations
-import app.zapitch.domain.usecase.RefreshStaleSources
+import app.zapitch.domain.usecase.RefreshSources
 import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.StationItem
@@ -72,7 +72,7 @@ public class HomeViewModel(
     private val clock: Clock,
     private val toggleFavorite: ToggleFavorite,
     watch: WatchStore,
-    refreshStale: RefreshStaleSources,
+    refreshSources: RefreshSources,
     profile: Profile,
     guide: GuideNow,
     reminders: ReminderStore,
@@ -116,7 +116,7 @@ public class HomeViewModel(
         )
 
     init {
-        viewModelScope.launch { runOperation({ refresh.value = it }) { refreshStale(profile) } }
+        viewModelScope.launch { runOperation({ refresh.value = it }) { refreshSources.stale(profile.sources) } }
     }
 
     public fun toggle(station: Station) {
