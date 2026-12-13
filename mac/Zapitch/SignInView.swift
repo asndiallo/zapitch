@@ -5,11 +5,13 @@ import ZapitchCore
 struct SignInView: View {
     @StateObject private var signIn: Held<SignInViewModel>
     private let setUpFromTv: () -> Void
+    private let restore: () -> Void
     @State private var method: SignInMethod = .xtream
     @State private var values: [SignInField: String] = [:]
 
-    init(container: AppleContainer, setUpFromTv: @escaping () -> Void) {
+    init(container: AppleContainer, setUpFromTv: @escaping () -> Void, restore: @escaping () -> Void) {
         self.setUpFromTv = setUpFromTv
+        self.restore = restore
         _signIn = StateObject(
             wrappedValue: Held(
                 container.signIn(firstProfileName: String(localized: "Me", comment: "The first profile's name"))))
@@ -43,6 +45,7 @@ struct SignInView: View {
                             .disabled(running || method.fields.contains { values[$0, default: ""].isEmpty })
                         if !running {
                             Button("Set Up from Your TV", action: setUpFromTv)
+                            Button("Restore a Backup…", action: restore)
                         } else {
                             ProgressView().controlSize(.small)
                             Text("Signing in and loading channels…")

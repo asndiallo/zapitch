@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Backups: save your logins, profiles with their PINs, favorites, history and choices to a file, and restore them on any
+  TV or Mac. The file is encrypted, and only the recovery code shown when you make it opens it. On the TV, it's in
+  Settings, Other devices, and your phone saves the file or gives it back. On the Mac, it's in the File menu.
+- A new TV or Mac can start from a backup instead of signing in.
+- Restore every profile or only some. The others on the device stay as they are, and replacing one asks first.
+
 ## [0.11.0] - 2026-12-13
 
 The Mac app grows from live TV to movies, shows, a Home and a library, and is set up from your TV.

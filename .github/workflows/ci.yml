@@ -97,6 +97,7 @@ jobs:
             mac/build/packages
           key: mac-${{ hashFiles('mac/project.yml', 'gradle/libs.versions.toml') }}
       - run: ./gradlew macosArm64Test
+      - run: scripts/check-backup-format.sh
       - name: Build
         working-directory: mac
         run: |

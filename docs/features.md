@@ -13,6 +13,9 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - Set up a Mac from your TV: its logins, profiles with their PINs, favorites, recent channels, countries, qualities, My
   list, how far you got in films and shows, teams, sports and reminders go there over your network, encrypted. Again at
   any time, replacing what the Mac had. Teams, sports and reminders wait there for the Mac's own Sports and Guide.
+- Back up everything to an encrypted file, which only its recovery code opens, and restore it on any TV or Mac, also as
+  the first thing on a new one. The TV's goes to your phone, and comes back from it. Pick which profiles to restore; the
+  others stay as they are.
 
 ## Live TV
 
