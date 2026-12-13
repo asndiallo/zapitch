@@ -144,8 +144,7 @@ class ChangesTest {
             val (_, source) = start()
             val other = sources.create("T")
             val profile = profiles.profiles().first().single()
-            val uid = db.profileQueries.uid(profile.id.value).executeAsOne()
-            assertEquals(listOf("profile $uid"), noted { profiles.update(profile.copy(name = "Q")) })
+            assertEquals(listOf("profileName"), noted { profiles.update(profile.copy(name = "Q")) })
             assertEquals(
                 listOf("profileSource"),
                 noted { profiles.update(profile.copy(name = "Q", sources = setOf(source, other))) },

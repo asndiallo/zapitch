@@ -43,7 +43,7 @@ public object CopyText {
                 FORMAT,
                 copy.sources.map(::SourceDto),
                 copy.profiles.map(::ProfileDto),
-                copy.preferences?.let { PreferencesDto(it.groupQualities, it.autoplayNext) },
+                copy.preferences?.let { PreferencesDto(it) },
                 copy.leftOut,
             ),
         )
@@ -58,7 +58,7 @@ public object CopyText {
                     DeviceCopy(
                         dto.sources.map { it.toSource() },
                         dto.profiles.map { it.toProfile() },
-                        dto.preferences?.let { CopiedPreferences(it.groupQualities, it.autoplayNext) },
+                        dto.preferences?.toPreferences(),
                         dto.leftOut,
                     )
                 }
@@ -77,10 +77,14 @@ private class CopyDto(
 )
 
 @Serializable
-private class PreferencesDto(
+internal class PreferencesDto(
     val groupQualities: Boolean,
     val autoplayNext: Boolean,
-)
+) {
+    constructor(preferences: CopiedPreferences) : this(preferences.groupQualities, preferences.autoplayNext)
+
+    fun toPreferences() = CopiedPreferences(groupQualities, autoplayNext)
+}
 
 /** [account] is a [StoredText]. */
 @Serializable
@@ -108,7 +112,7 @@ private class SourceDto(
 }
 
 @Serializable
-private class ProfileDto(
+internal class ProfileDto(
     val name: String,
     val color: String,
     val pinHash: String?,
@@ -178,14 +182,14 @@ private class ProfileDto(
 }
 
 @Serializable
-private class GroupDto(
+internal class GroupDto(
     val source: Long,
     val name: String,
 )
 
 /** [value] is a favorite's position, or when a recent one was watched. */
 @Serializable
-private class ChannelDto(
+internal class ChannelDto(
     val source: Long,
     val channel: Long,
     val value: Long,
@@ -194,14 +198,14 @@ private class ChannelDto(
 }
 
 @Serializable
-private class VariantDto(
+internal class VariantDto(
     val source: Long,
     val channel: Long,
     val stem: String,
 )
 
 @Serializable
-private class TitleDto(
+internal class TitleDto(
     val source: Long,
     val kind: String,
     val id: Long,
@@ -232,13 +236,13 @@ private class TitleDto(
 }
 
 @Serializable
-private class ListedDto(
+internal class ListedDto(
     val title: TitleDto,
     val addedAt: Long,
 )
 
 @Serializable
-private class WatchDto(
+internal class WatchDto(
     val title: TitleDto,
     val episode: Long? = null,
     val season: Int? = null,
@@ -262,7 +266,7 @@ private class WatchDto(
 }
 
 @Serializable
-private class ReminderDto(
+internal class ReminderDto(
     val source: Long,
     val channel: Long,
     val channelName: String,

@@ -23,8 +23,10 @@ public class SqlSharedSources(
         withContext(ioDispatcher) {
             db.transaction {
                 ids.forEach { (source, shared) ->
+                    val made = db.catalogQueries.sourceUid(source.value).executeAsOne()
                     db.catalogQueries.setSourceUid(shared.value, source.value)
-                    db.changeQueries.renameSourceItem(shared.value, source.value)
+                    db.changeQueries.forgetUid("source", made)
+                    db.changeQueries.note(0, 0, "source", shared.value, deleted = 0)
                 }
             }
         }
@@ -34,6 +36,9 @@ public class SqlSharedSources(
             db.transaction {
                 ids.forEach { (source, shared) -> db.catalogQueries.setSourceUid(shared.value, source.value) }
                 db.changeQueries.forgetAll()
+                // Other devices haven't heard of any of this, nor this one of what they did since.
+                db.changeQueries.renameLog()
+                db.changeQueries.forgetHeard()
             }
         }
 }

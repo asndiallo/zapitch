@@ -304,6 +304,9 @@ WHERE profileId = ? AND sourceId = ? AND kind = ? AND titleId = ? AND episodeId 
 recordWatch:
 INSERT OR REPLACE INTO watch VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+forgetWatch:
+DELETE FROM watch WHERE profileId = ? AND sourceId = ? AND kind = ? AND titleId = ? AND episodeId = ?;
+
 forgetTitle:
 DELETE FROM watch WHERE profileId = ? AND sourceId = ? AND kind = ? AND titleId = ?;
 

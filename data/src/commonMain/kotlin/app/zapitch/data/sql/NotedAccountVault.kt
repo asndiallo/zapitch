@@ -17,6 +17,6 @@ public class NotedAccountVault(
         account: ProviderAccount,
     ) {
         vault.save(source, account)
-        db.noteSource(source, "login", ioDispatcher)
+        db.noteSource(source, ChangeKinds.LOGIN, ioDispatcher)
     }
 }

@@ -9,14 +9,38 @@ CREATE TABLE change (
   -- Both are this device's numbers, and 0 when it isn't about one.
   profileId INTEGER NOT NULL,
   sourceId INTEGER NOT NULL,
-  -- The table it's in, or the part of a profile or a source.
+  -- The table it's in, or the part of a profile or a source. 'profile' and 'source' are whether there is one: about no
+  -- number, since those end with it, but about the uid, which is the item.
   kind TEXT NOT NULL,
-  -- Which one, by the rest of its table's key. For a profile or a source it's the uid, which outlives its number.
+  -- Which one, by the rest of its table's key.
   item TEXT NOT NULL,
   deleted INTEGER NOT NULL
 );
 
 CREATE INDEX changeOfItem ON change(profileId, sourceId, kind, item);
+
+-- What a profile or a source was called before it was found to be the same as one of another device. A third device may
+-- still call it that.
+CREATE TABLE formerUid (
+  uid TEXT NOT NULL PRIMARY KEY,
+  became TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- Names this device's changes, whose numbers mean nothing without it. One row, with another name once it starts over.
+CREATE TABLE changeLog (
+  id TEXT NOT NULL
+);
+
+INSERT INTO changeLog VALUES (lower(hex(randomblob(16))));
+
+-- The other devices this one has heard, by their log.
+CREATE TABLE heard (
+  log TEXT NOT NULL PRIMARY KEY,
+  -- Its last change that's in here too. Null until everything in one message could be used.
+  upTo INTEGER,
+  -- This device's last change when they met. A profile or source removed before that isn't to be erased there.
+  metAt INTEGER NOT NULL
+) WITHOUT ROWID;
 
 -- A change is always later than the one it follows, even one that came from a device whose clock is ahead: otherwise
 -- what the person did last would lose to it. Not INSERT OR REPLACE, as inside a trigger SQLite follows the outer
@@ -35,22 +59,25 @@ END;
 CREATE TRIGGER profileAdded AFTER INSERT ON profile
 BEGIN
   INSERT INTO change(profileId, sourceId, kind, item, deleted)
-  VALUES (new.id, 0, 'profile', new.uid, 0);
+  VALUES (0, 0, 'profile', new.uid, 0);
 END;
 
 CREATE TRIGGER profileEdited AFTER UPDATE OF name, color ON profile
 WHEN new.name IS NOT old.name OR new.color IS NOT old.color
 BEGIN
   INSERT INTO change(profileId, sourceId, kind, item, deleted)
-  VALUES (new.id, 0, 'profile', new.uid, 0);
+  VALUES (new.id, 0, 'profileName', '', 0);
 END;
 
 -- What was chosen in it goes with it.
 CREATE TRIGGER profileRemoved AFTER DELETE ON profile
 BEGIN
   INSERT INTO change(profileId, sourceId, kind, item, deleted)
-  VALUES (old.id, 0, 'profile', old.uid, 1);
-  DELETE FROM change WHERE profileId = old.id AND kind != 'profile';
+  SELECT 0, 0, 'profile', uid, 1 FROM formerUid WHERE became = old.uid;
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (0, 0, 'profile', old.uid, 1);
+  DELETE FROM formerUid WHERE became = old.uid;
+  DELETE FROM change WHERE profileId = old.id;
 END;
 
 CREATE TRIGGER profileLocked AFTER UPDATE OF pinHash, pinSalt, kids ON profile
@@ -77,22 +104,25 @@ END;
 CREATE TRIGGER sourceAdded AFTER INSERT ON source
 BEGIN
   INSERT INTO change(profileId, sourceId, kind, item, deleted)
-  VALUES (0, new.id, 'source', new.uid, 0);
+  VALUES (0, 0, 'source', new.uid, 0);
 END;
 
 CREATE TRIGGER sourceEdited AFTER UPDATE OF name ON source
 WHEN new.name IS NOT old.name
 BEGIN
   INSERT INTO change(profileId, sourceId, kind, item, deleted)
-  VALUES (0, new.id, 'source', new.uid, 0);
+  VALUES (0, new.id, 'sourceName', '', 0);
 END;
 
 -- What was chosen from it goes with it.
 CREATE TRIGGER sourceRemoved AFTER DELETE ON source
 BEGIN
   INSERT INTO change(profileId, sourceId, kind, item, deleted)
-  VALUES (0, old.id, 'source', old.uid, 1);
-  DELETE FROM change WHERE sourceId = old.id AND kind != 'source';
+  SELECT 0, 0, 'source', uid, 1 FROM formerUid WHERE became = old.uid;
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (0, 0, 'source', old.uid, 1);
+  DELETE FROM formerUid WHERE became = old.uid;
+  DELETE FROM change WHERE sourceId = old.id;
 END;
 
 CREATE TRIGGER profileSourceAdded AFTER INSERT ON profileSource
@@ -222,13 +252,32 @@ BEGIN
   VALUES (old.profileId, old.sourceId, 'myList', old.kind || '/' || old.titleId, 1);
 END;
 
--- For what's kept outside the database: a source's login and guides.
-noteSource:
-INSERT INTO change(profileId, sourceId, kind, item, deleted) VALUES (0, :sourceId, :kind, '', 0);
+-- For what's kept outside the database: a source's login and guides, and the settings, which are nobody's.
+note:
+INSERT INTO change(profileId, sourceId, kind, item, deleted) VALUES (:profileId, :sourceId, :kind, :item, :deleted);
 
--- For a source given another uid, by which its own changes are noted.
-renameSourceItem:
-UPDATE change SET item = :uid WHERE profileId = 0 AND sourceId = :sourceId AND kind = 'source';
+-- For a change just noted that was made on another device, when it was made there.
+dateLast:
+UPDATE change SET at = :at WHERE id = (SELECT max(id) FROM change);
+
+changeOf:
+SELECT at, deleted FROM change
+WHERE profileId = :profileId AND sourceId = :sourceId AND kind = :kind AND item = :item;
+
+-- With what there's always one of, however old.
+changesOfProfile:
+SELECT sourceId, kind, item, at, deleted FROM change
+WHERE profileId = :profileId
+  AND (id > :after OR kind IN ('profileName', 'lock', 'channelView', 'myListOrder'));
+
+changesOfSource:
+SELECT kind, at FROM change WHERE profileId = 0 AND sourceId = :sourceId;
+
+removals:
+SELECT id, kind, item, at FROM change WHERE profileId = 0 AND sourceId = 0 AND deleted = 1;
+
+forgetUid:
+DELETE FROM change WHERE profileId = 0 AND sourceId = 0 AND kind = :kind AND item = :uid;
 
 lastId:
 SELECT coalesce(max(id), 0) FROM change;
@@ -238,3 +287,36 @@ DELETE FROM change WHERE id > ?;
 
 forgetAll:
 DELETE FROM change;
+
+log:
+SELECT id FROM changeLog;
+
+renameLog:
+UPDATE changeLog SET id = lower(hex(randomblob(16)));
+
+formerUids:
+SELECT uid FROM formerUid WHERE became = ?;
+
+renameFormer:
+UPDATE formerUid SET became = :uid WHERE became = :former;
+
+addFormer:
+INSERT OR REPLACE INTO formerUid VALUES (:former, :uid);
+
+heard:
+SELECT log, upTo FROM heard WHERE upTo IS NOT NULL;
+
+meet:
+INSERT OR IGNORE INTO heard VALUES (:log, NULL, (SELECT coalesce(max(id), 0) FROM change));
+
+metAt:
+SELECT metAt FROM heard WHERE log = ?;
+
+hear:
+UPDATE heard SET upTo = :upTo WHERE log = :log;
+
+hearAgain:
+UPDATE heard SET upTo = NULL;
+
+forgetHeard:
+DELETE FROM heard;

@@ -6,7 +6,7 @@ import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Title
 
 /** With this device's numbers for its sources. What belongs to a source that isn't in [ids] is left out. */
-internal fun CopiedProfile.renumbered(ids: Map<SourceId, SourceId>): CopiedProfile {
+public fun CopiedProfile.renumbered(ids: Map<SourceId, SourceId>): CopiedProfile {
     fun ChannelKey.renumbered() = ids[source]?.let { ChannelKey(it, id) }
 
     fun Title.renumbered() = ids[key.source]?.let { copy(key = key.copy(source = it)) }

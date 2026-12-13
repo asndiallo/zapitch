@@ -24,5 +24,5 @@ internal suspend fun ZapitchDatabase.noteSource(
     kind: String,
     dispatcher: CoroutineDispatcher,
 ) {
-    withContext(NonCancellable + dispatcher) { changeQueries.noteSource(source.value, kind) }
+    withContext(NonCancellable + dispatcher) { changeQueries.note(0, source.value, kind, item = "", deleted = 0) }
 }

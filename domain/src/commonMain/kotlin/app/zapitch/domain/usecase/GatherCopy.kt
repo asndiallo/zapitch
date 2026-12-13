@@ -1,6 +1,5 @@
 package app.zapitch.domain.usecase
 
-import app.zapitch.domain.model.CopiedPreferences
 import app.zapitch.domain.model.CopiedSource
 import app.zapitch.domain.model.DeviceCopy
 import app.zapitch.domain.port.AccountVault
@@ -32,7 +31,7 @@ public class GatherCopy(
                     account?.let { CopiedSource(source.id, source.name, it, guides.of(source.id), ids[source.id]) }
                 },
             profiles = profiles.read(),
-            preferences = settings.settings.value.let { CopiedPreferences(it.groupQualities, it.autoplayNext) },
+            preferences = settings.settings.value.taste(),
             leftOut = leftOut,
         )
     }

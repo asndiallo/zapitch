@@ -72,7 +72,7 @@ CREATE TABLE event (
 ) WITHOUT ROWID;
 
 insertSource:
-INSERT INTO source (name, uid) VALUES (?, lower(hex(randomblob(16))));
+INSERT INTO source (name, uid) VALUES (:name, coalesce(:uid, lower(hex(randomblob(16)))));
 
 renameSource:
 UPDATE source SET name = ? WHERE id = ?;
@@ -85,6 +85,9 @@ SELECT id, name, refreshedAt FROM source ORDER BY id;
 
 sourceUids:
 SELECT id, uid FROM source;
+
+sourceUid:
+SELECT uid FROM source WHERE id = ?;
 
 setSourceUid:
 UPDATE source SET uid = ? WHERE id = ?;

@@ -4,6 +4,7 @@ import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.data.provider.Providers
 import app.zapitch.data.sql.NotedAccountVault
 import app.zapitch.data.sql.NotedGuideAddresses
+import app.zapitch.data.sql.NotedPlaybackSettings
 import app.zapitch.data.sql.SqlCatalogReader
 import app.zapitch.data.sql.SqlCatalogWriter
 import app.zapitch.data.sql.SqlEventReader
@@ -19,6 +20,7 @@ import app.zapitch.data.sql.SqlRecordingAddresses
 import app.zapitch.data.sql.SqlReminderStore
 import app.zapitch.data.sql.SqlSharedSources
 import app.zapitch.data.sql.SqlSourceStore
+import app.zapitch.data.sql.SqlSyncStore
 import app.zapitch.data.sql.SqlTitleReader
 import app.zapitch.data.sql.SqlTitleWriter
 import app.zapitch.data.sql.SqlUserLibrary
@@ -32,6 +34,7 @@ import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileStore
 import app.zapitch.domain.port.SourceStore
 import app.zapitch.domain.port.StreamLocator
+import app.zapitch.domain.port.SyncStore
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.usecase.AddSource
 import app.zapitch.domain.usecase.BringSources
@@ -39,10 +42,12 @@ import app.zapitch.domain.usecase.CatchUp
 import app.zapitch.domain.usecase.ChangePin
 import app.zapitch.domain.usecase.CheckPin
 import app.zapitch.domain.usecase.EditSource
+import app.zapitch.domain.usecase.GatherChanges
 import app.zapitch.domain.usecase.GatherCopy
 import app.zapitch.domain.usecase.GetTitleDetails
 import app.zapitch.domain.usecase.LargeWork
 import app.zapitch.domain.usecase.LoadTitles
+import app.zapitch.domain.usecase.MergeChanges
 import app.zapitch.domain.usecase.ObserveFixtures
 import app.zapitch.domain.usecase.ObserveStations
 import app.zapitch.domain.usecase.RecoverPin
@@ -84,7 +89,8 @@ public class Core(
     public val clock: Clock = platform.clock
     public val vault: AccountVault = NotedAccountVault(platform.vault, db, io)
     public val guideAddresses: GuideAddresses = NotedGuideAddresses(platform.guideAddresses, db, io)
-    public val playbackSettings: PlaybackSettingsStore = platform.playbackSettings
+    public val playbackSettings: PlaybackSettingsStore =
+        NotedPlaybackSettings(platform.playbackSettings, db, scope, io)
     public val sources: SourceStore = SqlSourceStore(db, io)
     public val profiles: ProfileStore = SqlProfileStore(db, io)
     public val streamLocator: StreamLocator = providers
@@ -122,6 +128,11 @@ public class Core(
         UseCopy(bringSources, sources, guideAddresses, copies, removeSource, playbackSettings, sharedSources)
     public val restoreProfiles: RestoreProfiles =
         RestoreProfiles(bringSources, copies, profiles, playbackSettings, sharedSources)
+
+    public val syncStore: SyncStore = SqlSyncStore(db, io)
+    public val gatherChanges: GatherChanges = GatherChanges(syncStore, vault, guideAddresses, playbackSettings)
+    public val mergeChanges: MergeChanges =
+        MergeChanges(syncStore, sources, vault, guideAddresses, removeSource, playbackSettings)
 
     /** What a backup of this device holds, before it's encrypted. */
     public suspend fun gatherBackup(): BackupContent =

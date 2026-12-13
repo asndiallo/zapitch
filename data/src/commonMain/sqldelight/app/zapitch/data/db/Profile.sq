@@ -130,8 +130,14 @@ SELECT uid FROM profile WHERE id = ?;
 profileUids:
 SELECT id, uid FROM profile;
 
+setProfileUid:
+UPDATE profile SET uid = ? WHERE id = ?;
+
 profileWithUid:
 SELECT id FROM profile WHERE uid = ?;
+
+removeSource:
+DELETE FROM profileSource WHERE profileId = ? AND sourceId = ?;
 
 removeSources:
 DELETE FROM profileSource WHERE profileId = ?;
@@ -174,6 +180,9 @@ SELECT sourceId, channelId FROM chosenVariant WHERE profileId = ?;
 
 chooseVariant:
 INSERT OR REPLACE INTO chosenVariant VALUES (?, ?, ?, ?);
+
+removeVariant:
+DELETE FROM chosenVariant WHERE profileId = ? AND sourceId = ? AND stem = ?;
 
 detachSource:
 DELETE FROM profileSource WHERE sourceId = ?;

@@ -1,0 +1,93 @@
+-- Whether there is a profile or a source becomes a change of its own, apart from its name: a new name on one device
+-- mustn't bring back what another removed. Until now, both were the same one.
+INSERT INTO change(profileId, sourceId, kind, item, at, deleted)
+SELECT profileId, 0, 'profileName', '', at, 0 FROM change WHERE kind = 'profile' AND deleted = 0;
+
+INSERT INTO change(profileId, sourceId, kind, item, at, deleted)
+SELECT 0, sourceId, 'sourceName', '', at, 0 FROM change WHERE kind = 'source' AND deleted = 0;
+
+DELETE FROM change WHERE kind IN ('profile', 'source')
+  AND id < (SELECT max(later.id) FROM change AS later WHERE later.kind = change.kind AND later.item = change.item);
+
+UPDATE change SET profileId = 0, sourceId = 0 WHERE kind IN ('profile', 'source');
+
+-- What a profile or a source was called before it was found to be the same as one of another device. A third device may
+-- still call it that.
+CREATE TABLE formerUid (
+  uid TEXT NOT NULL PRIMARY KEY,
+  became TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- Names this device's changes, whose numbers mean nothing without it. One row, with another name once it starts over.
+CREATE TABLE changeLog (
+  id TEXT NOT NULL
+);
+
+INSERT INTO changeLog VALUES (lower(hex(randomblob(16))));
+
+-- The other devices this one has heard, by their log.
+CREATE TABLE heard (
+  log TEXT NOT NULL PRIMARY KEY,
+  -- Its last change that's in here too. Null until everything in one message could be used.
+  upTo INTEGER,
+  -- This device's last change when they met. A profile or source removed before that isn't to be erased there.
+  metAt INTEGER NOT NULL
+) WITHOUT ROWID;
+
+DROP TRIGGER profileAdded;
+
+CREATE TRIGGER profileAdded AFTER INSERT ON profile
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (0, 0, 'profile', new.uid, 0);
+END;
+
+DROP TRIGGER profileEdited;
+
+CREATE TRIGGER profileEdited AFTER UPDATE OF name, color ON profile
+WHEN new.name IS NOT old.name OR new.color IS NOT old.color
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (new.id, 0, 'profileName', '', 0);
+END;
+
+DROP TRIGGER profileRemoved;
+
+CREATE TRIGGER profileRemoved AFTER DELETE ON profile
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  SELECT 0, 0, 'profile', uid, 1 FROM formerUid WHERE became = old.uid;
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (0, 0, 'profile', old.uid, 1);
+  DELETE FROM formerUid WHERE became = old.uid;
+  DELETE FROM change WHERE profileId = old.id;
+END;
+
+DROP TRIGGER sourceAdded;
+
+CREATE TRIGGER sourceAdded AFTER INSERT ON source
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (0, 0, 'source', new.uid, 0);
+END;
+
+DROP TRIGGER sourceEdited;
+
+CREATE TRIGGER sourceEdited AFTER UPDATE OF name ON source
+WHEN new.name IS NOT old.name
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (0, new.id, 'sourceName', '', 0);
+END;
+
+DROP TRIGGER sourceRemoved;
+
+CREATE TRIGGER sourceRemoved AFTER DELETE ON source
+BEGIN
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  SELECT 0, 0, 'source', uid, 1 FROM formerUid WHERE became = old.uid;
+  INSERT INTO change(profileId, sourceId, kind, item, deleted)
+  VALUES (0, 0, 'source', old.uid, 1);
+  DELETE FROM formerUid WHERE became = old.uid;
+  DELETE FROM change WHERE sourceId = old.id;
+END;
