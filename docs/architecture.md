@@ -63,9 +63,10 @@ only classes that name concrete implementations.
   Kotlin and once in Swift, since Kotlin/Native has no AES-GCM; `scripts/check-backup-format.sh` checks that they make
   the same file. The code is 100 random bits, new for each backup, so it needs no slow hash. It's only ever on the
   screen: the TV encrypts before serving, so a phone or the network never sees what opens the file.
-- **Restoring adds.** It finds profiles and sources by their shared id, replaces only the profiles chosen, and never
-  replaces a login or a PIN that's here, which may be newer than the backup's. A profile is never replaced by one
-  whose source the backup lacks, as its favorites there would be lost, and another person's locked one needs its PIN.
+- **Restoring adds.** It finds profiles and sources by their shared id or a former one, replaces only the profiles
+  chosen, and never replaces a login or a PIN that's here, which may be newer than the backup's. A profile is never
+  replaced by one whose source the backup lacks, as its favorites there would be lost, and another person's locked one
+  needs its PIN.
 - **Devices are kept the same by exchanging changes** (`GatherChanges`, `MergeChanges`). Each device asks another for
   what's new since it last heard it, and the latest change to each thing wins. What's merged keeps the time it was
   made, so it can be passed on, and merging twice changes nothing. `SyncTest` has devices do random things in random
@@ -74,8 +75,10 @@ only classes that name concrete implementations.
   change when it met another, and earlier removals don't count between those two, so pairing never erases a profile or
   a source.
 - **Two devices set up on their own settle on one id** for the same login, or for profiles of the same name, and keep
-  the other as a former one, which a third device may still use. Whoever learns a new id, or takes back something it
-  had removed, asks for everything again, as it may have skipped choices that belong to it.
+  the other as a former one, which a third device or an older backup may still use. Whoever learns a new id, takes
+  back something it had removed, or gets a source from a device it had already heard, asks for everything again, as it
+  may have skipped choices that belong to it. A source without a login, such as one being added, isn't taken until it
+  has one.
 - **Paired devices keep a key, and every sync has its own.** In pairing, the person compares six digits
   (`CodeExchange`), and leaves both with a key kept like a login. A sync makes new keys from it and another P-256
   agreement (`SyncSession`), so a recorded one can't be repeated, or read if the paired key gets out later.
@@ -87,7 +90,8 @@ only classes that name concrete implementations.
 - **The Mac's side is written in Swift**, as Kotlin/Native has no AES-GCM or P-256. `scripts/check-tv-links.sh` runs
   it against the TV's, for pairing and syncing.
 - **Merging asks nothing of a provider.** The channels of a source that's new, or has a new login, and then its guide,
-  load once nothing plays, as the provider may allow one connection.
+  load once nothing plays, as the provider may allow one connection (`LoadArrivals`). A download that a new login or
+  guide address overtakes starts again with it.
 - **What can go away while it's open closes.** A player follows the sources of its profile, and stops when its own is
   removed elsewhere, so a login that's gone isn't used. A download that ends after its source was removed writes nothing
   (`writingFor`).
