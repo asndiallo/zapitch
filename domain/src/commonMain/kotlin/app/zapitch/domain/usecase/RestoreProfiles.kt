@@ -5,6 +5,7 @@ import app.zapitch.domain.model.CopiedSource
 import app.zapitch.domain.model.DeviceCopy
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.SharedId
+import app.zapitch.domain.model.SharedNames
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileCopies
@@ -26,11 +27,11 @@ public class RestoreProfiles(
 ) {
     /** The profiles of this device, which one restored with the same id would replace. */
     public suspend fun here(): Map<SharedId, Profile> {
-        val ids = profiles.ids()
+        val names = profiles.names()
         return store
             .profiles()
             .first()
-            .mapNotNull { profile -> ids[profile.id]?.let { it to profile } }
+            .flatMap { profile -> names[profile.id]?.all.orEmpty().map { it to profile } }
             .toMap()
     }
 
@@ -43,7 +44,12 @@ public class RestoreProfiles(
         chosen: List<CopiedProfile>,
     ): List<String> {
         require(chosen.isNotEmpty()) { "Nothing to restore" }
-        val mine = profiles.ids().values
+        val mine =
+            profiles
+                .names()
+                .values
+                .flatMap { it.all }
+                .toSet()
         require(chosen.none { it.id in mine && !backup.isWhole(it) }) { "Would lose a source" }
         val first = mine.isEmpty()
         val used = chosen.flatMap { it.sources }.toSet()
@@ -52,7 +58,7 @@ public class RestoreProfiles(
         return bring(
             copied = copied,
             here = here,
-            known = copied.knownAs(shared.ids(), here),
+            known = copied.knownAs(shared.names(), here),
             place = { brought -> profiles.restore(chosen.map { it.renumbered(brought.ids) }) },
             finish = { brought ->
                 tidy { shared.adopt(copied.newIds(brought)) }
@@ -66,10 +72,10 @@ public class RestoreProfiles(
      * none takes a source that is another one, moved to the address the first had.
      */
     private fun List<CopiedSource>.knownAs(
-        ids: Map<SourceId, SharedId>,
+        names: Map<SourceId, SharedNames>,
         here: BringSources.Here,
     ): Map<SourceId, SourceId> {
-        val mine = ids.entries.associate { it.value to it.key }
+        val mine = names.flatMap { (source, named) -> named.all.map { it to source } }.toMap()
         val same = mapNotNull { source -> source.shared?.let(mine::get)?.let { source.id to it } }.toMap()
         val others = here.accounts - same.values.toSet()
         return same + filter { it.id !in same }.withSameLogin(others)

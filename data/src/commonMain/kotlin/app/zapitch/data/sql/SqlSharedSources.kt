@@ -2,6 +2,7 @@ package app.zapitch.data.sql
 
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.domain.model.SharedId
+import app.zapitch.domain.model.SharedNames
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.port.SharedSources
 import kotlinx.coroutines.CoroutineDispatcher
@@ -11,12 +12,16 @@ public class SqlSharedSources(
     private val db: ZapitchDatabase,
     private val ioDispatcher: CoroutineDispatcher,
 ) : SharedSources {
-    override suspend fun ids(): Map<SourceId, SharedId> =
+    private val notes = SyncNotes(db)
+
+    override suspend fun names(): Map<SourceId, SharedNames> =
         withContext(ioDispatcher) {
-            db.catalogQueries
-                .sourceUids { id, uid -> SourceId(id) to SharedId(uid) }
-                .executeAsList()
-                .toMap()
+            db.transactionWithResult {
+                db.catalogQueries
+                    .sourceUids()
+                    .executeAsList()
+                    .associate { SourceId(it.id) to notes.names(SharedId(it.uid)) }
+            }
         }
 
     override suspend fun adopt(ids: Map<SourceId, SharedId>): Unit =

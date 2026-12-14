@@ -133,9 +133,6 @@ SELECT id, uid FROM profile;
 setProfileUid:
 UPDATE profile SET uid = ? WHERE id = ?;
 
-profileWithUid:
-SELECT id FROM profile WHERE uid = ?;
-
 removeSource:
 DELETE FROM profileSource WHERE profileId = ? AND sourceId = ?;
 

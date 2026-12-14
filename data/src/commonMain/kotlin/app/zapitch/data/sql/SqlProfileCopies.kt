@@ -4,6 +4,7 @@ import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.domain.model.CopiedProfile
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.SharedId
+import app.zapitch.domain.model.SharedNames
 import app.zapitch.domain.port.ProfileCopies
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -14,33 +15,47 @@ public class SqlProfileCopies(
 ) : ProfileCopies {
     private val queries = db.profileQueries
     private val rows = ProfileRows(db)
+    private val notes = SyncNotes(db)
 
     override suspend fun read(): List<CopiedProfile> =
         withContext(ioDispatcher) { db.transactionWithResult { rows.all().values.toList() } }
 
-    override suspend fun ids(): Map<ProfileId, SharedId> =
-        withContext(ioDispatcher) {
-            queries
-                .profileUids { id, uid -> ProfileId(id) to SharedId(uid) }
-                .executeAsList()
-                .toMap()
-        }
+    override suspend fun names(): Map<ProfileId, SharedNames> =
+        withContext(ioDispatcher) { db.transactionWithResult { named() } }
+
+    private fun named() =
+        queries
+            .profileUids()
+            .executeAsList()
+            .associate { ProfileId(it.id) to notes.names(SharedId(it.uid)) }
 
     override suspend fun restore(profiles: List<CopiedProfile>): Unit =
         withContext(ioDispatcher) {
             db.transaction {
+                val here = named().flatMap { (id, names) -> names.all.map { it to id } }.toMap()
+                val replaced = mutableSetOf<ProfileId>()
                 for (profile in profiles) {
-                    val here = profile.id?.let { queries.profileWithUid(it.value).executeAsOneOrNull() }
-                    if (here == null) add(profile) else replace(here, profile)
+                    val mine = here[profile.id]
+                    when {
+                        mine == null -> add(profile, profile.id)
+
+                        replaced.add(mine) -> replace(mine.value, profile)
+
+                        // Its own id is now the other's.
+                        else -> add(profile, id = null)
+                    }
                 }
             }
         }
 
-    private fun add(profile: CopiedProfile) {
-        queries.insertProfile(profile.name, profile.color.name, profile.id?.value)
-        val id = queries.lastInsertedId().executeAsOne()
-        rows.lock(id, profile)
-        fill(id, profile)
+    private fun add(
+        profile: CopiedProfile,
+        id: SharedId?,
+    ) {
+        queries.insertProfile(profile.name, profile.color.name, id?.value)
+        val added = queries.lastInsertedId().executeAsOne()
+        rows.lock(added, profile)
+        fill(added, profile)
     }
 
     /** In its place, so whoever is watching with it stays there, and other devices see what changed in it. */

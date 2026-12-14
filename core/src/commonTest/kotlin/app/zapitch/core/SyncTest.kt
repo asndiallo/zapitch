@@ -702,6 +702,42 @@ class SyncTest {
             assertEquals(listOf("0"), mac.rows(loadedAt))
         }
 
+    /** Meeting gave one of the two another id. */
+    @Test
+    fun aBackupFromBeforeTheDevicesMetStillKnowsItsProfile() =
+        runTest {
+            listOf(tv, mac).forEach { it.add("one.example") }
+            val backups = listOf(tv, mac).map { assertNotNull(CopyText.copy(CopyText.of(it.core.gatherCopy()))) }
+            tv.star("Harbor")
+            sync()
+            for (backup in backups) {
+                val id = assertNotNull(backup.profiles.single().id)
+                assertEquals(
+                    "Me",
+                    tv.core.restoreProfiles
+                        .here()[id]
+                        ?.name,
+                )
+                tv.core.restoreProfiles(backup, backup.profiles)
+                assertEquals(listOf("Me"), tv.profiles().map { it.name })
+                assertEquals(1, tv.sources().size)
+                assertEquals(emptySet(), tv.stars(), "as it was then")
+            }
+            sync()
+            assertSame(tv, mac)
+        }
+
+    @Test
+    fun twoOfABackupThatAreOneNowBothComeBack() =
+        runTest {
+            listOf(tv, mac).forEach { it.add("one.example") }
+            val (one, other) = listOf(tv, mac).map { assertNotNull(CopyText.copy(CopyText.of(it.core.gatherCopy()))) }
+            sync()
+            val both = one.copy(profiles = one.profiles + other.profiles.map { it.copy(name = "Us") })
+            tv.core.restoreProfiles(both, both.profiles)
+            assertEquals(listOf("Me", "Us"), tv.profiles().map { it.name }.sorted())
+        }
+
     /** Only the newest are read to be compared, and nothing limits how many there are. */
     @Test
     fun aLongHistoryIsClearedEverywhere() =
