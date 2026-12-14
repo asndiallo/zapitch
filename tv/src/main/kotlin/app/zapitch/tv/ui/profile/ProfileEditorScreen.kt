@@ -28,6 +28,7 @@ import app.zapitch.domain.model.SourceId
 import app.zapitch.presentation.profile.NewPinStep
 import app.zapitch.presentation.profile.ProfileEditorUiState
 import app.zapitch.tv.R
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.TvTextField
 import app.zapitch.tv.ui.component.checkedTitle
@@ -56,7 +57,7 @@ fun ProfileEditorScreen(
     val name = rememberTextFieldState(state.name)
     val rename by rememberUpdatedState(onRename)
     LaunchedEffect(name) { snapshotFlow { name.text.toString() }.collect { rename(it) } }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartFocus(first)
 
     ScreenFrame {
         Column(

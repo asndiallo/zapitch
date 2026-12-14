@@ -25,6 +25,7 @@ import app.zapitch.presentation.backup.MakeBackupState
 import app.zapitch.presentation.backup.RecoveryCode
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.SoftText
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.pairing.QrCode
 import app.zapitch.tv.ui.theme.ScreenFrame
 import kotlinx.coroutines.delay
@@ -40,7 +41,7 @@ fun BackupScreen(
     onDone: () -> Unit,
 ) {
     val button = remember { FocusRequester() }
-    LaunchedEffect(Unit) { button.requestFocus() }
+    StartFocus(button)
     val over =
         state == MakeBackupState.Expired || state == MakeBackupState.Unavailable || state == MakeBackupState.Failed
     ScreenFrame {

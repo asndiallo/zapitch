@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +33,7 @@ import app.zapitch.presentation.signin.SignInField
 import app.zapitch.presentation.signin.SignInMethod
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.OperationMessage
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.TvTextField
 import app.zapitch.tv.ui.pairing.PairingPanel
@@ -105,7 +105,7 @@ private fun MethodPicker(
     onPick: (SignInMethod) -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartFocus(first)
     Row(Modifier.focusRestorer(first).focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SignInMethod.entries.forEach { method ->
             TvRow(

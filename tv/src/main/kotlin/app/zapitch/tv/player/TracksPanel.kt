@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +24,7 @@ import app.zapitch.domain.playback.MediaTrack
 import app.zapitch.domain.playback.MediaTracks
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.SoftText
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.checkedTitle
 
@@ -36,7 +36,7 @@ internal fun TracksPanel(
     modifier: Modifier = Modifier,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartFocus(first)
     LazyColumn(
         modifier
             .fillMaxHeight()

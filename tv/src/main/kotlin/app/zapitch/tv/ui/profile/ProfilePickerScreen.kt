@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +21,7 @@ import androidx.tv.material3.Text
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileId
 import app.zapitch.tv.R
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.theme.ScreenFrame
 
 @Composable
@@ -30,7 +30,7 @@ fun ProfilePickerScreen(
     onPick: (ProfileId) -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartFocus(first)
 
     ScreenFrame {
         Column(

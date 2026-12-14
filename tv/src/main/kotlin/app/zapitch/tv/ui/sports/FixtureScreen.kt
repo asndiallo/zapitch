@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +27,7 @@ import app.zapitch.domain.model.TimePrecision
 import app.zapitch.presentation.sports.FixtureUiState
 import app.zapitch.presentation.sports.TeamChoice
 import app.zapitch.tv.R
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.theme.ScreenFrame
 import coil3.compose.AsyncImage
@@ -82,7 +82,7 @@ private fun ChannelChoices(
     onPlay: (Channel) -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartFocus(first)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         itemsIndexed(channels, key = { _, it -> "${it.key.source.value}-${it.key.id}" }) { index, channel ->
             TvRow(

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +20,7 @@ import app.zapitch.presentation.lock.PinUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.MainAction
 import app.zapitch.tv.ui.component.SoftText
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvTextField
 import app.zapitch.tv.ui.profile.ProfileBadge
 
@@ -73,7 +73,7 @@ private fun clock(seconds: Long) = "%d:%02d".format(seconds / 60, seconds % 60)
 private fun Recovery(onRecover: (String) -> Unit) {
     val password = rememberTextFieldState()
     val field = remember { FocusRequester() }
-    LaunchedEffect(Unit) { field.requestFocus() }
+    StartFocus(field)
     val submit = { onRecover(password.text.toString()) }
     Column(
         Modifier.width(420.dp),

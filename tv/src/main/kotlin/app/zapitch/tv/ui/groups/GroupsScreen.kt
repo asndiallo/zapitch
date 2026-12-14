@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -25,6 +24,7 @@ import app.zapitch.domain.model.CategoryGroup
 import app.zapitch.presentation.groups.GroupSection
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.SoftText
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.checkedTitle
 import app.zapitch.tv.ui.shell.rememberFocus
@@ -41,7 +41,7 @@ fun GroupsScreen(
     onDone: () -> Unit,
 ) {
     val done = remember { FocusRequester() }
-    LaunchedEffect(Unit) { done.requestFocus() }
+    StartFocus(done)
 
     ScreenFrame {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
