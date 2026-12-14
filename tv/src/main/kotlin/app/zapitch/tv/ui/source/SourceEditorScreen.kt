@@ -32,6 +32,7 @@ import app.zapitch.presentation.source.SourceEditorUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.OperationMessage
 import app.zapitch.tv.ui.component.RemoveAction
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvTextField
 import app.zapitch.tv.ui.theme.ScreenFrame
 
@@ -46,7 +47,7 @@ fun SourceEditorScreen(
     onSave: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartFocus(first)
     ScreenFrame {
         Column(
             Modifier.width(620.dp).verticalScroll(rememberScrollState()),

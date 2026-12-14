@@ -30,6 +30,8 @@ import app.zapitch.tv.ui.shell.rememberFocus
 @Composable
 fun SourcesPane(
     state: SourcesUiState,
+    /** Whether removing one removes it from other devices too. */
+    synced: Boolean,
     onAdd: () -> Unit,
     onEdit: (SourceId) -> Unit,
     onRefresh: (SourceId) -> Unit,
@@ -50,7 +52,7 @@ fun SourcesPane(
         state.sources.forEach { source ->
             SourceRow(
                 source,
-                removing = state.removeRequested == source.id,
+                confirmation = removeConfirmation(synced).takeIf { state.removeRequested == source.id },
                 onEdit = { onEdit(source.id) },
                 onRefresh = { onRefresh(source.id) },
                 onRemove = { onRemove(source.id) },
@@ -59,10 +61,14 @@ fun SourcesPane(
     }
 }
 
+private fun removeConfirmation(synced: Boolean): Int =
+    if (synced) R.string.remove_source_confirm_everywhere else R.string.remove_source_confirm
+
 @Composable
 private fun SourceRow(
     source: Source,
-    removing: Boolean,
+    /** Once removing was asked for. */
+    confirmation: Int?,
     onEdit: () -> Unit,
     onRefresh: () -> Unit,
     onRemove: () -> Unit,
@@ -84,9 +90,9 @@ private fun SourceRow(
             IconAction(R.drawable.ic_retry, stringResource(R.string.refresh), onRefresh)
             IconAction(
                 R.drawable.ic_delete,
-                stringResource(if (removing) R.string.remove_source_confirm else R.string.remove),
+                stringResource(confirmation ?: R.string.remove),
                 onRemove,
-                warning = removing,
+                warning = confirmation != null,
             )
         }
     }

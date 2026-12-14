@@ -10,11 +10,17 @@ class TitlePath: ObservableObject {
     }
     private var visits: [TitleKey: TitleVisit] = [:]
     let container: AppleContainer
-    let profile: Profile
+    private(set) var profile: Profile
 
     init(container: AppleContainer, profile: Profile) {
         self.container = container
         self.profile = profile
+    }
+
+    /// Another device can change the profile's sources while this is open.
+    func follow(_ profile: Profile) {
+        self.profile = profile
+        pages.removeAll { !profile.has(source: $0.source) }
     }
 
     func open(_ key: TitleKey) { pages.append(key) }
@@ -56,11 +62,24 @@ final class TitlePlace: TitlePath, Searchable {
     @Published var search = SearchField()
     @Published var scope = TitleSearchScope.category
     /// Made when the place is first opened, since it asks the provider for its categories.
-    private(set) lazy var browser = Held(container.titles(profile: profile, kind: kind))
+    var browser: Held<TitleBrowserViewModel> {
+        if let opened { return opened }
+        let browser = Held(container.titles(profile: profile, kind: kind))
+        opened = browser
+        return browser
+    }
+    private var opened: Held<TitleBrowserViewModel>?
 
     init(container: AppleContainer, profile: Profile, kind: TitleKind) {
         self.kind = kind
         super.init(container: container, profile: profile)
+    }
+
+    override func follow(_ profile: Profile) {
+        objectWillChange.send()
+        // Its categories are those of the sources it was made for.
+        opened = nil
+        super.follow(profile)
     }
 }
 

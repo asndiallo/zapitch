@@ -18,10 +18,18 @@ public class GuideDownloads(
     private val work = OneAtATime(scope)
     public val operation: StateFlow<Operation> = work.operation
 
-    public fun start(sources: Set<SourceId>): Unit = work.run { refresh.all(sources) }
+    public fun start(sources: Set<SourceId>) {
+        work.run { refresh.all(sources) }
+    }
 
     /** For when nothing is playing, since a large download could disturb a stream. */
     public fun startIfDue(sources: Set<SourceId>) {
-        if (settings.settings.value.guideDownload == GuideDownload.Automatic) work.run { refresh.stale(sources) }
+        if (isAutomatic) work.run { refresh.stale(sources) }
     }
+
+    /** [startIfDue], after what's already running. */
+    public suspend fun startWhenFree(sources: Set<SourceId>): Unit =
+        work.runWhenFree({ isAutomatic && refresh.isDue(sources) }) { refresh.stale(sources) }
+
+    private val isAutomatic get() = settings.settings.value.guideDownload == GuideDownload.Automatic
 }

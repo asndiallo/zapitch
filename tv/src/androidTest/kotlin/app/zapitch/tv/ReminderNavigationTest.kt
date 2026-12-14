@@ -2,8 +2,12 @@ package app.zapitch.tv
 
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.TitleKey
+import app.zapitch.domain.model.TitleKind
 import app.zapitch.tv.navigation.Route
+import app.zapitch.tv.navigation.leaveAllBut
 import app.zapitch.tv.navigation.stopPlaying
 import app.zapitch.tv.navigation.watch
 import org.junit.Assert.assertEquals
@@ -36,5 +40,15 @@ class ReminderNavigationTest {
         assertEquals(listOf(Route.Shell, Route.Groups), stack)
         stack.stopPlaying()
         assertEquals(listOf(Route.Shell, Route.Groups), stack)
+    }
+
+    @Test
+    fun whatCameFromASourceThatIsGoneIsClosed() {
+        val mine = TitleKey(SourceId(1), TitleKind.Movie, 1)
+        val gone = mine.copy(source = SourceId(2))
+        val stack =
+            mutableListOf(Route.Shell, Route.TitlePage(mine), Route.TitlePage(gone), Route.Watch(PlayableKey(gone)))
+        stack.leaveAllBut(setOf(SourceId(1)))
+        assertEquals(listOf(Route.Shell, Route.TitlePage(mine)), stack)
     }
 }

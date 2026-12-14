@@ -1,6 +1,7 @@
 package app.zapitch.tv.ui.component
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -11,6 +12,9 @@ fun PlaceTitle(text: String) {
 }
 
 @Composable
-fun SoftText(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun SoftText(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

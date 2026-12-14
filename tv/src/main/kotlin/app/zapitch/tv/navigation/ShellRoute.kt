@@ -45,8 +45,8 @@ fun ShellRoute(
     // Nothing plays while this is in front.
     LaunchedEffect(inFront, profile.sources) {
         if (inFront) {
-            container.core.guideDownloads.startIfDue(profile.sources)
             container.updates?.checkIfDue()
+            container.core.loadArrivals(profile.sources)
         }
     }
     container.updates?.let { updates ->

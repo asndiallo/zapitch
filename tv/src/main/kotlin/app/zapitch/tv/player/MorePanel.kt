@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -20,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import app.zapitch.tv.ui.component.SoftText
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.checkedTitle
 
@@ -52,7 +52,7 @@ internal fun MorePanel(
     modifier: Modifier = Modifier,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartFocus(first)
     val firstRow = entries.indexOfFirst { it !is MoreEntry.Heading }
     LazyColumn(
         modifier

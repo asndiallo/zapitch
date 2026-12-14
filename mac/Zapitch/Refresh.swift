@@ -7,7 +7,7 @@ import ZapitchCore
 final class Refresher: ObservableObject {
     @Published var failure: UiError?
     private let container: AppleContainer
-    private let profile: Profile
+    var profile: Profile
 
     init(container: AppleContainer, profile: Profile) {
         self.container = container

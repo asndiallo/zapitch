@@ -23,6 +23,7 @@ import app.zapitch.core.ProfileServices
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.Reminder
+import app.zapitch.domain.model.SourceId
 import app.zapitch.presentation.groups.GroupsViewModel
 import app.zapitch.presentation.lock.LockGate
 import app.zapitch.presentation.player.PlayerViewModel
@@ -52,6 +53,9 @@ fun ProfileNavigation(
     val goBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
     val gate = remember { LockGate() }
 
+    // Another device can remove a source while this one plays it, and its login must not be used after that.
+    LaunchedEffect(profile.sources) { backStack.leaveAllBut(profile.sources) }
+
     Box(Modifier.fillMaxSize()) {
         ProfileScreens(container, services, profile, canSwitch, onSwitchProfile, backStack, goBack, gate)
         Reminders(container, services, profile, onWatch = { backStack.watch(reminded(it)) })
@@ -69,6 +73,11 @@ fun ProfileNavigation(
 internal fun MutableList<Route>.watch(player: Route.Player) {
     if (lastOrNull() is Route.Player) removeAt(lastIndex)
     add(player)
+}
+
+/** Closes what came from any other source. */
+internal fun MutableList<Route>.leaveAllBut(sources: Set<SourceId>) {
+    removeAll { route -> route.source?.let { it !in sources } == true }
 }
 
 @Composable
@@ -160,6 +169,7 @@ private fun ProfileScreens(
                     if (state.loaded) {
                         ProfileEditorScreen(
                             state = state,
+                            synced = container.isSynced(),
                             onRename = viewModel::rename,
                             onNextColor = viewModel::nextColor,
                             onToggleSource = viewModel::toggle,
@@ -215,6 +225,8 @@ private fun ProfileScreens(
                             )
                         }
                     val state by viewModel.state.collectAsStateWithLifecycle()
+                    val gone = state.channel?.let { !profile.has(it.key.source) } == true
+                    LaunchedEffect(gone) { if (gone) goBack() }
                     PlayerScreen(
                         state = state,
                         onNext = viewModel::next,

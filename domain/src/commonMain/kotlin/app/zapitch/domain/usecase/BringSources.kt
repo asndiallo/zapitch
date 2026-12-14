@@ -51,7 +51,6 @@ public class BringSources(
         copied: List<CopiedSource>,
         here: Here,
         known: Map<SourceId, SourceId>,
-        reloadKnown: Boolean,
         place: suspend (Brought) -> Unit,
         finish: suspend (Brought) -> Unit,
     ): List<String> {
@@ -63,10 +62,8 @@ public class BringSources(
             for (source in copied) {
                 val id = known[source.id] ?: sources.create(source.name).also(created::add)
                 ids[source.id] = id
-                // One this device has channels of keeps those, if they can't be loaded again.
-                if (reloadKnown || id !in here.loaded) {
-                    val account = here.accounts[id] ?: source.account
-                    load(id, account)?.takeIf { id !in here.loaded }?.let { failures += source.name to it }
+                if (id !in here.loaded) {
+                    load(id, here.accounts[id] ?: source.account)?.let { failures += source.name to it }
                 }
                 if (here.accounts[id] == null) vault.save(id, source.account)
                 if (id in created) guides.save(id, source.guides)

@@ -12,7 +12,6 @@ import app.zapitch.domain.port.Clock
 import app.zapitch.domain.usecase.CheckForUpdate
 import app.zapitch.pairing.BackupPage
 import app.zapitch.pairing.LanBackupHost
-import app.zapitch.pairing.LanCopyHost
 import app.zapitch.pairing.LanPairHost
 import app.zapitch.pairing.LanPairingHost
 import app.zapitch.pairing.LanRestoreHost
@@ -20,7 +19,6 @@ import app.zapitch.pairing.LanSyncHost
 import app.zapitch.pairing.PairingPage
 import app.zapitch.pairing.RestorePage
 import app.zapitch.presentation.backup.BackupHost
-import app.zapitch.presentation.copy.CopyHost
 import app.zapitch.presentation.pairing.PairingHost
 import app.zapitch.presentation.pairing.SignInSubmission
 import app.zapitch.presentation.sync.PairHost
@@ -80,7 +78,6 @@ class AppContainer(
 
     /** Gives the text of a backup. */
     val restoreHost: PairingHost<String> = LanRestoreHost(restorePage(context), io, network::address)
-    val copyHost: CopyHost = LanCopyHost(io, NsdAdvertiser(context, LanService.Copy), network::address)
     val pairHost: PairHost =
         LanPairHost(io, NsdAdvertiser(context, LanService.Pair), core.pairedDevices, Build.MODEL, network::address)
     val syncHost: SyncHost =

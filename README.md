@@ -45,6 +45,7 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
 | A Home with what to continue, your list and your channels | ✓ | ✓ |
 | A picture that's whole, fills the screen or is stretched | ✓ | ✓ |
 | Updates from its releases, checked before they install | ✓ | ✓ |
+| Logins, profiles, favorites and history kept the same on your TV and your Mac | ✓ | ✓ |
 | An encrypted backup of everything, restored on any TV or Mac | ✓ | ✓ |
 | Sign in from your phone with a QR code | ✓ | |
 | Pause live TV | ✓ | |
@@ -52,7 +53,6 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
 | Catch-up for recorded programmes | ✓ | |
 | Sports: what's live and when, on which channels, with your teams first | ✓ | |
 | Refresh rate matched, AC-3 and DTS on any TV, and a sleep timer | ✓ | |
-| Set up from your TV, with its logins, profiles and favorites | | ✓ |
 | Keyboard shortcuts | | ✓ |
 
 [Everything Zapitch does](docs/features.md)
@@ -87,8 +87,8 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
    ```
 
    The first time, the TV asks whether to allow the computer. Choose **Always allow**, then run the last command again.
-6. Open **Zapitch** from the TV's apps and sign in, on the TV or with the QR code, or
-   [restore a backup](#back-up-and-restore).
+6. Open **Zapitch** from the TV's apps and sign in, on the TV or with the QR code,
+   [sync with your Mac](#sync-your-tv-and-your-mac), or [restore a backup](#back-up-and-restore).
 7. Turn debugging off again, since it lets other devices on your network ask for control of the TV.
 
 <details>
@@ -167,23 +167,31 @@ To remove it, use the TV's settings, as for any other app.
    it, and move Zapitch to Applications.
 2. Open it. Apple hasn't checked it, which needs a paid membership, so macOS refuses the first time.
 3. Open **System Settings → Privacy & Security** and choose **Open Anyway** next to Zapitch.
-4. Sign in, copy everything from your TV as below, or [restore a backup](#back-up-and-restore).
-
-### Set it up from your TV
-
-1. On the TV, open **Settings → Other devices**.
-2. On the Mac, choose **Set Up from Your TV**, at the bottom of the side bar or when you first open it. Allow Zapitch to
-   find devices on your network if macOS asks.
-3. Confirm on the TV that both show the same number.
-
-> [!WARNING]
-> This replaces the profiles the Mac had. Do it again at any time to bring it up to date with the TV.
+4. Sign in, [sync with your TV](#sync-your-tv-and-your-mac), or [restore a backup](#back-up-and-restore).
 
 ### Update the Mac app
 
 It looks for a new release once a day, never while something plays, and offers it. **Zapitch → Check for Updates…**
 looks
 now. It installs only a release signed with the project's key, and you stay signed in.
+
+## Sync your TV and your Mac
+
+Logins, profiles, favorites, history and choices stay the same on both, while Zapitch is open on them.
+
+1. On the TV, choose **Sync with your Mac**, in **Settings → Other devices** or beside **Sign in** on a new TV.
+2. On the Mac, choose **Sync with Your TV**, at the bottom of the side bar or beside **Sign in** on a new Mac. Allow
+   Zapitch to find devices on your network if macOS asks, then pick your TV.
+3. Check that both show the same number, and say so on each.
+
+From then on it's automatic, and **File → Sync Now** on the Mac doesn't wait. Both need to be on the same network, with
+the same version of Zapitch. If yours keeps devices from finding each other, as guest networks do, they can't sync.
+
+To keep several TVs the same, pair each with the Mac: they get each other's changes through it.
+
+> [!WARNING]
+> A profile or a source you remove on one is erased from the others too. Only a [backup](#back-up-and-restore) brings it
+> back. To keep it on the others, stop syncing first.
 
 ## Back up and restore
 
@@ -212,7 +220,7 @@ Zapitch has no analytics.
 | **Your login, on the TV** | Encrypted with a key in the device's keystore, and left out of Android's own backups |
 | **Your login, on a Mac** | In the Keychain. While the app updates itself, in a file only your user can read, until the app next opens |
 | **A backup** | Holds your logins, encrypted with its recovery code, which is nowhere but on your screen |
-| **Setting up a Mac from your TV** | Goes straight from one to the other, encrypted, and only once you've said on the TV that both show the same number |
+| **Syncing your TV and your Mac** | Goes straight from one to the other, encrypted, and only once you've said on both that they show the same number. The TV answers only while Zapitch is open on it |
 
 > [!CAUTION]
 > Many providers offer only HTTP, which lets the network you're on see your login. Stream links from an M3U playlist can

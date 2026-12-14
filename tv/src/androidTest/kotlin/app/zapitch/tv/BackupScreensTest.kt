@@ -93,12 +93,21 @@ class BackupScreensTest : RemoteTest() {
     }
 
     @Test
-    fun aNewTvOffersToRestoreBesideSigningIn() {
-        show { SignInScreen(Operation.Idle, PairingState.Off, { _, _ -> }, {}, onRestore = { events += "restore" }) }
+    fun aNewTvOffersToSyncOrRestoreBesideSigningIn() {
+        show {
+            SignInScreen(
+                Operation.Idle,
+                PairingState.Off,
+                { _, _ -> },
+                {},
+                onRestore = { events += "restore" },
+                onPair = { events += "pair" },
+            )
+        }
         press(List(4) { down })
         assertFocused("Sign in")
-        press(listOf(right, ok))
-        assertEquals(listOf("restore"), events)
+        press(listOf(right, ok, right, ok))
+        assertEquals(listOf("pair", "restore"), events)
     }
 
     @Test

@@ -6,10 +6,12 @@ struct ZapitchApp: App {
     /// One for the app's whole life: it holds the database and the provider connections.
     private let container: AppleContainer
     @StateObject private var updates: Updates
+    @StateObject private var syncing: Syncing
 
     init() {
         let container = AppleContainer()
         self.container = container
+        _syncing = StateObject(wrappedValue: Syncing(container.sync))
         _updates = StateObject(wrappedValue: Updates(beforeReplaced: container.handOver))
         // Tabs would be windows too.
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -17,11 +19,11 @@ struct ZapitchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(container: container)
+            RootView(container: container, syncing: syncing)
                 .frame(minWidth: 720, minHeight: 480)
         }
         .commands {
-            BackupCommands()
+            ProfileCommands(syncing: syncing)
             BrowseCommands()
             PlayerCommands()
             RefreshCommands()

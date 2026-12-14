@@ -131,6 +131,7 @@ internal class FakeProvider : CatalogSource {
     var failure: Exception? = null
     var authentications = 0
     var loads = 0
+    val loadedWith = mutableListOf<ProviderAccount>()
 
     /** How long a list takes to download. */
     var loading: Duration = Duration.ZERO
@@ -154,6 +155,7 @@ internal class FakeProvider : CatalogSource {
         onBatch: (List<CatalogChannel>) -> Unit,
     ): List<CatalogCategory> {
         loads++
+        loadedWith += account
         delay(loading)
         failure?.let { throw it }
         onBatch((1L..3L).map { CatalogChannel(it, listOf("10"), "Channel $it", stream = StreamSpec("$it")) })

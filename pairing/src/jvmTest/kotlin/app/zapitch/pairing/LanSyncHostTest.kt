@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -36,6 +37,8 @@ class LanSyncHostTest {
     private val heard = mutableListOf<String>()
     private val talk =
         object : SyncTalk {
+            override fun changes() = emptyFlow<Long>()
+
             override suspend fun start() = ""
 
             override suspend fun reply(said: String): SyncReply? {

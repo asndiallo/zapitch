@@ -4,15 +4,13 @@ import ZapitchCore
 /// The first source: the fields come from the shared sign-in methods, so a new method needs no change here.
 struct SignInView: View {
     @StateObject private var signIn: Held<SignInViewModel>
-    private let setUpFromTv: () -> Void
     /// Nil while something is asked over this.
-    private let restore: (() -> Void)?
+    private let actions: ProfileActions?
     @State private var method: SignInMethod = .xtream
     @State private var values: [SignInField: String] = [:]
 
-    init(container: AppleContainer, setUpFromTv: @escaping () -> Void, restore: (() -> Void)?) {
-        self.setUpFromTv = setUpFromTv
-        self.restore = restore
+    init(container: AppleContainer, actions: ProfileActions?) {
+        self.actions = actions
         _signIn = StateObject(
             wrappedValue: Held(
                 container.signIn(firstProfileName: String(localized: "Me", comment: "The first profile's name"))))
@@ -45,8 +43,8 @@ struct SignInView: View {
                             .keyboardShortcut(.defaultAction)
                             .disabled(running || method.fields.contains { values[$0, default: ""].isEmpty })
                         if !running {
-                            Button("Set Up from Your TV", action: setUpFromTv)
-                            Button("Restore a Backup…") { restore?() }
+                            Button("Sync with Your TV…") { actions?.sync() }
+                            Button("Restore a Backup…") { actions?.restore() }
                         } else {
                             ProgressView().controlSize(.small)
                             Text("Signing in and loading channels…")
@@ -63,7 +61,7 @@ struct SignInView: View {
             .frame(maxWidth: 560)
             .navigationTitle("Zapitch")
             // Not while signing in, or both would add their sources and profiles.
-            .focusedSceneValue(\.backups, running ? nil : restore.map { BackupActions(make: nil, restore: $0) })
+            .focusedSceneValue(\.profileActions, running ? nil : actions)
         }
     }
 

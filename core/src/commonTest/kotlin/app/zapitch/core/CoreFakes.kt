@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 internal class MemoryVault : AccountVault {
     val accounts = mutableMapOf<SourceId, ProviderAccount>()
 
-    /** As a Keychain does when an item was saved by another build. */
-    var refusesRemoving: SourceId? = null
+    /** Encrypting a login takes a moment, in which other work goes on. */
+    var whileSaving: () -> Unit = {}
 
     override suspend fun load(source: SourceId) = accounts[source]
 
@@ -22,11 +22,11 @@ internal class MemoryVault : AccountVault {
         source: SourceId,
         account: ProviderAccount,
     ) {
+        whileSaving()
         accounts[source] = account
     }
 
     override suspend fun remove(source: SourceId) {
-        check(source != refusesRemoving) { "Refused" }
         accounts -= source
     }
 }

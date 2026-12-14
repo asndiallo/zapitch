@@ -1,21 +1,34 @@
 package app.zapitch.data.sql
 
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.domain.model.CatalogProgramme
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.port.GuideWriter
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** Writes in short transactions, because one long one would keep everything else from saving meanwhile. */
 public class SqlGuideWriter(
-    db: ZapitchDatabase,
+    private val db: ZapitchDatabase,
     private val ioDispatcher: CoroutineDispatcher,
 ) : GuideWriter {
     private val queries = db.guideQueries
 
     override suspend fun loadedAt(source: SourceId): Long =
         withContext(ioDispatcher) { queries.loadedAt(source.value).executeAsOneOrNull() ?: 0 }
+
+    override fun toLoad(): Flow<Set<SourceId>> =
+        queries
+            .toLoad()
+            .asFlow()
+            .mapToList(ioDispatcher)
+            .map { ids -> ids.map(::SourceId).toSet() }
+            .distinctUntilChanged()
 
     override suspend fun wantedIds(source: SourceId): Set<String> =
         withContext(ioDispatcher) {
@@ -36,7 +49,7 @@ public class SqlGuideWriter(
         source: SourceId,
         programmes: List<CatalogProgramme>,
     ) {
-        queries.transaction {
+        db.writingFor(source) {
             val version = currentVersion(source) + 1
             val batch = titles.batch()
             afterCommit { titles.remember(batch) }
@@ -62,7 +75,7 @@ public class SqlGuideWriter(
     ) {
         withContext(ioDispatcher) {
             val version = currentVersion(source) + 1
-            queries.setGuide(source.value, version, atEpochMillis)
+            db.writingFor(source) { queries.setGuide(source.value, version, atEpochMillis) }
             queries.deleteOtherVersions(source.value, version)
             queries.deleteUnusedProgrammeTitles()
             // Their ids may be gone now, and taken again by new titles.

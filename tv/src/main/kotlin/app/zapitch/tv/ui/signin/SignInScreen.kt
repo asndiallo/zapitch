@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +33,7 @@ import app.zapitch.presentation.signin.SignInField
 import app.zapitch.presentation.signin.SignInMethod
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.OperationMessage
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.TvTextField
 import app.zapitch.tv.ui.pairing.PairingPanel
@@ -46,6 +46,7 @@ fun SignInScreen(
     onSubmit: (SignInMethod, Map<SignInField, String>) -> Unit,
     onNewCode: () -> Unit,
     onRestore: (() -> Unit)? = null,
+    onPair: (() -> Unit)? = null,
 ) {
     var method by rememberSaveable { mutableStateOf(SignInMethod.Xtream) }
     // Not saveable: these are logins, and saved state can be written to disk unencrypted.
@@ -87,11 +88,13 @@ fun SignInScreen(
                     onClick = submit,
                     modifier = Modifier.focusRequester(signIn),
                 ) { Text(stringResource(R.string.sign_in)) }
+                // Not while signing in, or both would add their sources and profiles.
+                val idle = operation != Operation.Running
+                onPair?.let {
+                    OutlinedButton(onClick = it, enabled = idle) { Text(stringResource(R.string.pair_start)) }
+                }
                 onRestore?.let {
-                    // Not while signing in, or both would add their sources and profiles.
-                    OutlinedButton(onClick = it, enabled = operation != Operation.Running) {
-                        Text(stringResource(R.string.backup_restore))
-                    }
+                    OutlinedButton(onClick = it, enabled = idle) { Text(stringResource(R.string.backup_restore)) }
                 }
             }
             OperationMessage(operation, running = stringResource(R.string.signing_in))
@@ -105,7 +108,7 @@ private fun MethodPicker(
     onPick: (SignInMethod) -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartFocus(first)
     Row(Modifier.focusRestorer(first).focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SignInMethod.entries.forEach { method ->
             TvRow(

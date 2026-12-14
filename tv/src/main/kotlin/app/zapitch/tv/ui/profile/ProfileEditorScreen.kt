@@ -28,6 +28,7 @@ import app.zapitch.domain.model.SourceId
 import app.zapitch.presentation.profile.NewPinStep
 import app.zapitch.presentation.profile.ProfileEditorUiState
 import app.zapitch.tv.R
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.TvTextField
 import app.zapitch.tv.ui.component.checkedTitle
@@ -37,6 +38,8 @@ import app.zapitch.tv.ui.theme.ScreenFrame
 @Composable
 fun ProfileEditorScreen(
     state: ProfileEditorUiState,
+    /** Whether removing it removes it from other devices too. */
+    synced: Boolean,
     onRename: (String) -> Unit,
     onNextColor: () -> Unit,
     onToggleSource: (SourceId) -> Unit,
@@ -56,7 +59,7 @@ fun ProfileEditorScreen(
     val name = rememberTextFieldState(state.name)
     val rename by rememberUpdatedState(onRename)
     LaunchedEffect(name) { snapshotFlow { name.text.toString() }.collect { rename(it) } }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartFocus(first)
 
     ScreenFrame {
         Column(
@@ -100,7 +103,13 @@ fun ProfileEditorScreen(
             if (!state.isNew) {
                 OutlinedButton(onClick = onRemove) {
                     Text(
-                        stringResource(if (state.removeRequested) R.string.remove_profile_confirm else R.string.remove),
+                        stringResource(
+                            when {
+                                !state.removeRequested -> R.string.remove
+                                synced -> R.string.remove_profile_confirm_everywhere
+                                else -> R.string.remove_profile_confirm
+                            },
+                        ),
                     )
                 }
             }

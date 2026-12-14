@@ -57,7 +57,6 @@ import app.zapitch.domain.usecase.RefreshSources
 import app.zapitch.domain.usecase.RemoveSource
 import app.zapitch.domain.usecase.RestoreProfiles
 import app.zapitch.domain.usecase.ToggleFavorite
-import app.zapitch.domain.usecase.UseCopy
 import app.zapitch.presentation.app.ActiveProfile
 import app.zapitch.presentation.backup.BackupContent
 import app.zapitch.presentation.guide.GuideDownloads
@@ -65,6 +64,7 @@ import app.zapitch.presentation.guide.GuideNow
 import app.zapitch.presentation.ondemand.TitleDownloads
 import app.zapitch.presentation.sleep.SleepTimer
 import app.zapitch.presentation.source.ChannelDownloads
+import app.zapitch.presentation.source.LoadArrivals
 import app.zapitch.presentation.sync.SyncTalk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,12 +108,11 @@ public class Core(
     private val titleWriter = SqlTitleWriter(db, io)
     public val loadTitles: LoadTitles = LoadTitles(providers, titleWriter, vault, clock, work)
     public val titleDownloads: TitleDownloads = TitleDownloads(loadTitles, scope)
-    public val guideDownloads: GuideDownloads =
-        GuideDownloads(
-            RefreshGuide(providers, SqlGuideWriter(db, io), vault, clock, guideAddresses, providers, work),
-            playbackSettings,
-            scope,
-        )
+    private val refreshGuide =
+        RefreshGuide(providers, SqlGuideWriter(db, io), vault, clock, guideAddresses, providers, work)
+    public val guideDownloads: GuideDownloads = GuideDownloads(refreshGuide, playbackSettings, scope)
+    public val loadArrivals: LoadArrivals =
+        LoadArrivals(refreshSources, refreshGuide, channelDownloads, guideDownloads)
     public val titleDetails: GetTitleDetails = GetTitleDetails(providers, vault, titleWriter)
     public val editSource: EditSource = EditSource(providers, sources, vault, refreshSource)
     public val catchUp: CatchUp =
@@ -125,8 +124,6 @@ public class Core(
     private val bringSources = BringSources(sources, vault, guideAddresses, refreshSource, removeSource)
     public val gatherCopy: GatherCopy =
         GatherCopy(sources, vault, guideAddresses, copies, playbackSettings, sharedSources)
-    public val useCopy: UseCopy =
-        UseCopy(bringSources, sources, guideAddresses, copies, removeSource, playbackSettings, sharedSources)
     public val restoreProfiles: RestoreProfiles =
         RestoreProfiles(bringSources, copies, profiles, playbackSettings, sharedSources)
 
@@ -136,7 +133,7 @@ public class Core(
         DeviceTalk(
             syncStore,
             GatherChanges(syncStore, vault, guideAddresses, playbackSettings),
-            MergeChanges(syncStore, sources, vault, guideAddresses, removeSource, playbackSettings),
+            MergeChanges(syncStore, sources, vault, guideAddresses, removeSource, platform.playbackSettings),
             Dispatchers.Default,
         )
 

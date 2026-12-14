@@ -22,8 +22,9 @@ fun SignInRoute(
     container: AppContainer,
     profile: ProfileId?,
     onDone: () -> Unit = {},
-    /** Null when there are profiles already: Settings offers it then. */
+    /** Null when there are profiles already, as [onPair] is: Settings offers both then. */
     onRestore: (() -> Unit)? = null,
+    onPair: (() -> Unit)? = null,
 ) {
     val firstProfileName = stringResource(R.string.first_profile_name)
     val signIn = viewModel(key = "sign-in") { SignInViewModel(container.core.addSource, profile, firstProfileName) }
@@ -42,5 +43,5 @@ fun SignInRoute(
         // Details sent from a phone can be wrong too, so offer another try.
         if (operation is Operation.Failed && pairingState == PairingState.Received) startPairing()
     }
-    SignInScreen(operation, pairingState, signIn::submit, startPairing, onRestore)
+    SignInScreen(operation, pairingState, signIn::submit, startPairing, onRestore, onPair)
 }

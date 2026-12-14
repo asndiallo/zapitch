@@ -25,8 +25,10 @@ class PairedDevicesTest {
     @Test
     fun theyAreStillThereWhenTheAppOpensAgain() =
         runTest {
-            val me = devices().me()
-            devices().save(device("mac"))
+            val first = devices()
+            val me = first.me()
+            assertEquals(null, secret.text, "nothing to keep yet")
+            first.save(device("mac"))
             devices().save(device("tablet"))
             assertEquals(me, devices().me())
             assertEquals(listOf(device("mac"), device("tablet")), devices().devices().first())
@@ -46,6 +48,7 @@ class PairedDevicesTest {
     @Test
     fun whatCannotBeReadIsADeviceOfItsOwn() =
         runTest {
+            devices().save(device("mac"))
             val me = devices().me()
             secret.text = "{"
             assertNotEquals(me, devices().me())

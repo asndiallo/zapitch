@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -25,6 +24,7 @@ import app.zapitch.presentation.backup.RestoreState
 import app.zapitch.presentation.pairing.PairingState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.SoftText
+import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.checkedTitle
 import app.zapitch.tv.ui.component.message
@@ -34,7 +34,7 @@ import app.zapitch.tv.ui.profile.ProfileBadge
 import app.zapitch.tv.ui.theme.ScreenFrame
 
 private val words =
-    PairingWords(R.string.restore_phone, R.string.pairing_hint, R.string.restore_received, R.string.copy_unavailable)
+    PairingWords(R.string.restore_phone, R.string.pairing_hint, R.string.restore_received, R.string.no_local_network)
 
 /** Takes a backup from a phone, then has the person choose what to put back from it. */
 @Composable
@@ -97,7 +97,7 @@ private fun Choices(
     onRestore: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    StartFocus(first)
     SoftText(stringResource(R.string.restore_choose))
     LazyColumn(
         contentPadding = PaddingValues(bottom = 27.dp),
@@ -139,7 +139,7 @@ private fun FirstButton(
 ) {
     key(label) {
         val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { focus.requestFocus() }
+        StartFocus(focus)
         OutlinedButton(onClick = onClick, modifier = Modifier.focusRequester(focus)) { Text(stringResource(label)) }
     }
 }

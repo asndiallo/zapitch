@@ -98,7 +98,11 @@ internal class ProfileMerge(
             val myAt = myChanges[key]?.at ?: if (here != null) 0 else NEVER
             val heavier = !removed && (here == null || (choice != null && choice.weight > here.weight))
             if (at < myAt || (at == myAt && !heavier)) continue
-            if (removed) here?.remove?.invoke() else choice?.add?.invoke()
+            when {
+                !removed -> choice?.add?.invoke()
+                here != null -> here.remove()
+                else -> rows.forgetOldWatch(id, key)
+            }
             notes.note(id, key.source, key.kind, key.item, removed, at)
         }
     }

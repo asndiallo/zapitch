@@ -13,6 +13,8 @@ public data class Profile(
     val sources: Set<SourceId>,
     val hasPin: Boolean = false,
     val kids: Boolean = false,
-)
+) {
+    public fun has(source: SourceId): Boolean = source in sources
+}
 
 public enum class ProfileColor { Lime, Sky, Coral, Violet, Amber, Teal }

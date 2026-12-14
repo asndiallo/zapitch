@@ -6,7 +6,7 @@
 | `data` | Xtream client, SQLite storage | `domain` |
 | `presentation` | View models and UI state | `domain` |
 | `core` | The wiring every platform shares: stores, use cases, per-profile services | `data`, `presentation` |
-| `pairing` | QR sign-in, copying to another device, backups, and pairing and syncing devices: the local servers and their encryption | `presentation` |
+| `pairing` | QR sign-in, backups, and pairing and syncing devices: the local servers and their encryption | `presentation` |
 | `tv` | Compose for TV screens, player, keystore, Android's wiring | all of the above |
 | `mac` | The Mac app: SwiftUI screens on `core`, built as the `ZapitchCore` framework with SKIE | `core` |
 
@@ -31,8 +31,8 @@ only classes that name concrete implementations.
   age doesn't. A change is always later than the one it follows, even if that came from a clock that's ahead. Logins and
   guide addresses are kept outside the database, so `NotedAccountVault` and `NotedGuideAddresses` note them, never what
   they are.
-- **Profiles and sources have a shared id** (`uid`), because each device numbers its own. A copy brings the ids along,
-  and forgets the changes it made: what it replaced isn't to be erased on other devices.
+- **Profiles and sources have a shared id** (`uid`), because each device numbers its own. Backups and synced changes
+  name them by it.
 - **Errors never carry a URL or cause**, because provider URLs contain the login.
 - **One stream, one connection.** Every provider connection, the player's or a recorder's, opens through one gate
   (`StreamSources`), and waits until the last stream's have closed: a player closes its own a moment after it's
@@ -59,34 +59,42 @@ only classes that name concrete implementations.
   one submission and at most five minutes. The form is encrypted with a key that exists only in the QR code, which
   protects against eavesdropping but not against someone who can alter the page in transit. A backup comes back from a
   phone the same way (`PhonePage`).
-- **A backup is the same text as a copy, encrypted with its recovery code.** `BackupFile` has the format, once in Kotlin
-  and once in Swift, since Kotlin/Native has no AES-GCM; `scripts/check-backup-format.sh` checks that they make the same
-  file. The code is 100 random bits, new for each backup, so it needs no slow hash. It's only ever on the screen: the
-  TV encrypts before serving, so a phone or the network never sees what opens the file.
-- **Restoring adds, copying replaces.** A copy makes a device like another. A restore finds profiles and sources by
-  their shared id, replaces only the profiles chosen, and never replaces a login or a PIN that's here, which may be
-  newer than the backup's. A profile is never replaced by one whose source the backup lacks, as its favorites there
-  would be lost, and another person's locked one needs its PIN.
-- **Devices will be kept the same by exchanging changes** (`GatherChanges`, `MergeChanges`). No screen starts it yet.
-  Each device asks another for what's new since it last heard it, and the latest change to each thing wins. What's
-  merged keeps the time it was made, so it can be passed on, and merging twice changes nothing. `SyncTest` has devices
-  do random things in random order, and expects them to end the same.
+- **A backup is one JSON text (`CopyText`), encrypted with its recovery code.** `BackupFile` has the format, once in
+  Kotlin and once in Swift, since Kotlin/Native has no AES-GCM; `scripts/check-backup-format.sh` checks that they make
+  the same file. The code is 100 random bits, new for each backup, so it needs no slow hash. It's only ever on the
+  screen: the TV encrypts before serving, so a phone or the network never sees what opens the file.
+- **Restoring adds.** It finds profiles and sources by their shared id or a former one, replaces only the profiles
+  chosen, and never replaces a login or a PIN that's here, which may be newer than the backup's. A profile is never
+  replaced by one whose source the backup lacks, as its favorites there would be lost, and another person's locked one
+  needs its PIN.
+- **Devices are kept the same by exchanging changes** (`GatherChanges`, `MergeChanges`). Each device asks another for
+  what's new since it last heard it, and the latest change to each thing wins. What's merged keeps the time it was
+  made, so it can be passed on, and merging twice changes nothing. `SyncTest` has devices do random things in random
+  order, and expects them to end the same.
 - **What's removed on one device goes from the others, but only once they know each other.** Each remembers its last
   change when it met another, and earlier removals don't count between those two, so pairing never erases a profile or
   a source.
 - **Two devices set up on their own settle on one id** for the same login, or for profiles of the same name, and keep
-  the other as a former one, which a third device may still use. Whoever learns a new id, or takes back something it
-  had removed, asks for everything again, as it may have skipped choices that belong to it.
-- **Paired devices keep a key, and every sync has its own.** Pairing is the copy's exchange, where the person compares
-  six digits (`CodeExchange`), and leaves both with a key kept like a login. A sync makes new keys from it and another
-  P-256 agreement (`SyncSession`), so a recorded one can't be repeated, or read if the paired key gets out later.
+  the other as a former one, which a third device or an older backup may still use. Whoever learns a new id, takes
+  back something it had removed, or gets a source from a device it had already heard, asks for everything again, as it
+  may have skipped choices that belong to it. A source without a login, such as one being added, isn't taken until it
+  has one.
+- **Paired devices keep a key, and every sync has its own.** In pairing, the person compares six digits
+  (`CodeExchange`), and leaves both with a key kept like a login. A sync makes new keys from it and another P-256
+  agreement (`SyncSession`), so a recorded one can't be repeated, or read if the paired key gets out later.
 - **A TV answers, and a Mac asks.** The TV listens only while the app is open, only once it's paired, and doesn't read
   what a device it isn't paired with sends. Both then run the same `SyncTalk`: each says how far it has heard the
-  other and what's new for it, until neither has more. Two TVs have nobody to ask, so they meet through a Mac.
-- **The Mac's side is written in Swift**, as Kotlin/Native has no AES-GCM or P-256. `scripts/check-tv-links.sh` runs it
-  against the TV's, for copying, pairing and syncing.
-- **Merging asks nothing of a provider.** The channels of a source that's new, or has a new login, load when they're
-  next due, as someone may be watching and the provider may allow one connection.
+  other and what's new for it, until neither has more. The Mac asks when it finds the TV, two seconds after a change
+  of its own, and every 30 seconds, which is one question and answer of a few hundred bytes when nothing is new. Two
+  TVs have nobody to ask, so they meet through a Mac.
+- **The Mac's side is written in Swift**, as Kotlin/Native has no AES-GCM or P-256. `scripts/check-tv-links.sh` runs
+  it against the TV's, for pairing and syncing.
+- **Merging asks nothing of a provider.** The channels of a source that's new, or has a new login, and then its guide,
+  load once nothing plays, as the provider may allow one connection (`LoadArrivals`). A download that a new login or
+  guide address overtakes starts again with it.
+- **What can go away while it's open closes.** A player follows the sources of its profile, and stops when its own is
+  removed elsewhere, so a login that's gone isn't used. A download that ends after its source was removed writes nothing
+  (`writingFor`).
 - **A profile can use several sources.** Channel ids are unique only within a source, so keys always include it.
 - **Qualities are grouped strictly.** Same source, same country and the same name apart from quality; event channels
   never. A missed match leaves a duplicate, while a wrong one would hide a channel. The rules are in `domain/catalog`

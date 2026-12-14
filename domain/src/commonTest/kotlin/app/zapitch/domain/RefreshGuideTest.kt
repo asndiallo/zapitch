@@ -9,6 +9,7 @@ import app.zapitch.domain.port.AccountVault
 import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.GuideWriter
 import app.zapitch.domain.usecase.RefreshGuide
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,13 +19,17 @@ class RefreshGuideTest {
     private val source = SourceId(1)
     private val now = 1_000_000_000L
 
-    private class Writer : GuideWriter {
+    private class Writer(
+        private val wanted: Set<String> = setOf("a", "b", "c"),
+    ) : GuideWriter {
         val added = mutableListOf<CatalogProgramme>()
         var finished = false
 
         override suspend fun loadedAt(source: SourceId) = 0L
 
-        override suspend fun wantedIds(source: SourceId) = setOf("a", "b", "c")
+        override fun toLoad() = flowOf(emptySet<SourceId>())
+
+        override suspend fun wantedIds(source: SourceId) = wanted
 
         override suspend fun begin(source: SourceId) = added.clear()
 
@@ -90,6 +95,29 @@ class RefreshGuideTest {
         xmltv = { address, onBatch -> onBatch(extras.getValue(address) ?: throw ProviderException.Unreachable()) },
     )
 
+    /** Another device can change them while the guide is on its way. */
+    @Test
+    fun aGuideWhoseAddressesChangedMeanwhileIsLoadedAgain() =
+        runTest {
+            val writer = Writer()
+            val addresses = Addresses(listOf("old"))
+            val asked = mutableListOf<String>()
+            RefreshGuide(
+                provider = { _, _ -> },
+                writer = writer,
+                vault = vault,
+                clock = { now },
+                addresses = addresses,
+                xmltv = { address, onBatch ->
+                    asked += address
+                    addresses.list = listOf("new")
+                    onBatch(listOf(on("a", address)))
+                },
+            ).all(setOf(source))
+            assertEquals(listOf("old", "new"), asked)
+            assertEquals(listOf("new"), writer.added.map { it.programme.title })
+        }
+
     @Test
     fun addedGuidesFillInTheChannelsTheProvidersLacksEachFromTheFirstThatHasIt() =
         runTest {
@@ -117,6 +145,15 @@ class RefreshGuideTest {
             }
             assertEquals(listOf("A", "B"), writer.added.map { it.programme.title })
             assertEquals(true, writer.finished)
+        }
+
+    /** As when a source came from another device: its guide would count as fresh for hours, with nothing in it. */
+    @Test
+    fun beforeASourceHasChannelsItsGuideWaits() =
+        runTest {
+            val writer = Writer(wanted = emptySet())
+            refresh(writer, own = listOf(on("a", "A")), emptyMap()).all(setOf(source))
+            assertEquals(false, writer.finished)
         }
 
     @Test

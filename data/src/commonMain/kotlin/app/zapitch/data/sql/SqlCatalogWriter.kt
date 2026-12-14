@@ -10,7 +10,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 public class SqlCatalogWriter(
-    db: ZapitchDatabase,
+    private val db: ZapitchDatabase,
     private val ioDispatcher: CoroutineDispatcher,
 ) : CatalogWriter {
     private val queries = db.catalogQueries
@@ -22,7 +22,7 @@ public class SqlCatalogWriter(
         atEpochMillis: Long,
     ): Unit =
         withContext(ioDispatcher) {
-            queries.transaction {
+            db.writingFor(source) {
                 queries.deleteCatalogOf(source)
                 categories.forEachIndexed { position, it ->
                     queries.insertCategory(source.value, it.id, it.name, it.group, position.toLong())

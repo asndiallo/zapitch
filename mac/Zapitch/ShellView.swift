@@ -7,8 +7,8 @@ struct ShellView: View {
     let container: AppleContainer
     let profile: Profile
     let switchProfile: (() -> Void)?
-    let setUpFromTv: () -> Void
-    let backups: BackupActions?
+    /// Nil while something is asked.
+    let actions: ProfileActions?
     @State private var place = Place.home
 
     // Kept here, so leaving the player comes back to the same category and channel.
@@ -27,14 +27,12 @@ struct ShellView: View {
     }
 
     init(
-        container: AppleContainer, profile: Profile, switchProfile: (() -> Void)?, setUpFromTv: @escaping () -> Void,
-        backups: BackupActions?
+        container: AppleContainer, profile: Profile, switchProfile: (() -> Void)?, actions: ProfileActions?
     ) {
         self.container = container
         self.profile = profile
         self.switchProfile = switchProfile
-        self.setUpFromTv = setUpFromTv
-        self.backups = backups
+        self.actions = actions
         _refresher = StateObject(wrappedValue: Refresher(container: container, profile: profile))
         _home = StateObject(wrappedValue: HomePlace(container: container, profile: profile))
         _liveTv = StateObject(wrappedValue: LivePlace(container: container, profile: profile))
@@ -44,6 +42,18 @@ struct ShellView: View {
     }
 
     var body: some View {
+        content.onChange(of: profile.sources) { follow() }
+    }
+
+    /// Another device can remove a source while this one plays it, and its login must not be used after that.
+    private func follow() {
+        for place in [home, movies, shows, library] as [TitlePath] { place.follow(profile) }
+        refresher.profile = profile
+        if case .title(let watching) = playing, !profile.has(source: watching.playable.title.source) { playing = nil }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch playing {
         case .channel(let channel, let query):
             PlayerView(container: container, profile: profile, query: query, channel: channel, origin: place) {
@@ -53,7 +63,7 @@ struct ShellView: View {
             TitlePlayerView(container: container, profile: profile, watching: watching) { playing = nil }
         case nil:
             NavigationSplitView {
-                Sidebar(profile: profile, switchProfile: switchProfile, setUpFromTv: setUpFromTv, place: $place)
+                Sidebar(profile: profile, switchProfile: switchProfile, sync: { actions?.sync() }, place: $place)
                     .navigationSplitViewColumnWidth(min: 170, ideal: 216, max: 280)
             } detail: {
                 switch place {
@@ -83,10 +93,15 @@ struct ShellView: View {
                     try? await Task.sleep(for: Self.checkedEvery)
                 }
             }
+            .task(id: profile.sources) {
+                // Neither changes, and any thread may use them.
+                nonisolated(unsafe) let (container, profile) = (container, profile)
+                try? await container.loadArrivals(profile: profile)
+            }
             .toolbar { RefreshButton(container: container, refresher: refresher) }
             .focusedSceneValue(\.refresher, refresher)
             .focusedSceneValue(\.place, $place)
-            .focusedSceneValue(\.backups, backups)
+            .focusedSceneValue(\.profileActions, actions)
             .finds(find)
         }
     }
@@ -113,8 +128,10 @@ struct ShellView: View {
     }
 
     private func titles(in place: TitlePlace) -> some View {
-        TitleStack(path: place, play: playTitle) { TitleBrowserView(place: place) }
-            .id(place.kind)
+        TitleStack(path: place, play: playTitle) {
+            TitleBrowserView(place: place).id(ObjectIdentifier(place.browser))
+        }
+        .id(place.kind)
     }
 
     private func playChannel(_ query: ChannelQuery, _ station: Station) {

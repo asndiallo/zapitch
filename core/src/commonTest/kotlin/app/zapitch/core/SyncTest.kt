@@ -1,19 +1,36 @@
 package app.zapitch.core
 
+import app.zapitch.data.sql.SqlCatalogWriter
+import app.zapitch.data.sql.SqlGuideWriter
+import app.zapitch.data.sql.SqlTitleWriter
+import app.zapitch.domain.model.CatalogCategory
+import app.zapitch.domain.model.CatalogProgramme
+import app.zapitch.domain.model.CatalogTitle
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelView
+import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.MyListOrder
 import app.zapitch.domain.model.PinChange
 import app.zapitch.domain.model.PinCheck
+import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.ProfileColor
+import app.zapitch.domain.model.Programme
+import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Title
+import app.zapitch.domain.model.TitleCategoryKey
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -298,6 +315,108 @@ class SyncTest {
             )
         }
 
+    /** Someone may be watching as the one that goes: they must not go on as the one that comes, past its PIN. */
+    @Test
+    fun whatIsNewNeverTakesTheNumberOfWhatWentAway() =
+        runTest {
+            tv.add("one.example")
+            tv.add("two.example", tv.profile("Me"))
+            tv.core.profiles.create("Kid", ProfileColor.Coral, tv.sources().map { it.id }.toSet())
+            sync()
+            val numbers = mac.profiles().map { it.id.value } + mac.sources().map { it.id.value }
+            val kid = mac.profile("Kid").id
+            val two = mac.sources().last().id
+
+            tv.core.profiles.remove(tv.profile("Kid").id)
+            tv.core.removeSource(tv.sources().last().id)
+            tv.add("three.example", tv.profile("Me"))
+            tv.core.profiles.create("Guest", ProfileColor.Sky, tv.sources().map { it.id }.toSet())
+            sync()
+
+            assertEquals(4, numbers.size)
+            assertEquals(listOf("Me", "Guest"), mac.profiles().map { it.name })
+            assertTrue(mac.profiles().none { it.id == kid })
+            assertEquals(2, mac.sources().size)
+            assertTrue(mac.sources().none { it.id == two })
+            assertSame(tv, mac)
+        }
+
+    /** A player that's closing, or a download at work, when another device removes what it's for. */
+    @Test
+    fun whatComesLateForWhatIsGoneIsNotKept() =
+        runTest {
+            tv.add("one.example")
+            tv.add("two.example", tv.profile("Me"))
+            tv.core.profiles.create("Kid", ProfileColor.Coral, tv.sources().map { it.id }.toSet())
+            sync()
+            val kid = mac.profile("Kid")
+            val me = mac.profile("Me")
+            val two = mac.sources().last().id
+            val harbor = mac.search(me, "Harbor of two").single().key
+            val film = TitleKey(two, TitleKind.Movie, 7)
+
+            tv.core.profiles.remove(tv.profile("Kid").id)
+            tv.core.removeSource(tv.sources().last().id)
+            sync()
+            for (profile in listOf(kid, me)) {
+                val services = mac.core.servicesFor(profile.id)
+                services.library.markWatched(harbor, 2_000_000)
+                val halfway = Progress(600_000, 1_200_000)
+                services.watch.record(
+                    ContinueItem(PlayableKey(film), "Glass Meadow", null, progress = halfway),
+                    2_000_000,
+                )
+            }
+            val categories = listOf(CatalogCategory("1", "News", "US"))
+            SqlCatalogWriter(mac.db, Dispatchers.Default).replace(two, categories, emptyList(), 2_000_000)
+            with(SqlTitleWriter(mac.db, Dispatchers.Default)) {
+                replaceCategories(two, TitleKind.Movie, categories, 2_000_000)
+                replaceTitles(TitleCategoryKey(two, TitleKind.Movie, "1"), emptyList(), 2_000_000, 0)
+                addTitles(two, TitleKind.Movie, listOf(CatalogTitle(7, listOf("1"), "Glass Meadow")), 0)
+                markComplete(two, TitleKind.Movie, 2_000_000)
+            }
+            with(SqlGuideWriter(mac.db, Dispatchers.Default)) {
+                begin(two)
+                add(two, listOf(CatalogProgramme("harbor", Programme("Evening Report", null, 1, 2))))
+                finish(two, 2_000_000)
+            }
+
+            val tables =
+                mac.rows(
+                    "SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c " +
+                        "WHERE m.type = 'table' AND c.name = 'sourceId' AND m.name != 'change'",
+                )
+            assertTrue(tables.size > 10)
+            val orphans =
+                tables.filter { mac.rows("SELECT 1 FROM $it WHERE sourceId NOT IN (SELECT id FROM source)").any() }
+            assertEquals(emptyList(), orphans)
+            listOf("recent", "watch").forEach {
+                assertEquals(emptyList(), mac.rows("SELECT 1 FROM $it WHERE profileId NOT IN (SELECT id FROM profile)"))
+            }
+            sync()
+            assertSame(tv, mac)
+        }
+
+    @Test
+    fun whatChangesHereIsToldApartFromWhatDoesNot() =
+        runTest {
+            tv.add("one.example")
+            val seen = Channel<Long>(Channel.UNLIMITED)
+            val watching =
+                launch(Dispatchers.Default) {
+                    tv.core.syncTalk
+                        .changes()
+                        .collect(seen::send)
+                }
+            val first = seen.receive()
+            tv.star("Harbor")
+            assertTrue(seen.receive() > first)
+            tv.core.refreshSources.all(tv.sources().map { it.id }.toSet())
+            withContext(Dispatchers.Default) { delay(200) }
+            assertTrue(seen.tryReceive().isFailure, "new channels are nothing to tell")
+            watching.cancelAndJoin()
+        }
+
     @Test
     fun twoHereThatAreOneElsewhereBecomeOne() =
         runTest {
@@ -352,7 +471,8 @@ class SyncTest {
             assertEquals(emptyList(), mac.sources())
             tv.vault.accounts[source] = login
 
-            sync()
+            assertTrue(talk() <= 4)
+            mac.core.refreshSources.all(mac.sources().map { it.id }.toSet())
 
             assertSame(tv, mac)
             assertEquals(setOf("Harbor of one.example"), mac.stars())
@@ -506,10 +626,138 @@ class SyncTest {
             tv.add("one.example")
             sync()
             assertEquals(listOf(1_000_000L), mac.sources().map { it.refreshedAtEpochMillis })
+            mac.act("INSERT INTO guide VALUES (${mac.sources().single().id.value}, 1, 1000000)")
             tv.core.vault.save(tv.sources().single().id, account("two.example"))
             val said = assertNotNull(tv.core.syncTalk.reply(mac.core.syncTalk.start())).text
             assertNotNull(mac.core.syncTalk.reply(said))
             assertEquals(listOf(0L), mac.sources().map { it.refreshedAtEpochMillis })
+            assertEquals(listOf("0"), mac.rows("SELECT loadedAt FROM guide"))
+        }
+
+    /** One that's being added has none until its channels are here, and one that can't be read never has. */
+    @Test
+    fun aSourceWithoutALoginHoldsNothingElseBack() =
+        runTest {
+            tv.add("one.example")
+            talk()
+            val source = tv.core.sources.create("two.example")
+            val me = tv.profile("Me")
+            tv.core.profiles.update(me.copy(sources = me.sources + source))
+            tv.core.profiles.create("Kid", ProfileColor.Coral, emptySet())
+
+            assertTrue(talk() <= 3)
+            assertEquals(1, talk(), "nothing is new")
+            assertEquals(listOf("Kid", "Me"), mac.profiles().map { it.name }.sorted())
+            assertEquals(1, mac.sources().size)
+
+            tv.core.vault.save(source, account("two.example"))
+            assertTrue(talk() <= 4)
+            assertSame(tv, mac)
+            assertEquals(2, mac.profile("Me").sources.size, "what was chosen before it had one")
+        }
+
+    @Test
+    fun preferencesOfAnotherDeviceAreNotTakenForAChangeMadeHere() =
+        runTest {
+            tv.core.playbackSettings.update(PlaybackSettings(autoplayNext = false))
+            waitForNote(tv)
+            mac.act("CREATE TABLE noted (at INTEGER)")
+            mac.act(
+                "CREATE TRIGGER noting AFTER INSERT ON change WHEN new.kind = 'preferences' " +
+                    "BEGIN INSERT INTO noted VALUES (new.at); END",
+            )
+            tell(tv, mac)
+            withContext(Dispatchers.Default) { delay(200) }
+            assertEquals(false, mac.core.playbackSettings.settings.value.autoplayNext)
+            assertEquals(1, mac.rows("SELECT at FROM noted").size)
+        }
+
+    @Test
+    fun aDownloadThatEndsWhileTheNewLoginIsSavedDoesNotCount() =
+        runTest {
+            tv.add("one.example")
+            sync()
+            tv.core.vault.save(tv.sources().single().id, account("two.example"))
+            mac.vault.whileSaving = { mac.act("UPDATE source SET refreshedAt = 1000000") }
+            val said = assertNotNull(tv.core.syncTalk.reply(mac.core.syncTalk.start())).text
+            assertNotNull(mac.core.syncTalk.reply(said))
+            assertEquals(listOf(0L), mac.sources().map { it.refreshedAtEpochMillis })
+        }
+
+    @Test
+    fun theGuideIsLoadedAgainWithOtherAddresses() =
+        runTest {
+            tv.add("one.example")
+            sync()
+            val source = tv.sources().single().id
+            val loadedAt = "SELECT loadedAt FROM guide"
+            tv.core.guideAddresses.save(source, listOf("http://guide.example/a"))
+            tell(tv, mac)
+            assertEquals(listOf("0"), mac.rows(loadedAt), "it never had one")
+            mac.act("UPDATE guide SET loadedAt = 1000000")
+            tell(tv, mac)
+            assertEquals(listOf("1000000"), mac.rows(loadedAt), "nothing is new")
+            tv.core.guideAddresses.save(source, listOf("http://guide.example/b"))
+            tell(tv, mac)
+            assertEquals(listOf("0"), mac.rows(loadedAt))
+        }
+
+    /** Meeting gave one of the two another id. */
+    @Test
+    fun aBackupFromBeforeTheDevicesMetStillKnowsItsProfile() =
+        runTest {
+            listOf(tv, mac).forEach { it.add("one.example") }
+            val backups = listOf(tv, mac).map { assertNotNull(CopyText.copy(CopyText.of(it.core.gatherCopy()))) }
+            tv.star("Harbor")
+            sync()
+            for (backup in backups) {
+                val id = assertNotNull(backup.profiles.single().id)
+                assertEquals(
+                    "Me",
+                    tv.core.restoreProfiles
+                        .here()[id]
+                        ?.name,
+                )
+                tv.core.restoreProfiles(backup, backup.profiles)
+                assertEquals(listOf("Me"), tv.profiles().map { it.name })
+                assertEquals(1, tv.sources().size)
+                assertEquals(emptySet(), tv.stars(), "as it was then")
+            }
+            sync()
+            assertSame(tv, mac)
+        }
+
+    @Test
+    fun twoOfABackupThatAreOneNowBothComeBack() =
+        runTest {
+            listOf(tv, mac).forEach { it.add("one.example") }
+            val (one, other) = listOf(tv, mac).map { assertNotNull(CopyText.copy(CopyText.of(it.core.gatherCopy()))) }
+            sync()
+            val both = one.copy(profiles = one.profiles + other.profiles.map { it.copy(name = "Us") })
+            tv.core.restoreProfiles(both, both.profiles)
+            assertEquals(listOf("Me", "Us"), tv.profiles().map { it.name }.sorted())
+        }
+
+    /** Only the newest are read to be compared, and nothing limits how many there are. */
+    @Test
+    fun aLongHistoryIsClearedEverywhere() =
+        runTest {
+            tv.add("one.example")
+            sync()
+            for (device in listOf(tv, mac)) {
+                device.act(
+                    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2100) " +
+                        "INSERT INTO watch" +
+                        "(profileId, sourceId, kind, titleId, episodeId, name, position, duration, watchedAt) " +
+                        "SELECT (SELECT id FROM profile), (SELECT id FROM source), 'Movie', i, 0, 'Film', 1, 2, i FROM n",
+                )
+            }
+            tv.core
+                .servicesFor(tv.profile("Me").id)
+                .watch
+                .forgetEverything()
+            sync()
+            assertEquals(listOf("0"), mac.rows("SELECT count(*) FROM watch"))
         }
 
     @Test

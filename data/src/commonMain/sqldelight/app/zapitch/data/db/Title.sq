@@ -301,8 +301,11 @@ watchOf:
 SELECT position, duration FROM watch
 WHERE profileId = ? AND sourceId = ? AND kind = ? AND titleId = ? AND episodeId = ?;
 
+-- As in markWatched.
 recordWatch:
-INSERT OR REPLACE INTO watch VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO watch(profileId, sourceId, kind, titleId, episodeId, name, posterUrl, season, number, position, duration, watchedAt)
+SELECT :profileId, :sourceId, :kind, :titleId, :episodeId, :name, :posterUrl, :season, :number, :position, :duration, :watchedAt
+WHERE EXISTS(SELECT 1 FROM profile WHERE id = :profileId) AND EXISTS(SELECT 1 FROM source WHERE id = :sourceId);
 
 forgetWatch:
 DELETE FROM watch WHERE profileId = ? AND sourceId = ? AND kind = ? AND titleId = ? AND episodeId = ?;

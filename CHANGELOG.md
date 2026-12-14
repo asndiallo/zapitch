@@ -5,6 +5,23 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Your TV and your Mac keep each other up to date.
+
+### Sync
+
+- Sync your TV and your Mac: logins, profiles with their PINs, favorites, history and choices stay the same on both while
+  Zapitch is open on them. It's automatic, over your own network, encrypted, and nothing goes through a server. Choose
+  **Sync with your Mac** on the TV, in Settings, Other devices or on the first screen of a new one, and
+  **Sync with Your TV** on the Mac. Sync Now, in the File menu, doesn't wait.
+- A profile or a source removed on one goes from the other too, and the TV says so before it does.
+- It replaces Set Up from Your TV, which copied everything once and replaced what the Mac had. Syncing replaces nothing:
+  both keep what they had and get the rest. Both apps need this version.
+
+### Fixed
+
+- The TV shows where focus is as soon as a screen opens. On some, such as restoring a backup, it showed only after a
+  press.
+
 ## [0.12.0] - 2026-12-13
 
 Your profiles can be backed up to an encrypted file, and restored on any TV or Mac.

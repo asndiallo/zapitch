@@ -6,7 +6,7 @@ struct Sidebar: View {
     let profile: Profile
     /// Nil when there's nobody to switch to.
     let switchProfile: (() -> Void)?
-    let setUpFromTv: () -> Void
+    let sync: () -> Void
     @Binding var place: Place
 
     var body: some View {
@@ -41,10 +41,10 @@ struct Sidebar: View {
                 .accessibilityAddTraits(isHere ? .isSelected : [])
             }
             Spacer()
-            Button(action: setUpFromTv) {
+            Button(action: sync) {
                 HStack(spacing: 12) {
-                    Image(systemName: "tv.and.mediabox").frame(width: 20, height: 20)
-                    Text("Set Up from Your TV")
+                    Image(systemName: "arrow.triangle.2.circlepath").frame(width: 20, height: 20)
+                    Text("Sync with Your TV")
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(.softChalk)

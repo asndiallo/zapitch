@@ -158,6 +158,7 @@ class ScreensTest : RemoteTest() {
         show {
             ProfileEditorScreen(
                 editorState,
+                synced = false,
                 onRename = {},
                 onNextColor = { events += "color" },
                 onToggleSource = { events += "source" },
