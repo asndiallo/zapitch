@@ -29,7 +29,7 @@ body:
     attributes:
       label: Zapitch build
       description: On a TV, in Settings → About. On a Mac, in Zapitch → About Zapitch
-      placeholder: 0.12.0 (54)
+      placeholder: 0.13.0 (55)
     validations:
       required: true
   - type: input
