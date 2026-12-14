@@ -10,9 +10,12 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - Pick the countries and themes you watch; everything else is hidden, movies and shows included.
 - A PIN on any profile, asked when it's picked. Kids profiles open freely but ask for the PIN to leave or to open
   Settings. Wrong PINs make it wait, longer each time, and the password of an Xtream source unlocks a forgotten PIN.
-- Set up a Mac from your TV: its logins, profiles with their PINs, favorites, recent channels, countries, qualities, My
-  list, how far you got in films and shows, teams, sports and reminders go there over your network, encrypted. Again at
-  any time, replacing what the Mac had. Teams, sports and reminders wait there for the Mac's own Sports and Guide.
+- Sync your TV and your Mac: logins, profiles with their PINs, favorites, recent channels, countries, qualities, My list,
+  how far you got in films and shows, teams, sports and reminders stay the same on both while Zapitch is open on them,
+  over your network, encrypted. Pair them once, by checking that both show the same number. Several TVs stay the same
+  through the Mac. Teams, sports and reminders wait there for the Mac's own Sports and Guide.
+- The latest change to each thing wins. A profile or source removed on one goes from the others, after a warning, and
+  closes there if it's playing. Removing a device from the list stops the syncing and erases nothing.
 - Back up everything to an encrypted file, which only its recovery code opens, and restore it on any TV or Mac, also as
   the first thing on a new one. The TV's goes to your phone, and comes back from it. Pick which profiles to restore; the
   others stay as they are.
