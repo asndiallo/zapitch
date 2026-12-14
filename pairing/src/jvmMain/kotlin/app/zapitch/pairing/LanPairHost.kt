@@ -4,10 +4,10 @@ import app.zapitch.domain.model.DeviceId
 import app.zapitch.domain.model.DeviceKey
 import app.zapitch.domain.model.PairedDevice
 import app.zapitch.domain.port.PairedDevices
-import app.zapitch.presentation.copy.CopyFailedException
-import app.zapitch.presentation.copy.CopyStep
-import app.zapitch.presentation.copy.CopyUnavailableException
+import app.zapitch.presentation.sync.PairFailedException
 import app.zapitch.presentation.sync.PairHost
+import app.zapitch.presentation.sync.PairStep
+import app.zapitch.presentation.sync.PairUnavailableException
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -27,7 +27,7 @@ import java.net.Inet4Address
 import kotlin.io.encoding.Base64
 
 /**
- * Pairs with a device on the same network. Both show six digits, as for a copy, and once the person has compared them
+ * Pairs with a device on the same network. Both show six digits, and once the person has compared them
  * on each, the two tell each other who they are and keep a key for every later sync.
  */
 public class LanPairHost(
@@ -39,24 +39,24 @@ public class LanPairHost(
     private val localAddress: () -> Inet4Address?,
 ) : PairHost {
     override suspend fun pair(
-        onStep: (CopyStep) -> Unit,
+        onStep: (PairStep) -> Unit,
         confirmed: suspend () -> Unit,
     ): PairedDevice =
         withContext(ioDispatcher) {
-            val address = localAddress() ?: throw CopyUnavailableException()
+            val address = localAddress() ?: throw PairUnavailableException()
             var advertised: AutoCloseable? = null
             try {
                 val me = WhoDto(devices.me().value, name)
                 serveOnce(
                     address,
-                    routes = { paired -> pairRoutes(me, { onStep(CopyStep.Found(it)) }, confirmed, paired) },
+                    routes = { paired -> pairRoutes(me, { onStep(PairStep.Found(it)) }, confirmed, paired) },
                     onReady = {
                         advertised = advertiser.advertise(it, device = null)
-                        onStep(CopyStep.Ready(it))
+                        onStep(PairStep.Ready(it))
                     },
                 )
             } catch (_: IOException) {
-                throw CopyUnavailableException()
+                throw PairUnavailableException()
             } finally {
                 advertised?.close()
             }
@@ -97,7 +97,7 @@ public class LanPairHost(
                         paired.complete(device)
                     } catch (e: Exception) {
                         // Whatever went wrong, Ktor answers the other device, and this one is told.
-                        paired.completeExceptionally(CopyFailedException())
+                        paired.completeExceptionally(PairFailedException())
                         throw e
                     }
                 }

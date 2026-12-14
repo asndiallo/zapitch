@@ -8,29 +8,29 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.zapitch.core.CopyText
 import app.zapitch.core.ProfileServices
 import app.zapitch.domain.model.LockedAction
 import app.zapitch.domain.model.Profile
 import app.zapitch.presentation.common.Operation
-import app.zapitch.presentation.copy.CopyToDeviceViewModel
 import app.zapitch.presentation.groups.GroupsViewModel
 import app.zapitch.presentation.lock.LockGate
 import app.zapitch.presentation.source.SourceEditorViewModel
 import app.zapitch.presentation.source.SourcesViewModel
 import app.zapitch.presentation.sports.FollowsViewModel
+import app.zapitch.presentation.sync.PairViewModel
+import app.zapitch.presentation.sync.PairedDevicesViewModel
 import app.zapitch.tv.di.AppContainer
 import app.zapitch.tv.player.offersOtherRefreshRates
 import app.zapitch.tv.ui.groups.GroupsPane
 import app.zapitch.tv.ui.profile.ProfilesPane
 import app.zapitch.tv.ui.settings.AboutPane
-import app.zapitch.tv.ui.settings.DevicesPane
 import app.zapitch.tv.ui.settings.PlaybackPane
 import app.zapitch.tv.ui.settings.SettingsPlace
 import app.zapitch.tv.ui.settings.SettingsTopic
 import app.zapitch.tv.ui.source.SourceEditorScreen
 import app.zapitch.tv.ui.source.SourcesPane
 import app.zapitch.tv.ui.sports.FollowsPane
+import app.zapitch.tv.ui.sync.DevicesPane
 
 @Composable
 internal fun SettingsEntry(
@@ -82,6 +82,7 @@ private fun Sources(
     val state by viewModel.state.collectAsStateWithLifecycle()
     SourcesPane(
         state = state,
+        synced = container.isSynced(),
         onAdd = { onGo(Route.AddSource) },
         onEdit = { onGo(Route.EditSource(it)) },
         onRefresh = viewModel::refresh,
@@ -142,18 +143,19 @@ private fun Devices(
     container: AppContainer,
     onGo: (Route) -> Unit,
 ) {
-    val viewModel =
-        viewModel(key = "devices") {
-            CopyToDeviceViewModel(container.copyHost) { CopyText.of(container.core.gatherCopy()) }
-        }
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    // Nothing can be had from this TV once this is left.
-    LifecycleStartEffect(Unit) { onStopOrDispose { viewModel.stop() } }
+    val pairing = viewModel(key = "pairing-device") { PairViewModel(container.pairHost) }
+    val paired = viewModel(key = "paired-devices") { PairedDevicesViewModel(container.core.pairedDevices) }
+    val state by pairing.state.collectAsStateWithLifecycle()
+    val devices by paired.devices.collectAsStateWithLifecycle()
+    // No device can pair with this TV once this is left.
+    LifecycleStartEffect(Unit) { onStopOrDispose { pairing.stop() } }
     DevicesPane(
         state = state,
-        onStart = viewModel::start,
-        onConfirm = viewModel::confirm,
-        onStop = viewModel::stop,
+        devices = devices,
+        onStart = pairing::start,
+        onConfirm = pairing::confirm,
+        onStop = pairing::stop,
+        onRemove = paired::remove,
         onBackup = { onGo(Route.Backup) },
         onRestore = { onGo(Route.Restore) },
     )

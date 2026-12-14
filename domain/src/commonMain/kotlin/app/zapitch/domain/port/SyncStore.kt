@@ -8,9 +8,13 @@ import app.zapitch.domain.model.SharedNames
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.SourceTimes
 import app.zapitch.domain.model.SyncedSource
+import kotlinx.coroutines.flow.Flow
 
 /** The part of syncing that's in the database. Logins, guide addresses and settings are kept elsewhere. */
 public interface SyncStore {
+    /** The number of the last change here. */
+    public fun lastChange(): Flow<Long>
+
     public suspend fun heard(): Heard
 
     /** For the device that asks. Without what's kept elsewhere. */
@@ -26,7 +30,7 @@ public interface SyncStore {
         at: SourceTimes,
     )
 
-    /** Makes the channels of [source] out of date, as it gets another login. They're loaded when it's next used. */
+    /** Makes the channels and guide of [source] out of date, as it gets another login. They're loaded when it's next used. */
     public suspend fun loadAgain(source: SourceId)
 
     /** Once a source was removed here because it was on another device, [at]. */

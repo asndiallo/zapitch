@@ -285,14 +285,8 @@ SELECT coalesce(max(id), 0) FROM change;
 forgetAfter:
 DELETE FROM change WHERE id > ?;
 
-forgetAll:
-DELETE FROM change;
-
 log:
 SELECT id FROM changeLog;
-
-renameLog:
-UPDATE changeLog SET id = lower(hex(randomblob(16)));
 
 formerUids:
 SELECT uid FROM formerUid WHERE became = ?;
@@ -317,6 +311,3 @@ UPDATE heard SET upTo = :upTo WHERE log = :log;
 
 hearAgain:
 UPDATE heard SET upTo = NULL;
-
-forgetHeard:
-DELETE FROM heard;

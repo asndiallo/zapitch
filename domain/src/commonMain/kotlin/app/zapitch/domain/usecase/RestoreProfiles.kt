@@ -13,8 +13,8 @@ import app.zapitch.domain.port.SharedSources
 import kotlinx.coroutines.flow.first
 
 /**
- * Puts profiles of a backup back, with the sources they use, or leaves this device as it was. Unlike [UseCopy], what
- * isn't restored stays: other profiles, other sources, and the login of a source that's already here, which is newer
+ * Puts profiles of a backup back, with the sources they use, or leaves this device as it was. What isn't
+ * restored stays: other profiles, other sources, and the login of a source that's already here, which is newer
  * than the backup's.
  */
 public class RestoreProfiles(
@@ -53,7 +53,6 @@ public class RestoreProfiles(
             copied = copied,
             here = here,
             known = copied.knownAs(shared.ids(), here),
-            reloadKnown = false,
             place = { brought -> profiles.restore(chosen.map { it.renumbered(brought.ids) }) },
             finish = { brought ->
                 tidy { shared.adopt(copied.newIds(brought)) }

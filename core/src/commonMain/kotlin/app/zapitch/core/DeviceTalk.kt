@@ -6,6 +6,7 @@ import app.zapitch.domain.usecase.MergeChanges
 import app.zapitch.presentation.sync.SyncReply
 import app.zapitch.presentation.sync.SyncTalk
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -19,6 +20,8 @@ internal class DeviceTalk(
 ) : SyncTalk {
     /** Two devices may talk to this one at once, and each merge reads what's here before it writes. */
     private val turn = Mutex()
+
+    override fun changes(): Flow<Long> = store.lastChange()
 
     override suspend fun start(): String =
         withContext(dispatcher) { SyncText.of(SyncMessage(store.heard(), changes = null)) }

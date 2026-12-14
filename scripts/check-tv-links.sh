@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fails unless the Mac app's code can copy from, pair with and sync with the code the TV runs. Run it after changing
+# Fails unless the Mac app's code can pair with and sync with the code the TV runs. Run it after changing
 # TvLink.swift or SyncLink.swift, or what they match in the pairing module. It needs a Mac.
 set -eu
 cd "$(dirname "$0")/.."
@@ -12,12 +12,8 @@ import Foundation
 setvbuf(stdout, nil, _IOLBF, 0)
 let arguments = CommandLine.arguments
 switch arguments[1] {
-case "copy":
-    let link = try await TvLink.open(arguments[2], for: .copy)
-    print(link.code)
-    print(try await link.receive())
 case "pair":
-    let link = try await TvLink.open(arguments[2], for: .pair)
+    let link = try await TvLink.open(arguments[2])
     print(link.code)
     let (tv, key) = try await link.pair(as: TvLink.Who(id: arguments[3], name: arguments[4]))
     print(tv.id, tv.name)
@@ -32,6 +28,6 @@ default:
 }
 SWIFT
 xcrun swiftc -swift-version 6 -o "$work/guest" "$work/main.swift" \
-    mac/Zapitch/Copy/TvLink.swift mac/Zapitch/Copy/TvRequest.swift mac/Zapitch/Sync/SyncLink.swift
+    mac/Zapitch/Sync/TvLink.swift mac/Zapitch/Sync/TvRequest.swift mac/Zapitch/Sync/SyncLink.swift
 ZAPITCH_SWIFT_GUEST="$work/guest" ./gradlew :pairing:jvmTest --tests '*SwiftGuestTest*' --rerun -q
 echo "The Mac and the TV understand each other."

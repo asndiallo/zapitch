@@ -16,7 +16,10 @@ import kotlinx.serialization.json.Json
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-/** All in one [SecretText]. When it can't be read, this device is a new one to the others, and pairs again. */
+/**
+ * All in one [SecretText], written once there's a device to keep. When it can't be read, this device is a new one to the
+ * others, and pairs again.
+ */
 internal class StoredPairedDevices(
     private val kept: SecretText,
 ) : PairedDevices {
@@ -48,7 +51,7 @@ internal class StoredPairedDevices(
         known.value?.let { return it }
         val stored = kept.read()?.let(::read)
         if (stored != null) return stored.also { known.value = it }
-        return KnownDto(newId(), emptyList()).also { keep(it) }
+        return KnownDto(newId(), emptyList()).also { known.value = it }
     }
 
     private suspend fun keep(dto: KnownDto) {

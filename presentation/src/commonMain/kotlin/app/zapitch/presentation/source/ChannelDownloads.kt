@@ -21,8 +21,7 @@ public class ChannelDownloads(
     /** For when nothing is playing, since a large download could disturb a stream. Without one due, nothing shows. */
     public fun startIfDue(sources: Set<SourceId>) {
         scope.launch {
-            val due = refresh.due(sources)
-            if (due.isNotEmpty()) start(due)
+            if (refresh.due(sources).isNotEmpty()) work.run { refresh.stale(sources) }
         }
     }
 }

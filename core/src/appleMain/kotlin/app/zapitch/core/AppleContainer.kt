@@ -21,7 +21,6 @@ import app.zapitch.presentation.backup.BackupContent
 import app.zapitch.presentation.backup.RestoreViewModel
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
 import app.zapitch.presentation.browse.ChannelSearchViewModel
-import app.zapitch.presentation.copy.UseCopyViewModel
 import app.zapitch.presentation.home.HomeViewModel
 import app.zapitch.presentation.library.LibraryViewModel
 import app.zapitch.presentation.lock.PinPrompt
@@ -39,6 +38,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -79,6 +79,8 @@ public class AppleContainer {
             ),
         )
 
+    public val sync: AppleSync = AppleSync(core.pairedDevices, core.syncTalk)
+
     /** Lets the version about to replace this one read the logins, and the keys of paired devices. Call it last, just before quitting. */
     public fun handOver(): Unit = handover.leave()
 
@@ -91,9 +93,6 @@ public class AppleContainer {
     /** Adds the first source, and with it a first profile called [firstProfileName]. */
     public fun signIn(firstProfileName: String): Screen<SignInViewModel> =
         screen { SignInViewModel(core.addSource, profile = null, firstProfileName = firstProfileName) }
-
-    /** Takes another device's sources and profiles. */
-    public fun useCopy(): Screen<UseCopyViewModel> = screen { UseCopyViewModel(core.useCopy, CopyText::copy) }
 
     /** Gives [onGathered] what a backup of this device holds, for `BackupFile.swift` to encrypt, or null if it can't. */
     public fun gatherBackup(onGathered: (BackupContent?) -> Unit) {
@@ -171,6 +170,9 @@ public class AppleContainer {
         core.channelDownloads.startIfDue(profile.sources)
         core.guideDownloads.startIfDue(profile.sources)
     }
+
+    /** Tells when to [refreshIfDue] again: another device can bring a source, or give one a new login. */
+    public fun arrivals(profile: Profile): Flow<Int> = core.refreshSources.unloaded(profile.sources).map { it.size }
 
     /** Because the person asked. */
     public fun refresh(profile: Profile) {

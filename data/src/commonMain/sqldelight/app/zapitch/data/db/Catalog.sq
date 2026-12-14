@@ -71,6 +71,9 @@ CREATE TABLE event (
   PRIMARY KEY (sourceId, channelId)
 ) WITHOUT ROWID;
 
+hasSource:
+SELECT EXISTS(SELECT 1 FROM source WHERE id = ?);
+
 insertSource:
 INSERT INTO source (name, uid) VALUES (:name, coalesce(:uid, lower(hex(randomblob(16)))));
 

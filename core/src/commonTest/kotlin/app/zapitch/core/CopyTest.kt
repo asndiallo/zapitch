@@ -32,7 +32,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** From one device to another, as whole apps. */
+/** All that a device holds, on another one, as whole apps. */
 class CopyTest {
     private val down = mutableSetOf<String>()
 
@@ -42,12 +42,15 @@ class CopyTest {
     @AfterTest
     fun close() = listOf(tv, mac).forEach { it.close() }
 
-    private suspend fun copied() = assertNotNull(CopyText.copy(CopyText.of(tv.core.gatherCopy())))
+    /** Gives the sources whose channels couldn't be loaded. */
+    private suspend fun copy(): List<String> {
+        val copied = assertNotNull(CopyText.copy(CopyText.of(tv.core.gatherCopy())))
+        return mac.core.restoreProfiles(copied, copied.profiles)
+    }
 
     @Test
     fun everythingAProfileChoseArrivesUnderTheOtherDevicesOwnNumbers() =
         runTest {
-            mac.add("old.example")
             tv.add("one.example")
             val me = tv.profiles().single()
             tv.add("two.example", me)
@@ -62,7 +65,7 @@ class CopyTest {
             val kid = tv.core.profiles.create("Kid", ProfileColor.Coral, setOf(sources[1]))
             tv.core.changePin(kid, PinChange.Set("1234"), kids = true)
 
-            assertEquals(emptyList(), mac.core.useCopy(copied()))
+            assertEquals(emptyList(), copy())
 
             val (mine, kids) = mac.profiles()
             assertEquals(listOf("Me", "Kid"), listOf(mine.name, kids.name))
@@ -86,7 +89,7 @@ class CopyTest {
             )
             assertTrue(kids.kids && kids.hasPin)
             assertEquals(PinCheck.Correct, mac.core.checkPin(kids.id, "1234"))
-            assertEquals(listOf("one.example", "two.example"), mac.sources().map { it.name }, "the old one is gone")
+            assertEquals(listOf("one.example", "two.example"), mac.sources().map { it.name })
             assertEquals(
                 setOf(account("one.example"), account("two.example")),
                 mac.vault.accounts.values
@@ -94,26 +97,6 @@ class CopyTest {
             )
             val one = mac.sources().first { it.name == "one.example" }.id
             assertEquals(listOf("http://g/b.xml", "http://g/a.xml"), mac.guides.of(one))
-        }
-
-    @Test
-    fun copyingAgainKeepsTheSourceAndDropsWhatWasUndone() =
-        runTest {
-            tv.add("one.example")
-            val me = tv.profiles().single()
-            val library = tv.core.servicesFor(me.id).library
-            val harbor = tv.search(me, "Harbor").single()
-            library.setFavorite(harbor.key, true)
-            mac.core.useCopy(copied())
-            val source = mac.sources().single()
-            library.setFavorite(harbor.key, false)
-            down += "one.example"
-
-            assertEquals(emptyList(), mac.core.useCopy(copied()), "its channels are still there")
-
-            assertEquals(source.id, mac.sources().single().id)
-            assertEquals(emptyList(), mac.favorites(mac.profiles().single()))
-            assertEquals(2, mac.search(mac.profiles().single(), "example").size)
         }
 
     @Test
@@ -134,10 +117,10 @@ class CopyTest {
             watch.record(ContinueItem(PlayableKey(film.key), film.name, null, progress = halfway), 3)
             watch.record(episode, 4)
 
-            mac.core.useCopy(copied())
+            copy()
 
-            val here = mac.sources().single().id
-            val services = mac.core.servicesFor(mac.profiles().single().id)
+            val here = mac.sources().last().id
+            val services = mac.core.servicesFor(mac.profiles().last().id)
             val filmHere = film.copy(key = film.key.copy(source = here))
             val showHere = show.copy(key = show.key.copy(source = here))
             assertNotEquals(source, here, "each device numbers its own")
@@ -157,7 +140,6 @@ class CopyTest {
     @Test
     fun teamsSportsRemindersAndPreferencesArriveToo() =
         runTest {
-            mac.add("old.example")
             tv.add("one.example")
             val me = tv.profiles().single()
             val harbor = tv.search(me, "Harbor").single()
@@ -169,7 +151,7 @@ class CopyTest {
             tv.core.playbackSettings.update(PlaybackSettings(groupQualities = false, autoplayNext = false))
             mac.core.playbackSettings.update(PlaybackSettings(buffering = Buffering.Stable))
 
-            mac.core.useCopy(copied())
+            copy()
 
             val mine = mac.core.servicesFor(mac.profiles().single().id)
             val here = mac.sources().single().id
@@ -183,34 +165,6 @@ class CopyTest {
                 mac.core.playbackSettings.settings.value,
                 "buffering suits each device's network",
             )
-        }
-
-    @Test
-    fun bothDevicesCallProfilesAndSourcesTheSameAfterACopy() =
-        runTest {
-            mac.add("one.example")
-            mac.add("old.example", mac.profiles().single())
-            tv.add("one.example")
-            tv.add("two.example", tv.profiles().single())
-            assertEquals(
-                3,
-                tv
-                    .ids()
-                    .filter { it.length == 32 }
-                    .toSet()
-                    .size,
-            )
-
-            mac.core.useCopy(copied())
-
-            assertEquals(tv.ids(), mac.ids())
-            assertEquals(
-                emptyList(),
-                mac.rows("SELECT kind FROM change"),
-                "what it replaced isn't to be erased elsewhere",
-            )
-            mac.core.useCopy(copied())
-            assertEquals(tv.ids(), mac.ids())
         }
 
     @Test
@@ -275,56 +229,8 @@ class CopyTest {
             tv.add("one.example")
             tv.add("two.example", tv.profiles().single())
             down += "two.example"
-            assertEquals(listOf("two.example"), mac.core.useCopy(copied()))
+            assertEquals(listOf("two.example"), copy())
             assertEquals(2, mac.sources().size)
-        }
-
-    @Test
-    fun aSourceThatNeverLoadedIsNamedAgainWhenItStillDoesNot() =
-        runTest {
-            tv.add("one.example")
-            tv.add("two.example", tv.profiles().single())
-            down += "two.example"
-            mac.core.useCopy(copied())
-            assertEquals(listOf("two.example"), mac.core.useCopy(copied()))
-            down.clear()
-            assertEquals(emptyList(), mac.core.useCopy(copied()))
-            assertEquals(2, mac.search(mac.profiles().single(), "two.example").size)
-        }
-
-    @Test
-    fun aRefusalOnceTheProfilesAreReplacedDoesNotFailTheCopyOrStopTheRest() =
-        runTest {
-            mac.add("old.example")
-            mac.add("older.example", mac.profiles().single())
-            val (old, older) = mac.sources().map { it.id }
-            mac.vault.refusesRemoving = old
-            tv.add("one.example")
-
-            assertEquals(emptyList(), mac.core.useCopy(copied()))
-
-            assertEquals(listOf("old.example", "one.example"), mac.sources().map { it.name })
-            assertFalse(older in mac.vault.accounts)
-            mac.vault.refusesRemoving = null
-            mac.core.useCopy(copied())
-            assertEquals(listOf("one.example"), mac.sources().map { it.name }, "the next copy tries again")
-        }
-
-    @Test
-    fun aFailedCopyLeavesTheDeviceAsItWas() =
-        runTest {
-            mac.add("old.example")
-            val before = mac.profiles()
-            tv.add("one.example")
-            down += "one.example"
-            assertFailsWith<ProviderException> { mac.core.useCopy(copied()) }
-            assertEquals(before, mac.profiles())
-            assertEquals(listOf("old.example"), mac.sources().map { it.name })
-            assertEquals(
-                listOf<ProviderAccount>(account("old.example")),
-                mac.vault.accounts.values
-                    .toList(),
-            )
         }
 
     @Test
@@ -333,7 +239,7 @@ class CopyTest {
             tv.add("one.example")
             tv.add("two.example", tv.profiles().single())
             tv.vault.remove(tv.sources()[1].id)
-            mac.core.useCopy(copied())
+            copy()
             assertEquals(
                 1,
                 mac

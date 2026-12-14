@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 
 public class SqlTitleWriter(
-    db: ZapitchDatabase,
+    private val db: ZapitchDatabase,
     private val ioDispatcher: CoroutineDispatcher,
 ) : TitleWriter {
     private val queries = db.titleQueries
@@ -40,7 +40,7 @@ public class SqlTitleWriter(
         atEpochMillis: Long,
     ): Unit =
         withContext(ioDispatcher) {
-            queries.transaction {
+            db.writingFor(source) {
                 val kept = categories.map { it.id }.toSet()
                 queries.categoryIds(source.value, kind.name).executeAsList().filter { it !in kept }.forEach {
                     queries.deleteMembersOfCategory(source.value, kind.name, it)
@@ -66,7 +66,7 @@ public class SqlTitleWriter(
     ): Unit =
         withContext(ioDispatcher) {
             val (source, kind, id) = category
-            queries.transaction {
+            db.writingFor(source) {
                 val genres = genreSets.batch()
                 afterCommit { genreSets.remember(genres) }
                 queries.deleteMembersOfCategory(source.value, kind.name, id)
@@ -84,7 +84,7 @@ public class SqlTitleWriter(
         titles: List<CatalogTitle>,
         datedAfterMillis: Long,
     ) {
-        queries.transaction {
+        db.writingFor(source) {
             val genres = genreSets.batch()
             afterCommit { genreSets.remember(genres) }
             titles.forEach { title ->
@@ -113,7 +113,7 @@ public class SqlTitleWriter(
         atEpochMillis: Long,
     ): Unit =
         withContext(ioDispatcher) {
-            queries.transaction {
+            db.writingFor(source) {
                 queries.setAllCategoriesLoaded(atEpochMillis, source.value, kind.name)
                 queries.setListComplete(atEpochMillis, source.value, kind.name)
             }

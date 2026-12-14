@@ -8,9 +8,6 @@ import app.zapitch.domain.model.SharedId
 public interface ProfileCopies {
     public suspend fun read(): List<CopiedProfile>
 
-    /** Erases the profiles there are and puts [profiles] in their place, all or nothing. */
-    public suspend fun replaceWith(profiles: List<CopiedProfile>)
-
     /** What this device's profiles are called on every device. */
     public suspend fun ids(): Map<ProfileId, SharedId>
 

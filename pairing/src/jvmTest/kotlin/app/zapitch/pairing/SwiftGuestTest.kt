@@ -1,7 +1,7 @@
 package app.zapitch.pairing
 
 import app.zapitch.domain.model.DeviceId
-import app.zapitch.presentation.copy.CopyStep
+import app.zapitch.presentation.sync.PairStep
 import app.zapitch.presentation.sync.SyncReply
 import app.zapitch.presentation.sync.SyncTalk
 import kotlinx.coroutines.CompletableDeferred
@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -36,27 +37,6 @@ class SwiftGuestTest {
             .inputReader()
 
     @Test
-    fun aMacUnderstandsACopy() {
-        if (program == null) return
-        runBlocking {
-            val mac = CompletableDeferred<BufferedReader>()
-            val code = CompletableDeferred<String>()
-            LanCopyHost(Dispatchers.IO, silent) { loopback }.send(
-                text = { "Été" },
-                onStep = {
-                    when (it) {
-                        is CopyStep.Ready -> mac.complete(guest("copy", it.address))
-                        is CopyStep.Found -> code.complete(it.code)
-                    }
-                },
-                confirmed = {},
-            )
-            assertEquals(code.await(), mac.await().readLine())
-            assertEquals("Été", mac.await().readLine())
-        }
-    }
-
-    @Test
     fun aMacPairsThenSyncs() {
         if (program == null) return
         runBlocking {
@@ -68,8 +48,8 @@ class SwiftGuestTest {
                     LanPairHost(Dispatchers.IO, silent, devices, "Salon d'été") { loopback }.pair(
                         onStep = {
                             when (it) {
-                                is CopyStep.Ready -> mac.complete(guest("pair", it.address, "mac", "Bureau"))
-                                is CopyStep.Found -> code.complete(it.code)
+                                is PairStep.Ready -> mac.complete(guest("pair", it.address, "mac", "Bureau"))
+                                is PairStep.Found -> code.complete(it.code)
                             }
                         },
                         confirmed = {},
@@ -84,6 +64,8 @@ class SwiftGuestTest {
             val address = MutableStateFlow<String?>(null)
             val echo =
                 object : SyncTalk {
+                    override fun changes() = emptyFlow<Long>()
+
                     override suspend fun start() = ""
 
                     override suspend fun reply(said: String) =
@@ -99,7 +81,7 @@ class SwiftGuestTest {
                 )
             val serving = launch { host.serve() }
             val lines = guest("sync", address.filterNotNull().first(), "mac", paired.key.base64).readLines()
-            assertEquals(listOf("3 été", "3000000 ${"x".repeat(32)}", "notUnderstood", "refused"), lines)
+            assertEquals(listOf("3 été", "3000000 ${"x".repeat(32)}", "notUnderstood", "notPaired"), lines)
             serving.cancelAndJoin()
         }
     }

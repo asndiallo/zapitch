@@ -18,19 +18,6 @@ public class SqlProfileCopies(
     override suspend fun read(): List<CopiedProfile> =
         withContext(ioDispatcher) { db.transactionWithResult { rows.all().values.toList() } }
 
-    override suspend fun replaceWith(profiles: List<CopiedProfile>): Unit =
-        withContext(ioDispatcher) {
-            db.transaction {
-                queries
-                    .profiles()
-                    .executeAsList()
-                    .map { it.id }
-                    .distinct()
-                    .forEach(db::deleteProfile)
-                profiles.forEach(::add)
-            }
-        }
-
     override suspend fun ids(): Map<ProfileId, SharedId> =
         withContext(ioDispatcher) {
             queries

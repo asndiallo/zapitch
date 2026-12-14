@@ -26,9 +26,12 @@ import app.zapitch.domain.model.CategoryGroup
 import app.zapitch.domain.model.CategoryKey
 import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.DeviceId
+import app.zapitch.domain.model.DeviceKey
 import app.zapitch.domain.model.Fixture
 import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.MyListOrder
+import app.zapitch.domain.model.PairedDevice
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.Profile
@@ -49,7 +52,6 @@ import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.model.VersionName
 import app.zapitch.presentation.browse.ChannelBrowserUiState
 import app.zapitch.presentation.common.Operation
-import app.zapitch.presentation.copy.CopyState
 import app.zapitch.presentation.groups.GroupSection
 import app.zapitch.presentation.guide.GuideCursor
 import app.zapitch.presentation.guide.GuideDay
@@ -66,6 +68,7 @@ import app.zapitch.presentation.source.SourcesUiState
 import app.zapitch.presentation.sports.FixtureFilter
 import app.zapitch.presentation.sports.FixtureRow
 import app.zapitch.presentation.sports.SportsUiState
+import app.zapitch.presentation.sync.PairState
 import app.zapitch.presentation.update.UpdateState
 import app.zapitch.presentation.update.UpdateStep
 import app.zapitch.tv.platform.AppVersion
@@ -82,7 +85,6 @@ import app.zapitch.tv.ui.profile.ProfilesPane
 import app.zapitch.tv.ui.reminder.ReminderBanner
 import app.zapitch.tv.ui.search.SearchPlace
 import app.zapitch.tv.ui.settings.AboutPane
-import app.zapitch.tv.ui.settings.DevicesPane
 import app.zapitch.tv.ui.settings.PlaybackPane
 import app.zapitch.tv.ui.settings.SettingsPlace
 import app.zapitch.tv.ui.settings.SettingsTopic
@@ -92,6 +94,7 @@ import app.zapitch.tv.ui.source.SourcesPane
 import app.zapitch.tv.ui.sports.FollowsPane
 import app.zapitch.tv.ui.sports.SportsPlace
 import app.zapitch.tv.ui.sports.SportsTab
+import app.zapitch.tv.ui.sync.DevicesPane
 import app.zapitch.tv.ui.theme.ZapitchTheme
 import app.zapitch.tv.ui.update.UpdateCard
 import org.junit.Assert.assertEquals
@@ -519,7 +522,7 @@ class PlacesTest : RemoteTest() {
                     }
 
                     SettingsTopic.Devices -> {
-                        DevicesPane(CopyState.Off, { events += "copy" }, {}, {}, {}, {})
+                        DevicesPane(PairState.Off, emptyList(), { events += "pair" }, {}, {}, {}, {}, {})
                     }
 
                     SettingsTopic.About -> {
@@ -535,7 +538,7 @@ class PlacesTest : RemoteTest() {
             }
         }
         assertFocused("Profiles")
-        listOf("edit", "add-source", "US", "Soccer", "start", "copy", "check").forEachIndexed { index, expected ->
+        listOf("edit", "add-source", "US", "Soccer", "start", "pair", "check").forEachIndexed { index, expected ->
             press(List(index) { down } + ok)
             press(listOf(right))
             press(listOf(ok))
@@ -547,23 +550,32 @@ class PlacesTest : RemoteTest() {
     }
 
     @Test
-    fun aPressMeantToStopNeverSendsALogin() {
-        var state by mutableStateOf<CopyState>(CopyState.Waiting("10.0.0.2:4000"))
+    fun aPressMeantToStopNeverSharesALogin() {
+        var state by mutableStateOf<PairState>(PairState.Waiting("10.0.0.2:4000"))
         showIn(Place.Settings) {
-            DevicesPane(state, { events += "start" }, { events += "send" }, { events += "stop" }, {}, {})
+            DevicesPane(
+                state,
+                emptyList(),
+                { events += "start" },
+                { events += "agree" },
+                { events += "stop" },
+                {},
+                {},
+                {},
+            )
         }
         press(listOf(right))
-        state = CopyState.Matching("123456")
+        state = PairState.Matching("123456")
         compose.waitForIdle()
         press(listOf(ok))
         assertEquals(listOf("stop"), events)
         press(listOf(up, ok))
-        assertEquals(listOf("stop", "send"), events)
-        state = CopyState.Sending
+        assertEquals(listOf("stop", "agree"), events)
+        state = PairState.Finishing
         compose.waitForIdle()
         press(listOf(ok))
         assertEquals("stop", events.last())
-        for (over in listOf(CopyState.Sent, CopyState.Failed)) {
+        for (over in listOf(PairState.Paired("Office"), PairState.Failed)) {
             events.clear()
             state = over
             compose.waitForIdle()
@@ -572,10 +584,41 @@ class PlacesTest : RemoteTest() {
         }
     }
 
+    @Test
+    fun aDeviceIsForgottenOnASecondPressAfterAllTheRest() {
+        val mac = PairedDevice(DeviceId("mac"), "Office", DeviceKey("key"))
+        var devices by mutableStateOf(listOf(mac))
+        showIn(Place.Settings) {
+            DevicesPane(PairState.Off, devices, {}, {}, {}, { devices = emptyList() }, {}, {})
+        }
+        press(listOf(right, down, down, down))
+        assertFocused("Stop syncing")
+        press(listOf(ok))
+        assertFocused("Press again")
+        press(listOf(up, down, ok))
+        assertEquals("leaving it calls it off", listOf(mac), devices)
+        press(listOf(ok))
+        compose.waitForIdle()
+        assertEquals(emptyList<PairedDevice>(), devices)
+        compose.onNode(isFocused()).assertExists("focus went with the device")
+    }
+
+    @Test
+    fun removingSaysWhenItReachesOtherDevices() {
+        var synced by mutableStateOf(false)
+        val state = SourcesUiState(listOf(Source(SourceId(1), "A", 0)), removeRequested = SourceId(1))
+        showIn(Place.Settings) { SourcesPane(state, synced, {}, {}, {}, {}) }
+        press(listOf(right, down, right, right))
+        assertFocused("Press again to erase its login and favorites")
+        synced = true
+        assertFocused("Press again to erase it on all your devices")
+    }
+
     @Composable
     private fun Sources() =
         SourcesPane(
             SourcesUiState(listOf(Source(SourceId(1), "A", 0), Source(SourceId(2), "B", 0))),
+            synced = false,
             onAdd = { events += "add-source" },
             onEdit = { events += "edit ${it.value}" },
             onRefresh = { events += "refresh ${it.value}" },

@@ -66,7 +66,7 @@ private fun Explanation(state: MakeBackupState) {
         MakeBackupState.Off, MakeBackupState.Starting -> SoftText(stringResource(R.string.backup_starting))
         is MakeBackupState.Ready -> Offer(state)
         MakeBackupState.Expired -> SoftText(stringResource(R.string.backup_expired))
-        MakeBackupState.Unavailable -> SoftText(stringResource(R.string.copy_unavailable))
+        MakeBackupState.Unavailable -> SoftText(stringResource(R.string.no_local_network))
         MakeBackupState.Failed -> SoftText(stringResource(R.string.backup_failed))
     }
 }

@@ -1,5 +1,7 @@
 package app.zapitch.data.sql
 
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToOne
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.data.sql.ChangeKinds.GUIDES
 import app.zapitch.data.sql.ChangeKinds.LOGIN
@@ -17,6 +19,8 @@ import app.zapitch.domain.model.SourceTimes
 import app.zapitch.domain.model.SyncedSource
 import app.zapitch.domain.port.SyncStore
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 
 public class SqlSyncStore(
@@ -26,6 +30,13 @@ public class SqlSyncStore(
     private val changes = db.changeQueries
     private val notes = SyncNotes(db)
     private val profiles = MyProfiles(db)
+
+    override fun lastChange(): Flow<Long> =
+        changes
+            .lastId()
+            .asFlow()
+            .mapToOne(ioDispatcher)
+            .distinctUntilChanged()
 
     override suspend fun heard(): Heard = withContext(ioDispatcher) { db.transactionWithResult { heardSoFar() } }
 
@@ -102,7 +113,12 @@ public class SqlSyncStore(
         }
 
     override suspend fun loadAgain(source: SourceId): Unit =
-        withContext(ioDispatcher) { db.catalogQueries.loadAgain(source.value) }
+        withContext(ioDispatcher) {
+            db.transaction {
+                db.catalogQueries.loadAgain(source.value)
+                db.guideQueries.loadGuideAgain(source.value)
+            }
+        }
 
     override suspend fun settleRemoval(
         names: SharedNames,

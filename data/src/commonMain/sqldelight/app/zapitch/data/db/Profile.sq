@@ -287,8 +287,11 @@ UPDATE favorite SET position = :position WHERE profileId = :profileId AND source
 removeFavorite:
 DELETE FROM favorite WHERE profileId = ? AND sourceId = ? AND channelId = ?;
 
+-- A player can still be closing when another device has its profile or source removed.
 markWatched:
-INSERT OR REPLACE INTO recent VALUES (?, ?, ?, ?);
+INSERT OR REPLACE INTO recent(profileId, sourceId, channelId, watchedAt)
+SELECT :profileId, :sourceId, :channelId, :watchedAt
+WHERE EXISTS(SELECT 1 FROM profile WHERE id = :profileId) AND EXISTS(SELECT 1 FROM source WHERE id = :sourceId);
 
 keepNewestWatched:
 DELETE FROM recent WHERE profileId = :profileId AND watchedAt < (

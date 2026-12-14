@@ -22,6 +22,7 @@ fun ZapitchNavigation(container: AppContainer) {
     val state by app.state.collectAsStateWithLifecycle()
     var justSignedIn by rememberSaveable { mutableStateOf(false) }
     var restoring by rememberSaveable { mutableStateOf(false) }
+    var pairing by rememberSaveable { mutableStateOf(false) }
 
     if (restoring) {
         // Over whatever the new profiles lead to, until the person has read how it went.
@@ -34,10 +35,18 @@ fun ZapitchNavigation(container: AppContainer) {
         }
 
         AppState.FirstRun -> {
+            if (pairing) {
+                PairEntry(container, onLeave = { pairing = false })
+                return
+            }
             LaunchedEffect(Unit) { justSignedIn = true }
             SignInRoute(
                 container,
                 profile = null,
+                onPair = {
+                    pairing = true
+                    justSignedIn = false
+                },
                 onRestore = {
                     restoring = true
                     // Restored profiles come with their countries, so there's nothing to ask.

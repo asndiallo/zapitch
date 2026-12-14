@@ -45,8 +45,12 @@ fun ShellRoute(
     // Nothing plays while this is in front.
     LaunchedEffect(inFront, profile.sources) {
         if (inFront) {
-            container.core.guideDownloads.startIfDue(profile.sources)
             container.updates?.checkIfDue()
+            // At first, and again as another device brings a source or a new login. A guide waits for its channels.
+            container.core.refreshSources.unloaded(profile.sources).collect {
+                if (it.isNotEmpty()) container.core.channelDownloads.startIfDue(it)
+                container.core.guideDownloads.startIfDue(profile.sources)
+            }
         }
     }
     container.updates?.let { updates ->

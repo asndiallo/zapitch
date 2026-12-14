@@ -3,9 +3,9 @@ package app.zapitch.pairing
 import app.zapitch.domain.model.DeviceId
 import app.zapitch.domain.model.DeviceKey
 import app.zapitch.domain.model.PairedDevice
-import app.zapitch.presentation.copy.CopyFailedException
-import app.zapitch.presentation.copy.CopyStep
-import app.zapitch.presentation.copy.CopyUnavailableException
+import app.zapitch.presentation.sync.PairFailedException
+import app.zapitch.presentation.sync.PairStep
+import app.zapitch.presentation.sync.PairUnavailableException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -18,20 +18,32 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.Socket
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LanPairHostTest {
     private val loopback = InetAddress.getByName("127.0.0.1") as Inet4Address
     private val devices = MemoryDevices()
+    private var advertised: String? = null
     private val host =
-        LanPairHost(Dispatchers.IO, { _, _ -> AutoCloseable {} }, devices, "Living room") { loopback }
+        LanPairHost(
+            Dispatchers.IO,
+            advertiser = { address, _ ->
+                advertised = address
+                AutoCloseable { advertised = null }
+            },
+            devices,
+            "Living room",
+        ) { loopback }
 
     private class Session(
+        val address: String,
         val guest: TestGuest,
         val confirmed: CompletableDeferred<Unit>,
         val pairing: Deferred<PairedDevice>,
@@ -46,14 +58,14 @@ class LanPairHostTest {
                 val pairing =
                     async {
                         host.pair(
-                            onStep = { if (it is CopyStep.Ready) address.complete(it.address) },
+                            onStep = { if (it is PairStep.Ready) address.complete(it.address) },
                             confirmed = confirmed::await,
                         )
                     }
                 val guest = TestGuest(address.await())
                 guest.agree(guest.post("pair/hello", guest.commitment()).body().decodeToString())
                 assertEquals(204, guest.post("pair/reveal", guest.revealed()).statusCode())
-                block(Session(guest, confirmed, pairing))
+                block(Session(address.await(), guest, confirmed, pairing))
                 pairing.cancelAndJoin()
             }
         }
@@ -124,25 +136,110 @@ class LanPairHostTest {
                     .result()
                     .statusCode(),
             )
-            assertFailsWith<CopyFailedException> { withTimeout(5_000) { session.pairing.await() } }
+            assertFailsWith<PairFailedException> { withTimeout(5_000) { session.pairing.await() } }
+        }
+
+    /** Digits and keys are tied to one use, so nothing from another can pass for them. */
+    @Test
+    fun twoUsesShareNothing() {
+        val exchange = CodeExchange("one")
+        val guest = TestGuest("")
+        assertNull(exchange.reveal(CodeExchange.Hello(guest.key, guest.nonce)), "nothing was committed to")
+        exchange.hello(TestGuest.sha(guest.key + guest.nonce))?.let {
+            guest.agree("""{"key":"${TestGuest.base64(it.key)}","nonce":"${TestGuest.base64(it.nonce)}"}""")
+        }
+        exchange.reveal(CodeExchange.Hello(guest.key, guest.nonce))
+        assertTrue(exchange.isFrom(guest.derived("one proof")))
+        assertFalse(exchange.isFrom(guest.derived("two proof")))
+    }
+
+    @Test
+    fun aPointOffTheCurveIsRefused() {
+        val exchange = CodeExchange("test")
+        val nonce = ByteArray(32)
+        val key = TestGuest("").key.also { it[40] = (it[40] + 1).toByte() }
+        assertNotNull(exchange.hello(TestGuest.sha(key + nonce)))
+        assertNull(exchange.reveal(CodeExchange.Hello(key, nonce)))
+    }
+
+    @Test
+    fun aDeviceThatLeavesBeforeThePersonAgreesIsNotKept() =
+        found { session ->
+            val (host, port) = session.address.split(":")
+            val proof = TestGuest.base64(session.guest.derived("zapitch-pair-1 proof"))
+            val key = session.guest.derived("zapitch-pair-1 key")
+            val who = SealedMessage.seal(key, "zapitch-pair-1 guest", """{"id":"mac","name":"A"}""".encodeToByteArray())
+            val head =
+                "POST /pair/device HTTP/1.1\r\nHost: $host\r\nZapitch-Proof: $proof\r\n" +
+                    "Content-Length: ${who.size}\r\n\r\n"
+            withContext(Dispatchers.IO) {
+                Socket(host, port.toInt()).use {
+                    it.getOutputStream().write(head.encodeToByteArray() + who)
+                    it.getOutputStream().flush()
+                    delay(300)
+                }
+            }
+            assertFailsWith<PairFailedException> { withTimeout(5_000) { session.pairing.await() } }
+            assertTrue(devices.known.value.isEmpty())
+        }
+
+    /** With nobody found yet. */
+    private fun waiting(block: suspend (address: String, code: CompletableDeferred<String>) -> Unit) =
+        runBlocking {
+            supervisorScope {
+                val address = CompletableDeferred<String>()
+                val code = CompletableDeferred<String>()
+                val onStep = { step: PairStep ->
+                    when (step) {
+                        is PairStep.Ready -> address.complete(step.address)
+                        is PairStep.Found -> code.complete(step.code)
+                    }
+                    Unit
+                }
+                val pairing = async { host.pair(onStep) {} }
+                block(address.await(), code)
+                pairing.cancelAndJoin()
+            }
         }
 
     @Test
-    fun aCopyAndAPairingShareNothing() {
-        val copy = CodeExchange("zapitch-copy-1")
-        val guest = TestGuest("")
-        assertNull(copy.reveal(CodeExchange.Hello(guest.key, guest.nonce)), "nothing was committed to")
-        copy.hello(TestGuest.sha(guest.key + guest.nonce))?.let {
-            guest.agree("""{"key":"${TestGuest.base64(it.key)}","nonce":"${TestGuest.base64(it.nonce)}"}""")
+    fun aKeyThatWasNotCommittedToIsRefusedAndTheCommitmentSpent() =
+        waiting { address, code ->
+            val guest = TestGuest(address)
+            guest.post("pair/hello", guest.commitment())
+            assertEquals(409, guest.post("pair/reveal", TestGuest(address).revealed()).statusCode())
+            assertEquals(409, guest.post("pair/reveal", guest.revealed()).statusCode())
+            assertFalse(code.isCompleted)
         }
-        copy.reveal(CodeExchange.Hello(guest.key, guest.nonce))
-        assertTrue(copy.isFrom(guest.derived("zapitch-copy-1 proof")))
-        assertFalse(copy.isFrom(guest.derived("zapitch-pair-1 proof")))
+
+    @Test
+    fun onceADeviceIsFoundNoOtherIs() =
+        waiting { address, code ->
+            val guest = TestGuest(address)
+            guest.post("pair/hello", guest.commitment())
+            assertEquals(204, guest.post("pair/reveal", guest.revealed()).statusCode())
+            assertTrue(code.await().matches(Regex("\\d{6}")))
+            val other = TestGuest(address)
+            assertEquals(409, other.post("pair/hello", other.commitment()).statusCode())
+        }
+
+    @Test
+    fun damagedAndHugeMessagesAreRefused() =
+        waiting { address, _ ->
+            listOf("", "{", """{"commitment":"!"}""", """{"commitment":"AA=="}""", "x".repeat(5_000)).forEach {
+                assertEquals(409, TestGuest(address).post("pair/hello", it).statusCode(), it.take(30))
+            }
+        }
+
+    @Test
+    fun itIsFoundOnlyWhileItListens() {
+        waiting { address, _ -> assertEquals(address, advertised) }
+        assertNull(advertised)
     }
 
     @Test
     fun withoutANetworkItSaysSo() {
         val offline = LanPairHost(Dispatchers.IO, { _, _ -> AutoCloseable {} }, devices, "TV") { null }
-        assertFailsWith<CopyUnavailableException> { runBlocking { offline.pair({}, {}) } }
+        assertFailsWith<PairUnavailableException> { runBlocking { offline.pair({}, {}) } }
     }
 }

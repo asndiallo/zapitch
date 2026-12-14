@@ -11,6 +11,9 @@ import app.zapitch.domain.model.TitleCategory
 import app.zapitch.domain.model.TitleKey
 
 sealed interface Route {
+    /** Where what it shows comes from, if that's one source: without it, there's nothing left to show. */
+    val source: SourceId? get() = null
+
     /** The sidebar and the place it shows. */
     data object Shell : Route
 
@@ -37,27 +40,38 @@ sealed interface Route {
 
     data class TitlePage(
         val key: TitleKey,
-    ) : Route
+    ) : Route {
+        override val source get() = key.source
+    }
 
     data class TitleSearch(
         val category: TitleCategory,
-    ) : Route
+    ) : Route {
+        override val source get() = category.key.source
+    }
 
     data class Watch(
         val playable: PlayableKey,
         val fromBeginning: Boolean = false,
-    ) : Route
+    ) : Route {
+        override val source get() = playable.title.source
+    }
 
     data class CatchUp(
         val name: String,
         val channel: Channel,
-    ) : Route
+    ) : Route {
+        override val source get() = channel.key.source
+    }
 
     data class Recording(
         val channel: Channel,
         val programme: Programme,
-    ) : Route
+    ) : Route {
+        override val source get() = channel.key.source
+    }
 
+    /** It zaps between sources, so it follows the channel it has come to instead. */
     data class Player(
         val query: ChannelQuery,
         val channel: ChannelKey,

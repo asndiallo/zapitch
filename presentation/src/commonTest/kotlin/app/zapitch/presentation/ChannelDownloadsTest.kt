@@ -6,6 +6,7 @@ import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.source.ChannelDownloads
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
@@ -63,6 +64,35 @@ internal class ChannelDownloadsTest : ViewModelTest() {
             runCurrent()
             assertEquals(1, world.provider.loads)
             assertEquals(Operation.Running, downloads.operation.value)
+        }
+
+    @Test
+    fun whatHomeIsLoadingIsNotLoadedTwice() =
+        test {
+            world.provider.loading = 5.seconds
+            val downloads = downloads(0)
+            backgroundScope.launch { world.refreshSources.stale(setOf(testSource)) }
+            runCurrent()
+            downloads.startIfDue(setOf(testSource))
+            advanceTimeBy(20.seconds)
+            assertEquals(1, world.provider.loads)
+            assertEquals(Operation.Done, downloads.operation.value)
+        }
+
+    @Test
+    fun aSourceThatArrivesOrMovesIsToldUntilItsChannelsAreHere() =
+        test {
+            val downloads = downloads(world.now, world.now)
+            val seen = mutableListOf<Set<SourceId>>()
+            backgroundScope.launch { world.refreshSources.unloaded(both).collect { seen += it } }
+            runCurrent()
+            world.sources.all.value =
+                world.sources.all.value
+                    .map { it.copy(refreshedAtEpochMillis = 0) }
+            runCurrent()
+            downloads.startIfDue(both)
+            advanceTimeBy(1.seconds)
+            assertEquals(listOf(emptySet(), both, setOf(SourceId(2)), emptySet()), seen)
         }
 
     @Test

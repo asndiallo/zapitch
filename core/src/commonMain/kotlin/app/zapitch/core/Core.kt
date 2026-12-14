@@ -57,7 +57,6 @@ import app.zapitch.domain.usecase.RefreshSources
 import app.zapitch.domain.usecase.RemoveSource
 import app.zapitch.domain.usecase.RestoreProfiles
 import app.zapitch.domain.usecase.ToggleFavorite
-import app.zapitch.domain.usecase.UseCopy
 import app.zapitch.presentation.app.ActiveProfile
 import app.zapitch.presentation.backup.BackupContent
 import app.zapitch.presentation.guide.GuideDownloads
@@ -125,8 +124,6 @@ public class Core(
     private val bringSources = BringSources(sources, vault, guideAddresses, refreshSource, removeSource)
     public val gatherCopy: GatherCopy =
         GatherCopy(sources, vault, guideAddresses, copies, playbackSettings, sharedSources)
-    public val useCopy: UseCopy =
-        UseCopy(bringSources, sources, guideAddresses, copies, removeSource, playbackSettings, sharedSources)
     public val restoreProfiles: RestoreProfiles =
         RestoreProfiles(bringSources, copies, profiles, playbackSettings, sharedSources)
 

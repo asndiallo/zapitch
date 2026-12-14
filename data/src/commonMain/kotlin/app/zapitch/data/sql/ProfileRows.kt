@@ -267,7 +267,7 @@ internal class ProfileRows(
     private fun Boolean.toLong() = if (this) 1L else 0L
 
     private companion object {
-        /** Under 1 MB of a copy for each profile, as the other device reads no more than 8 MB in all. */
+        /** Under 1 MB of a backup for each profile, as no more than 8 MB of one is read. */
         const val MAX_WATCHED = 2_000L
     }
 }

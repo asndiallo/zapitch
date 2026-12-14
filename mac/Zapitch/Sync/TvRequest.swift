@@ -4,8 +4,10 @@ import Foundation
 struct TvRequest: Sendable {
     enum Failure: Error {
         case badAddress, unreachable
-        /// The TV stopped, is already with another device, or doesn't know this one.
+        /// The TV stopped, or is already with another device.
         case refused
+        /// The TV doesn't know this Mac, or no longer does.
+        case notPaired
         /// One of the two has a newer version, which the other doesn't understand.
         case notUnderstood
     }
@@ -48,6 +50,7 @@ struct TvRequest: Sendable {
         guard let (data, response) = try? await Self.session.data(for: request) else { throw .unreachable }
         let status = (response as? HTTPURLResponse)?.statusCode
         if status == 422 { throw .notUnderstood }
+        if status == 403 { throw .notPaired }
         guard let status, 200..<300 ~= status, data.count <= maxBytes else { throw .refused }
         return data
     }

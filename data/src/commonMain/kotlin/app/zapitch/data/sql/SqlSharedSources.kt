@@ -30,15 +30,4 @@ public class SqlSharedSources(
                 }
             }
         }
-
-    override suspend fun startOver(ids: Map<SourceId, SharedId>): Unit =
-        withContext(ioDispatcher) {
-            db.transaction {
-                ids.forEach { (source, shared) -> db.catalogQueries.setSourceUid(shared.value, source.value) }
-                db.changeQueries.forgetAll()
-                // Other devices haven't heard of any of this, nor this one of what they did since.
-                db.changeQueries.renameLog()
-                db.changeQueries.forgetHeard()
-            }
-        }
 }

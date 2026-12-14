@@ -34,7 +34,7 @@ import app.zapitch.tv.ui.profile.ProfileBadge
 import app.zapitch.tv.ui.theme.ScreenFrame
 
 private val words =
-    PairingWords(R.string.restore_phone, R.string.pairing_hint, R.string.restore_received, R.string.copy_unavailable)
+    PairingWords(R.string.restore_phone, R.string.pairing_hint, R.string.restore_received, R.string.no_local_network)
 
 /** Takes a backup from a phone, then has the person choose what to put back from it. */
 @Composable

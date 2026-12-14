@@ -13,8 +13,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.zapitch.presentation.backup.RestoreState
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.pairing.PairingState
+import app.zapitch.presentation.sync.PairState
 import app.zapitch.tv.ui.backup.RestoreScreen
 import app.zapitch.tv.ui.signin.SignInScreen
+import app.zapitch.tv.ui.sync.PairScreen
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,12 +25,27 @@ import org.junit.runner.RunWith
 /** A screen that takes the place of another must show where its focus starts, not only have it. */
 @RunWith(AndroidJUnit4::class)
 class FirstFocusTest : RemoteTest() {
-    private enum class Screen { SignIn, Restore }
+    private enum class Screen { SignIn, Pair, Restore }
 
     private var screen by mutableStateOf(Screen.SignIn)
 
     @Test
+    fun pairingShowsItsFocus() = opens(Screen.Pair)
+
+    @Test
     fun restoringShowsItsFocus() = opens(Screen.Restore)
+
+    @Test
+    fun onceANewTvIsPairedThereIsOnlyAWayOn() {
+        var state by mutableStateOf<PairState>(PairState.Finishing)
+        val events = mutableListOf<String>()
+        show { PairScreen(state, { events += "start" }, { events += "confirm" }, { events += "leave" }) }
+        assertFocused("Stop")
+        state = PairState.Paired("Office")
+        assertFocused("Done")
+        press(listOf(ok))
+        assertEquals(listOf("leave"), events)
+    }
 
     private fun opens(next: Screen) {
         show {
@@ -39,7 +57,12 @@ class FirstFocusTest : RemoteTest() {
                         { _, _ -> },
                         {},
                         onRestore = { screen = Screen.Restore },
+                        onPair = { screen = Screen.Pair },
                     )
+                }
+
+                Screen.Pair -> {
+                    PairScreen(PairState.Waiting("10.0.0.2:4000"), {}, {}, {})
                 }
 
                 Screen.Restore -> {
@@ -47,7 +70,8 @@ class FirstFocusTest : RemoteTest() {
                 }
             }
         }
-        press(List(4) { down } + right)
+        val keys = listOf(down, down, down, down, right) + if (next == Screen.Restore) listOf(right) else emptyList()
+        press(keys)
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.waitUntil { screen == next }
         compose.waitForIdle()

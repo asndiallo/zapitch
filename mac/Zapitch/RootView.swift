@@ -4,6 +4,7 @@ import ZapitchCore
 /// Signing in, choosing a profile or watching, as the shared app state says.
 struct RootView: View {
     let container: AppleContainer
+    let syncing: Syncing
     @StateObject private var app: Held<AppViewModel>
     /// Leaving a kids profile needs its PIN.
     @State private var gate = LockGate()
@@ -12,7 +13,7 @@ struct RootView: View {
 
     /// What's done with every profile at once.
     private enum Sheet: Identifiable {
-        case setUpFromTv, makeBackup, restore
+        case sync, makeBackup, restore
         var id: Self { self }
     }
 
@@ -21,8 +22,9 @@ struct RootView: View {
         var id: String { "\(profile.id)" }
     }
 
-    init(container: AppleContainer) {
+    init(container: AppleContainer, syncing: Syncing) {
         self.container = container
+        self.syncing = syncing
         _app = StateObject(wrappedValue: Held(container.app()))
     }
 
@@ -33,8 +35,10 @@ struct RootView: View {
                 ProgressView()
             case .firstRun:
                 SignInView(
-                    container: container, setUpFromTv: { show(.setUpFromTv) },
-                    restore: isAsking ? nil : { show(.restore) }
+                    container: container,
+                    actions: isAsking
+                        ? nil
+                        : ProfileActions(sync: { show(.sync) }, makeBackup: nil, restore: { show(.restore) })
                 )
             case .pickProfile(let pick):
                 ProfilePicker(profiles: pick.profiles) { app.model.select(profile: $0.id) }
@@ -53,11 +57,11 @@ struct RootView: View {
                             gate.run(action: LockedActionLeave(profile: watching.profile)) { app.model.switchProfile() }
                         }
                         : nil,
-                    setUpFromTv: { show(.setUpFromTv, over: watching.profile) },
-                    backups: isAsking
+                    actions: isAsking
                         ? nil
-                        : BackupActions(
-                            make: { show(.makeBackup, over: watching.profile) },
+                        : ProfileActions(
+                            sync: { show(.sync, over: watching.profile) },
+                            makeBackup: { show(.makeBackup, over: watching.profile) },
                             restore: { show(.restore, over: watching.profile) })
                 )
                 .id(watching.profile.id)
@@ -76,10 +80,7 @@ struct RootView: View {
         .sheet(item: $sheet) { shown in
             Group {
                 switch shown {
-                case .setUpFromTv:
-                    CopyFromTvView(container: container, replaces: !(app.model.state.value is AppStateFirstRun)) {
-                        sheet = nil
-                    }
+                case .sync: SyncView(syncing: syncing) { sheet = nil }
                 case .makeBackup: MakeBackupView(container: container) { sheet = nil }
                 case .restore:
                     RestoreView(container: container, watching: (app.model.state.value as? AppStateWatching)?.profile) {
@@ -105,7 +106,7 @@ struct RootView: View {
         if !isAsking { self.sheet = sheet }
     }
 
-    /// These show or replace everyone's logins, so a kids profile asks for its PIN.
+    /// These show, share or replace everyone's logins, so a kids profile asks for its PIN.
     private func show(_ sheet: Sheet, over profile: Profile) {
         guard !isAsking else { return }
         gate.run(action: LockedActionOpenSettings(profile: profile)) { self.sheet = sheet }

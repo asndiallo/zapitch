@@ -68,7 +68,9 @@ class ChangesTest {
         texts("SELECT CASE deleted WHEN 1 THEN '-' ELSE '' END || kind || ' ' || item FROM change ORDER BY id")
             .map { it.trim() }
 
-    private fun startOver() = db.changeQueries.forgetAll()
+    private fun startOver() {
+        driver.execute(null, "DELETE FROM change", 0)
+    }
 
     private suspend fun start(): Pair<ProfileId, SourceId> {
         val source = sources.create("S")

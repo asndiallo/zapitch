@@ -1,6 +1,7 @@
 package app.zapitch.core
 
 import app.cash.sqldelight.db.QueryResult
+import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProviderAccount
@@ -19,6 +20,9 @@ internal class TestDevice(
     val vault = MemoryVault()
     val guides = MemoryAddresses()
     val driver = memoryDriver()
+
+    /** What the app writes with, for what only it would write. */
+    val db = ZapitchDatabase(driver)
     val core =
         Core(
             Platform(

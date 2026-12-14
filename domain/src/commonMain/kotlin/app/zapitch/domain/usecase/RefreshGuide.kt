@@ -51,6 +51,8 @@ public class RefreshGuide(
     private suspend fun refresh(source: SourceId) {
         val account = vault.load(source) ?: throw ProviderException.InvalidLogin()
         val wanted = writer.wantedIds(source)
+        // Nothing could be kept, and it would count as loaded: perhaps the channels are still to come.
+        if (wanted.isEmpty()) return
         val from = clock.epochMillis() - KEPT_PAST_MILLIS
         val to = clock.epochMillis() + KEPT_AHEAD_MILLIS
         val extras = addresses.of(source)

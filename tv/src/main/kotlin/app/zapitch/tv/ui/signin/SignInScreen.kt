@@ -46,6 +46,7 @@ fun SignInScreen(
     onSubmit: (SignInMethod, Map<SignInField, String>) -> Unit,
     onNewCode: () -> Unit,
     onRestore: (() -> Unit)? = null,
+    onPair: (() -> Unit)? = null,
 ) {
     var method by rememberSaveable { mutableStateOf(SignInMethod.Xtream) }
     // Not saveable: these are logins, and saved state can be written to disk unencrypted.
@@ -87,11 +88,13 @@ fun SignInScreen(
                     onClick = submit,
                     modifier = Modifier.focusRequester(signIn),
                 ) { Text(stringResource(R.string.sign_in)) }
+                // Not while signing in, or both would add their sources and profiles.
+                val idle = operation != Operation.Running
+                onPair?.let {
+                    OutlinedButton(onClick = it, enabled = idle) { Text(stringResource(R.string.pair_start)) }
+                }
                 onRestore?.let {
-                    // Not while signing in, or both would add their sources and profiles.
-                    OutlinedButton(onClick = it, enabled = operation != Operation.Running) {
-                        Text(stringResource(R.string.backup_restore))
-                    }
+                    OutlinedButton(onClick = it, enabled = idle) { Text(stringResource(R.string.backup_restore)) }
                 }
             }
             OperationMessage(operation, running = stringResource(R.string.signing_in))

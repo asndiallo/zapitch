@@ -18,13 +18,15 @@ class RefreshGuideTest {
     private val source = SourceId(1)
     private val now = 1_000_000_000L
 
-    private class Writer : GuideWriter {
+    private class Writer(
+        private val wanted: Set<String> = setOf("a", "b", "c"),
+    ) : GuideWriter {
         val added = mutableListOf<CatalogProgramme>()
         var finished = false
 
         override suspend fun loadedAt(source: SourceId) = 0L
 
-        override suspend fun wantedIds(source: SourceId) = setOf("a", "b", "c")
+        override suspend fun wantedIds(source: SourceId) = wanted
 
         override suspend fun begin(source: SourceId) = added.clear()
 
@@ -117,6 +119,15 @@ class RefreshGuideTest {
             }
             assertEquals(listOf("A", "B"), writer.added.map { it.programme.title })
             assertEquals(true, writer.finished)
+        }
+
+    /** As when a source came from another device: its guide would count as fresh for hours, with nothing in it. */
+    @Test
+    fun beforeASourceHasChannelsItsGuideWaits() =
+        runTest {
+            val writer = Writer(wanted = emptySet())
+            refresh(writer, own = listOf(on("a", "A")), emptyMap()).all(setOf(source))
+            assertEquals(false, writer.finished)
         }
 
     @Test

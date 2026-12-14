@@ -13,9 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 internal class MemoryVault : AccountVault {
     val accounts = mutableMapOf<SourceId, ProviderAccount>()
 
-    /** As a Keychain does when an item was saved by another build. */
-    var refusesRemoving: SourceId? = null
-
     override suspend fun load(source: SourceId) = accounts[source]
 
     override suspend fun save(
@@ -26,7 +23,6 @@ internal class MemoryVault : AccountVault {
     }
 
     override suspend fun remove(source: SourceId) {
-        check(source != refusesRemoving) { "Refused" }
         accounts -= source
     }
 }

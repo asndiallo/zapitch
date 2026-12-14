@@ -51,6 +51,10 @@ SELECT ifnull(max(id), 0) FROM programmeTitle;
 deleteUnusedProgrammeTitles:
 DELETE FROM programmeTitle WHERE NOT EXISTS (SELECT 1 FROM programme WHERE programme.titleId = programmeTitle.id);
 
+-- The programmes stay until the next load replaces them.
+loadGuideAgain:
+UPDATE guide SET loadedAt = 0 WHERE sourceId = ?;
+
 setGuide:
 INSERT OR REPLACE INTO guide VALUES (?, ?, ?);
 

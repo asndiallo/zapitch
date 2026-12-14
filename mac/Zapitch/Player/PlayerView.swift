@@ -9,6 +9,7 @@ struct PlayerView: View {
     @State private var search = SearchField()
     @State private var searching = false
     @State private var found: String?
+    let profile: Profile
     /// The place it goes back to.
     let origin: Place
     let close: () -> Void
@@ -17,6 +18,7 @@ struct PlayerView: View {
         container: AppleContainer, profile: Profile, query: ChannelQuery, channel: ChannelKey, origin: Place,
         close: @escaping () -> Void
     ) {
+        self.profile = profile
         self.origin = origin
         _session = StateObject(
             wrappedValue: LivePlayerSession(container: container, profile: profile, query: query, channel: channel))
@@ -53,6 +55,10 @@ struct PlayerView: View {
                             model.choose(station: station, found: results.stations.map(\.station))
                         }, close: { searching = false })
                 }
+            }
+            // Zapping can have led to another source than it started with.
+            .onChange(of: state.channel.map { !profile.has(source: $0.key.source) } ?? false) { _, gone in
+                if gone { close() }
             }
             .finds(searching ? nil : FindAction(label: "Search Channels", run: find))
             .focusedSceneValue(
