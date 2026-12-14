@@ -26,6 +26,9 @@ public interface SyncStore {
         at: SourceTimes,
     )
 
+    /** Makes the channels of [source] out of date, as it gets another login. They're loaded when it's next used. */
+    public suspend fun loadAgain(source: SourceId)
+
     /** Once a source was removed here because it was on another device, [at]. */
     public suspend fun settleRemoval(
         names: SharedNames,

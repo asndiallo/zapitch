@@ -8,11 +8,6 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.Inet4Address
 
-/** Lets devices on the same network find this one at [advertise]'s address, until what it returns is closed. */
-public fun interface LanAdvertiser {
-    public fun advertise(hostAndPort: String): AutoCloseable
-}
-
 /** Gives a copy to a device on the same network. Nothing leaves the network, or is sent before the person agrees. */
 public class LanCopyHost(
     private val ioDispatcher: CoroutineDispatcher,
@@ -26,7 +21,7 @@ public class LanCopyHost(
     ): Unit =
         withContext(ioDispatcher) {
             val address = localAddress() ?: throw CopyUnavailableException()
-            val exchange = CopyExchange()
+            val exchange = CodeExchange(CONTEXT)
             var advertised: AutoCloseable? = null
             try {
                 serveOnce(
@@ -37,13 +32,13 @@ public class LanCopyHost(
                             onCode = { onStep(CopyStep.Found(it)) },
                             sealed = {
                                 confirmed()
-                                exchange.seal(text())
+                                SealedMessage.seal(exchange.key("key"), CONTEXT, text().encodeToByteArray())
                             },
                             sent = sent,
                         )
                     },
                     onReady = {
-                        advertised = advertiser.advertise(it)
+                        advertised = advertiser.advertise(it, device = null)
                         onStep(CopyStep.Ready(it))
                     },
                 )
@@ -53,4 +48,9 @@ public class LanCopyHost(
                 advertised?.close()
             }
         }
+
+    private companion object {
+        /** As in the Mac's TvLink.swift. */
+        const val CONTEXT = "zapitch-copy-1"
+    }
 }

@@ -1,6 +1,7 @@
 package app.zapitch.tv.di
 
 import android.content.Context
+import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 import app.zapitch.core.Core
 import app.zapitch.core.Platform
@@ -12,19 +13,25 @@ import app.zapitch.domain.usecase.CheckForUpdate
 import app.zapitch.pairing.BackupPage
 import app.zapitch.pairing.LanBackupHost
 import app.zapitch.pairing.LanCopyHost
+import app.zapitch.pairing.LanPairHost
 import app.zapitch.pairing.LanPairingHost
 import app.zapitch.pairing.LanRestoreHost
+import app.zapitch.pairing.LanSyncHost
 import app.zapitch.pairing.PairingPage
 import app.zapitch.pairing.RestorePage
 import app.zapitch.presentation.backup.BackupHost
 import app.zapitch.presentation.copy.CopyHost
 import app.zapitch.presentation.pairing.PairingHost
 import app.zapitch.presentation.pairing.SignInSubmission
+import app.zapitch.presentation.sync.PairHost
+import app.zapitch.presentation.sync.SyncHost
 import app.zapitch.presentation.update.AppUpdates
 import app.zapitch.tv.R
 import app.zapitch.tv.platform.AppVersion
 import app.zapitch.tv.platform.KeystoreAccountVault
 import app.zapitch.tv.platform.KeystoreGuideAddresses
+import app.zapitch.tv.platform.KeystoreSecret
+import app.zapitch.tv.platform.LanService
 import app.zapitch.tv.platform.LocalNetwork
 import app.zapitch.tv.platform.NsdAdvertiser
 import app.zapitch.tv.platform.PackageUpdateInstaller
@@ -55,6 +62,7 @@ class AppContainer(
                 http = http,
                 vault = KeystoreAccountVault(context, io),
                 guideAddresses = KeystoreGuideAddresses(context, io),
+                pairedDevices = KeystoreSecret(context, io, "devices"),
                 playbackSettings = context.playbackSettings(),
                 pinHasher = Pbkdf2PinHasher(),
                 io = io,
@@ -72,7 +80,17 @@ class AppContainer(
 
     /** Gives the text of a backup. */
     val restoreHost: PairingHost<String> = LanRestoreHost(restorePage(context), io, network::address)
-    val copyHost: CopyHost = LanCopyHost(io, NsdAdvertiser(context), network::address)
+    val copyHost: CopyHost = LanCopyHost(io, NsdAdvertiser(context, LanService.Copy), network::address)
+    val pairHost: PairHost =
+        LanPairHost(io, NsdAdvertiser(context, LanService.Pair), core.pairedDevices, Build.MODEL, network::address)
+    val syncHost: SyncHost =
+        LanSyncHost(
+            io,
+            NsdAdvertiser(context, LanService.Sync),
+            core.pairedDevices,
+            core.syncTalk,
+            network.addresses(),
+        )
 
     /** Null in a build that doesn't take releases: a trial build, or one signed with someone's own key. */
     val updates: AppUpdates? = updates(context)

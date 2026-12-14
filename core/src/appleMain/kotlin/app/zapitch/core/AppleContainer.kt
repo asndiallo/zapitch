@@ -54,9 +54,10 @@ public class AppleContainer {
     private val folder = applicationSupport(FOLDER)
     private val logins = KeychainText(KeychainAccountVault.SERVICE)
     private val guides = KeychainText(KeychainGuideAddresses.SERVICE)
+    private val devices = KeychainText(KeychainSecret.DEVICES_SERVICE)
 
     /** Taken before anything can ask for a login. */
-    private val handover = KeychainHandover(listOf(logins, guides), "$folder/handover.json").also { it.take() }
+    private val handover = KeychainHandover(listOf(logins, guides, devices), "$folder/handover.json").also { it.take() }
 
     public val core: Core =
         Core(
@@ -65,6 +66,7 @@ public class AppleContainer {
                 http = httpClient(),
                 vault = KeychainAccountVault(logins, io),
                 guideAddresses = KeychainGuideAddresses(guides, io),
+                pairedDevices = KeychainSecret(devices, KeychainSecret.DEVICES, io),
                 playbackSettings = StoredPlaybackSettings(UserDefaultsFile()),
                 pinHasher = CommonCryptoPinHasher(),
                 io = io,
@@ -77,7 +79,7 @@ public class AppleContainer {
             ),
         )
 
-    /** Lets the version about to replace this one read the logins. Call it last, just before quitting. */
+    /** Lets the version about to replace this one read the logins, and the keys of paired devices. Call it last, just before quitting. */
     public fun handOver(): Unit = handover.leave()
 
     public fun app(): Screen<AppViewModel> = screen { AppViewModel(core.profiles, core.activeProfile) }

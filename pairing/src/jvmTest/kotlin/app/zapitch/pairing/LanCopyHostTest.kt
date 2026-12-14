@@ -17,20 +17,7 @@ import kotlinx.coroutines.withTimeout
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.Socket
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.security.KeyFactory
-import java.security.KeyPairGenerator
-import java.security.MessageDigest
-import java.security.interfaces.ECPublicKey
-import java.security.spec.ECGenParameterSpec
-import java.security.spec.X509EncodedKeySpec
-import java.util.Base64
-import javax.crypto.KeyAgreement
 import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -39,19 +26,18 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** What a stranger on the network can't have. That a Mac understands the answers is tried between the two apps. */
+/** What a stranger on the network can't have. That a Mac understands the answers is tried by [SwiftGuestTest]. */
 class LanCopyHostTest {
     private val loopback = InetAddress.getByName("127.0.0.1") as Inet4Address
     private var advertised: String? = null
     private val host: CopyHost =
         LanCopyHost(
             Dispatchers.IO,
-            advertiser = {
-                advertised = it
+            advertiser = { address, _ ->
+                advertised = address
                 AutoCloseable { advertised = null }
             },
         ) { loopback }
-    private val client = HttpClient.newHttpClient()
 
     private class Session(
         val address: String,
@@ -92,81 +78,19 @@ class LanCopyHostTest {
         }
     }
 
-    private suspend fun post(
-        session: Session,
-        path: String,
-        body: String,
-    ): HttpResponse<String> =
-        withContext(Dispatchers.IO) {
-            client.send(
-                HttpRequest
-                    .newBuilder(URI("http://${session.address}/copy/$path"))
-                    .POST(HttpRequest.BodyPublishers.ofString(body))
-                    .build(),
-                HttpResponse.BodyHandlers.ofString(),
-            )
-        }
-
-    private val nonce = ByteArray(32) { 7 }
-
-    private fun newKey(): ByteArray {
-        val pair =
-            KeyPairGenerator
-                .getInstance("EC")
-                .apply { initialize(ECGenParameterSpec("secp256r1")) }
-                .generateKeyPair()
-        // The last 65 bytes of the standard encoding are the point.
-        return (pair.public as ECPublicKey).encoded.takeLast(65).toByteArray()
-    }
-
-    private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
-
-    private fun commitment(key: ByteArray) =
-        """{"commitment":"${base64(MessageDigest.getInstance("SHA-256").digest(key + nonce))}"}"""
-
-    private fun revealed(key: ByteArray) = """{"key":"${base64(key)}","nonce":"${base64(nonce)}"}"""
-
-    /** The other device's side, as `TvLink.swift` works it out. */
+    /** Gives what the device found shows when it asks. */
     private suspend fun proof(session: Session): String {
-        val pair =
-            KeyPairGenerator
-                .getInstance("EC")
-                .apply { initialize(ECGenParameterSpec("secp256r1")) }
-                .generateKeyPair()
-        val key = (pair.public as ECPublicKey).encoded.takeLast(65).toByteArray()
-        val (theirKey, theirNonce) =
-            Regex("\"(?:key|nonce)\":\"([^\"]+)\"")
-                .findAll(post(session, "hello", commitment(key)).body())
-                .map { Base64.getDecoder().decode(it.groupValues[1]) }
-                .toList()
-        assertEquals(204, post(session, "reveal", revealed(key)).statusCode())
-        // What comes before the point in the standard encoding is the same for every key of this curve.
-        val encoded = (pair.public as ECPublicKey).encoded.dropLast(65).toByteArray() + theirKey
-        val shared =
-            KeyAgreement.getInstance("ECDH").run {
-                init(pair.private)
-                doPhase(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(encoded)), true)
-                generateSecret()
-            }
-        val transcript = MessageDigest.getInstance("SHA-256").digest(key + theirKey + nonce + theirNonce)
-        return base64(hmac(hmac(transcript, shared), "zapitch-copy-1 proof".encodeToByteArray() + 1))
+        val guest = TestGuest(session.address)
+        guest.agree(guest.post("copy/hello", guest.commitment()).body().decodeToString())
+        assertEquals(204, guest.post("copy/reveal", guest.revealed()).statusCode())
+        return TestGuest.base64(guest.derived("zapitch-copy-1 proof"))
     }
-
-    private fun hmac(
-        key: ByteArray,
-        data: ByteArray,
-    ): ByteArray = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)
 
     private fun text(
         session: Session,
         proof: String?,
-    ) = client.sendAsync(
-        HttpRequest
-            .newBuilder(URI("http://${session.address}/copy/text"))
-            .apply { if (proof != null) header("Zapitch-Proof", proof) }
-            .build(),
-        HttpResponse.BodyHandlers.ofByteArray(),
-    )
+    ) = TestGuest(session.address)
+        .send("copy/text", body = null, *listOfNotNull(proof?.let { "Zapitch-Proof" to it }).toTypedArray())
 
     @Test
     fun nothingIsGatheredOrSentBeforeThePersonAgrees() =
@@ -190,7 +114,7 @@ class LanCopyHostTest {
             assertEquals(403, status(null), "before a device is found")
             val proof = proof(session)
             session.confirmed.complete(Unit)
-            listOf(null, "", "!", base64(ByteArray(32))).forEach { assertEquals(403, status(it), "$it") }
+            listOf(null, "", "!", TestGuest.base64(ByteArray(32))).forEach { assertEquals(403, status(it), "$it") }
             assertFalse(session.gathered)
             // Longer than the server stays up once something was sent.
             delay(700)
@@ -227,36 +151,37 @@ class LanCopyHostTest {
     @Test
     fun aKeyThatWasNotCommittedToIsRefusedAndTheCommitmentSpent() =
         served { session ->
-            val key = newKey()
-            post(session, "hello", commitment(key))
-            assertEquals(409, post(session, "reveal", revealed(newKey())).statusCode())
-            assertEquals(409, post(session, "reveal", revealed(key)).statusCode())
+            val guest = TestGuest(session.address)
+            guest.post("copy/hello", guest.commitment())
+            val other = TestGuest(session.address)
+            assertEquals(409, guest.post("copy/reveal", other.revealed()).statusCode())
+            assertEquals(409, guest.post("copy/reveal", guest.revealed()).statusCode())
             assertFalse(session.code.isCompleted)
         }
 
     @Test
     fun onceADeviceIsFoundNoOtherIs() =
         served { session ->
-            val key = newKey()
-            post(session, "hello", commitment(key))
-            post(session, "reveal", revealed(key))
-            assertEquals(409, post(session, "hello", commitment(newKey())).statusCode())
+            proof(session)
+            val other = TestGuest(session.address)
+            assertEquals(409, other.post("copy/hello", other.commitment()).statusCode())
         }
 
     @Test
     fun damagedAndHugeMessagesAreRefused() =
         served { session ->
             listOf("", "{", """{"commitment":"!"}""", """{"commitment":"AA=="}""", "x".repeat(5_000)).forEach {
-                assertEquals(409, post(session, "hello", it).statusCode(), it.take(30))
+                assertEquals(409, TestGuest(session.address).post("copy/hello", it).statusCode(), it.take(30))
             }
         }
 
     @Test
     fun aPointOffTheCurveIsRefused() {
-        val exchange = CopyExchange()
-        val key = newKey().also { it[40] = (it[40] + 1).toByte() }
-        assertNotNull(exchange.hello(MessageDigest.getInstance("SHA-256").digest(key + nonce)))
-        assertNull(exchange.reveal(CopyExchange.Hello(key, nonce)))
+        val exchange = CodeExchange("test")
+        val nonce = ByteArray(32)
+        val key = TestGuest("").key.also { it[40] = (it[40] + 1).toByte() }
+        assertNotNull(exchange.hello(TestGuest.sha(key + nonce)))
+        assertNull(exchange.reveal(CodeExchange.Hello(key, nonce)))
     }
 
     @Test
@@ -267,7 +192,7 @@ class LanCopyHostTest {
 
     @Test
     fun withoutANetworkItSaysSo() {
-        val offline = LanCopyHost(Dispatchers.IO, { AutoCloseable {} }) { null }
+        val offline = LanCopyHost(Dispatchers.IO, { _, _ -> AutoCloseable {} }) { null }
         assertFailsWith<CopyUnavailableException> { runBlocking { offline.send({ "" }, {}, {}) } }
     }
 }

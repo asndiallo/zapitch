@@ -30,11 +30,11 @@ import app.zapitch.domain.port.AccountVault
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.OnDemandSource
+import app.zapitch.domain.port.PairedDevices
 import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileStore
 import app.zapitch.domain.port.SourceStore
 import app.zapitch.domain.port.StreamLocator
-import app.zapitch.domain.port.SyncStore
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.usecase.AddSource
 import app.zapitch.domain.usecase.BringSources
@@ -65,6 +65,7 @@ import app.zapitch.presentation.guide.GuideNow
 import app.zapitch.presentation.ondemand.TitleDownloads
 import app.zapitch.presentation.sleep.SleepTimer
 import app.zapitch.presentation.source.ChannelDownloads
+import app.zapitch.presentation.sync.SyncTalk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -129,10 +130,15 @@ public class Core(
     public val restoreProfiles: RestoreProfiles =
         RestoreProfiles(bringSources, copies, profiles, playbackSettings, sharedSources)
 
-    public val syncStore: SyncStore = SqlSyncStore(db, io)
-    public val gatherChanges: GatherChanges = GatherChanges(syncStore, vault, guideAddresses, playbackSettings)
-    public val mergeChanges: MergeChanges =
-        MergeChanges(syncStore, sources, vault, guideAddresses, removeSource, playbackSettings)
+    private val syncStore = SqlSyncStore(db, io)
+    public val pairedDevices: PairedDevices = StoredPairedDevices(platform.pairedDevices)
+    public val syncTalk: SyncTalk =
+        DeviceTalk(
+            syncStore,
+            GatherChanges(syncStore, vault, guideAddresses, playbackSettings),
+            MergeChanges(syncStore, sources, vault, guideAddresses, removeSource, playbackSettings),
+            Dispatchers.Default,
+        )
 
     /** What a backup of this device holds, before it's encrypted. */
     public suspend fun gatherBackup(): BackupContent =

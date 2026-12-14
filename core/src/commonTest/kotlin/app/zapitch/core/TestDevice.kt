@@ -32,6 +32,7 @@ internal class TestDevice(
                     ),
                 vault = vault,
                 guideAddresses = guides,
+                pairedDevices = MemorySecret(),
                 playbackSettings = FixedSettings(),
                 pinHasher = PlainHasher(),
                 io = Dispatchers.Default,

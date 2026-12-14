@@ -48,6 +48,16 @@ internal class MemoryAddresses : GuideAddresses {
     }
 }
 
+internal class MemorySecret : SecretText {
+    var text: String? = null
+
+    override suspend fun read() = text
+
+    override suspend fun write(text: String) {
+        this.text = text
+    }
+}
+
 internal class FixedSettings : PlaybackSettingsStore {
     override val settings = MutableStateFlow(PlaybackSettings())
 

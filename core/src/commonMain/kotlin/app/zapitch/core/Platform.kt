@@ -18,6 +18,8 @@ public class Platform(
     /** Where logins are kept, encrypted by the system. */
     public val vault: AccountVault,
     public val guideAddresses: GuideAddresses,
+    /** Where the devices this one is paired with are kept, with their keys. */
+    public val pairedDevices: SecretText,
     public val playbackSettings: PlaybackSettingsStore,
     public val pinHasher: PinHasher,
     /** Where reading and writing waits: disk and network. */

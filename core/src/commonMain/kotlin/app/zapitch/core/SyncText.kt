@@ -3,6 +3,7 @@ package app.zapitch.core
 import app.zapitch.domain.model.ChangeLog
 import app.zapitch.domain.model.ChoiceChange
 import app.zapitch.domain.model.DeviceChanges
+import app.zapitch.domain.model.Heard
 import app.zapitch.domain.model.SharedId
 import app.zapitch.domain.model.SharedNames
 import app.zapitch.domain.model.SourceId
@@ -12,45 +13,39 @@ import app.zapitch.domain.model.SyncedSource
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** What one device says to another: how far it has heard it, and what's new here. */
+internal class SyncMessage(
+    val heard: Heard,
+    /** Null in the first message, before the other has said how far it heard this device. */
+    val changes: DeviceChanges?,
+)
+
 /**
- * [DeviceChanges] as text, the same on every platform. Like a [CopyText], it holds logins and only ever travels
+ * [SyncMessage] as text, the same on every platform. Like a [CopyText], it holds logins and only ever travels
  * encrypted, what a newer version adds is ignored, and [FORMAT] changes when an older one couldn't make sense of the
  * rest.
  */
-public object ChangesText {
+internal object SyncText {
     private const val FORMAT = 1
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    public fun of(changes: DeviceChanges): String =
+    fun of(message: SyncMessage): String =
         json.encodeToString(
-            ChangesDto(
+            MessageDto(
                 format = FORMAT,
-                log = changes.log.id,
-                upTo = changes.upTo,
-                sources = changes.sources.map(::SyncedSourceDto),
-                profiles = changes.profiles.map(::SyncedProfileDto),
-                removedSources = changes.removedSources.mapKeys { it.key.value },
-                removedProfiles = changes.removedProfiles.mapKeys { it.key.value },
-                preferences = changes.preferences?.let(::PreferencesDto),
-                preferencesAt = changes.preferencesAt,
+                by = message.heard.by.id,
+                heard = message.heard.upTo.mapKeys { it.key.id },
+                changes = message.changes?.let(::ChangesDto),
             ),
         )
 
     /** Null when [text] is damaged or of a format this version doesn't know. */
-    public fun changes(text: String): DeviceChanges? =
+    fun message(text: String): SyncMessage? =
         try {
-            json.decodeFromString<ChangesDto>(text).takeIf { it.format == FORMAT }?.let { dto ->
-                DeviceChanges(
-                    log = ChangeLog(dto.log),
-                    upTo = dto.upTo,
-                    sources = dto.sources.map { it.toSource() },
-                    profiles = dto.profiles.map { it.toProfile() },
-                    removedSources = dto.removedSources.mapKeys { SharedId(it.key) },
-                    removedProfiles = dto.removedProfiles.mapKeys { SharedId(it.key) },
-                    preferences = dto.preferences?.toPreferences(),
-                    preferencesAt = dto.preferencesAt,
-                )
+            json.decodeFromString<MessageDto>(text).takeIf { it.format == FORMAT }?.let { dto ->
+                val by = ChangeLog(dto.by)
+                SyncMessage(Heard(by, dto.heard.mapKeys { ChangeLog(it.key) }), dto.changes?.toChanges(by))
             }
         } catch (_: IllegalArgumentException) {
             null
@@ -58,9 +53,15 @@ public object ChangesText {
 }
 
 @Serializable
-private class ChangesDto(
+private class MessageDto(
     val format: Int,
-    val log: String,
+    val by: String,
+    val heard: Map<String, Long>,
+    val changes: ChangesDto? = null,
+)
+
+@Serializable
+private class ChangesDto(
     val upTo: Long,
     val sources: List<SyncedSourceDto>,
     val profiles: List<SyncedProfileDto>,
@@ -68,7 +69,29 @@ private class ChangesDto(
     val removedProfiles: Map<String, Long>,
     val preferences: PreferencesDto?,
     val preferencesAt: Long,
-)
+) {
+    constructor(changes: DeviceChanges) : this(
+        upTo = changes.upTo,
+        sources = changes.sources.map(::SyncedSourceDto),
+        profiles = changes.profiles.map(::SyncedProfileDto),
+        removedSources = changes.removedSources.mapKeys { it.key.value },
+        removedProfiles = changes.removedProfiles.mapKeys { it.key.value },
+        preferences = changes.preferences?.let(::PreferencesDto),
+        preferencesAt = changes.preferencesAt,
+    )
+
+    fun toChanges(log: ChangeLog) =
+        DeviceChanges(
+            log = log,
+            upTo = upTo,
+            sources = sources.map { it.toSource() },
+            profiles = profiles.map { it.toProfile() },
+            removedSources = removedSources.mapKeys { SharedId(it.key) },
+            removedProfiles = removedProfiles.mapKeys { SharedId(it.key) },
+            preferences = preferences?.toPreferences(),
+            preferencesAt = preferencesAt,
+        )
+}
 
 @Serializable
 private class NamesDto(

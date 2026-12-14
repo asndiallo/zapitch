@@ -28,10 +28,9 @@ public class MergeChanges(
     private val remove: RemoveSource,
     private val settings: PlaybackSettingsStore,
 ) {
-    /** Gives the sources whose channels are to be loaded, as they're new here or have another login. */
-    public suspend operator fun invoke(changes: DeviceChanges): Set<SourceId> {
-        if (changes.log == store.heard().by) return emptySet()
-        return withContext(NonCancellable) {
+    public suspend operator fun invoke(changes: DeviceChanges) {
+        if (changes.log == store.heard().by) return
+        withContext(NonCancellable) {
             val here = store.meet(changes.log)
             val merge = SourceMerge(changes, here)
             merge()
@@ -40,7 +39,6 @@ public class MergeChanges(
                 settings.use(it)
                 store.settlePreferences(changes.preferencesAt)
             }
-            merge.toLoad
         }
     }
 
@@ -50,7 +48,6 @@ public class MergeChanges(
     ) {
         /** This device's number for each of the other's. */
         val ids = mutableMapOf<SourceId, SourceId>()
-        val toLoad = mutableSetOf<SourceId>()
         var complete = true
 
         suspend operator fun invoke() {
@@ -138,7 +135,6 @@ public class MergeChanges(
                 if (!kept) tidy { remove(id) }
             }
             ids[theirs.id] = id
-            toLoad += id
             if (removal != null) hearAgain()
         }
 
@@ -151,11 +147,10 @@ public class MergeChanges(
             val rename = theirs.at.name > mine.at.name || (theirs.at.name == mine.at.name && theirs.name < mine.name)
             if (rename) sources.rename(id, theirs.name)
             val login = theirs.account?.takeIf { it.replaces(mine, theirs.at.login) }
-            if (login != null) {
-                if (login != mine.account) {
-                    vault.save(id, login)
-                    toLoad += id
-                }
+            if (login != null && login != mine.account) {
+                // First, as it must not be missed if the app is closed in between.
+                store.loadAgain(id)
+                vault.save(id, login)
             }
             // Of two that were there before either was noted, one that has any.
             val guide =
