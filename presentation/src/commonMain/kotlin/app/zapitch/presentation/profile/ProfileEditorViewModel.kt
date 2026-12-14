@@ -44,14 +44,17 @@ public data class ProfileEditorUiState(
 public class ProfileEditorViewModel(
     private val profileId: ProfileId?,
     private val profiles: ProfileStore,
-    sources: SourceStore,
+    private val sources: SourceStore,
     private val changePin: ChangePin,
 ) : ViewModel() {
     private data class Draft(
         val loaded: Boolean = false,
         val name: String = "",
         val color: ProfileColor = ProfileColor.entries.first(),
-        val selected: Set<SourceId> = emptySet(),
+        /** As it was when the editor opened, or null for a new one. */
+        val before: Profile? = null,
+        /** The sources the person chose or left out here. The others stay as they are, whatever another device does. */
+        val chosen: Map<SourceId, Boolean> = emptyMap(),
         val hadPin: Boolean = false,
         val wasKids: Boolean = false,
         val pin: PinChange = PinChange.Keep,
@@ -63,19 +66,26 @@ public class ProfileEditorViewModel(
         val finished: Boolean = false,
     ) {
         val hasPin: Boolean get() = pin is PinChange.Set || (hadPin && pin != PinChange.Remove)
+
+        /** Whether the profile has [source], of which it has [now]. A new one has all. */
+        fun has(
+            source: SourceId,
+            now: Profile?,
+        ) = chosen[source] ?: (now == null || now.has(source))
     }
 
     private var finishing = false
     private val draft = MutableStateFlow(Draft())
 
     public val state: StateFlow<ProfileEditorUiState> =
-        combine(draft, sources.sources()) { draft, all ->
+        combine(draft, sources.sources(), profiles.profiles()) { draft, all, profiles ->
+            val now = profiles.find { it.id == profileId }
             ProfileEditorUiState(
                 loaded = draft.loaded,
                 isNew = profileId == null,
                 name = draft.name,
                 color = draft.color,
-                sources = all.map { SourceChoice(it.id, it.name, it.id in draft.selected) },
+                sources = all.map { SourceChoice(it.id, it.name, draft.has(it.id, now)) },
                 hasPin = draft.hasPin,
                 kids = draft.kids,
                 newPin = draft.newPin?.step,
@@ -95,22 +105,13 @@ public class ProfileEditorViewModel(
                         true,
                         existing.name,
                         existing.color,
-                        existing.sources,
+                        existing,
                         hadPin = existing.hasPin,
                         wasKids = existing.kids,
                         kids = existing.kids,
                     )
                 } else {
-                    Draft(
-                        true,
-                        color = unusedColor(all),
-                        selected =
-                            sources
-                                .sources()
-                                .first()
-                                .map { it.id }
-                                .toSet(),
-                    )
+                    Draft(true, color = unusedColor(all))
                 }
         }
     }
@@ -122,10 +123,10 @@ public class ProfileEditorViewModel(
         draft.update { it.copy(color = colors[(it.color.ordinal + 1) % colors.size]) }
     }
 
-    public fun toggle(source: SourceId): Unit =
-        draft.update {
-            it.copy(selected = if (source in it.selected) it.selected - source else it.selected + source)
-        }
+    public fun toggle(source: SourceId) {
+        val shown = state.value.sources.find { it.id == source } ?: return
+        draft.update { it.copy(chosen = it.chosen + (source to !(it.chosen[source] ?: shown.selected))) }
+    }
 
     /** A kids profile can't be without a PIN, so turning it on asks for one first if there's none. */
     public fun toggleKids(): Unit =
@@ -162,19 +163,38 @@ public class ProfileEditorViewModel(
         val name = current.name.trim()
         if (name.isEmpty() || current.newPin != null) return
         finishWith {
-            val id =
-                if (profileId == null) {
-                    profiles.create(name, current.color, current.selected)
-                } else {
-                    profiles.update(Profile(profileId, name, current.color, current.selected))
-                    profileId
-                }
+            val id = save(current, name) ?: return@finishWith
             if (current.pin != PinChange.Keep ||
                 current.kids != current.wasKids
             ) {
                 changePin(id, current.pin, current.kids)
             }
         }
+    }
+
+    /** Changes only what the person did, or nothing when another device has removed the profile. */
+    private suspend fun save(
+        draft: Draft,
+        name: String,
+    ): ProfileId? {
+        val now = profiles.profiles().first().find { it.id == profileId }
+        val kept =
+            sources
+                .sources()
+                .first()
+                .map { it.id }
+                .filter { draft.has(it, now) }
+                .toSet()
+        if (profileId == null) return profiles.create(name, draft.color, kept)
+        if (now == null) return null
+        profiles.update(
+            now.copy(
+                name = if (name == draft.before?.name) now.name else name,
+                color = if (draft.color == draft.before?.color) now.color else draft.color,
+                sources = kept,
+            ),
+        )
+        return profileId
     }
 
     /** Removing erases favorites and history, so it takes a second press. */

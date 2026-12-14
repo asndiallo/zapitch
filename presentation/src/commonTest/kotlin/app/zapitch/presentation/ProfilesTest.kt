@@ -118,6 +118,58 @@ internal class ProfilesTest : ViewModelTest() {
             assertEquals(ProfileColor.Teal, kid.color)
         }
 
+    /** Another device can change the profile, or the sources, while this one shows it. */
+    @Test
+    fun savingChangesOnlyWhatThePersonDid() =
+        test {
+            signIn()
+            val old = world.sources.create("Old")
+            val me =
+                world.profiles.all.value
+                    .single()
+            world.profiles.update(me.copy(sources = setOf(testSource, old)))
+            val editor = editor(0)
+            advanceUntilIdle()
+            editor.nextColor()
+            editor.toggle(testSource)
+            advanceUntilIdle()
+
+            val new = world.sources.create("New")
+            world.sources.remove(old)
+            world.profiles.update(me.copy(name = "Us", sources = setOf(testSource, new)))
+            advanceUntilIdle()
+            assertEquals(
+                mapOf(testSource to false, new to true),
+                editor.state.value.sources
+                    .associate { it.id to it.selected },
+            )
+            editor.save()
+            advanceUntilIdle()
+
+            val saved =
+                world.profiles.all.value
+                    .single()
+            assertEquals(Triple("Us", ProfileColor.Sky, setOf(new)), Triple(saved.name, saved.color, saved.sources))
+        }
+
+    @Test
+    fun aProfileRemovedElsewhereIsNotSaved() =
+        test {
+            signIn()
+            val editor = editor(0)
+            advanceUntilIdle()
+            world.profiles.remove(
+                world.profiles.all.value
+                    .single()
+                    .id,
+            )
+            editor.rename("Us")
+            editor.save()
+            advanceUntilIdle()
+            assertEquals(emptyList(), world.profiles.all.value)
+            assertTrue(editor.state.value.finished)
+        }
+
     @Test
     fun removingAProfileNeedsTwoPresses() =
         test {
