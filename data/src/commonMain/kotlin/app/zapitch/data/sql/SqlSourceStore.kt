@@ -25,7 +25,7 @@ public class SqlSourceStore(
     override suspend fun create(name: String): SourceId =
         withContext(ioDispatcher) {
             queries.transactionWithResult {
-                queries.insertSource(name)
+                queries.insertSource(name, uid = null)
                 SourceId(queries.lastInsertedId().executeAsOne())
             }
         }

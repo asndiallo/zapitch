@@ -111,7 +111,7 @@ class RestoreTest {
             assertEquals(listOf("Harbor of one.example"), old.favorites(me))
             assertEquals(sources, old.sources(), "channels that are here aren't loaded again")
             val noted = old.rows("SELECT kind || deleted FROM change WHERE kind IN ('profile', 'favorite') ORDER BY id")
-            assertEquals(listOf("favorite1", "profile0", "favorite0"), noted, "other devices learn of it")
+            assertEquals(listOf("favorite1", "favorite0", "profile0"), noted, "other devices learn of it")
         }
 
     @Test

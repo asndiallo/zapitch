@@ -16,6 +16,6 @@ public class NotedGuideAddresses(
         addresses: List<String>,
     ) {
         guides.save(source, addresses)
-        db.noteSource(source, "guides", ioDispatcher)
+        db.noteSource(source, ChangeKinds.GUIDES, ioDispatcher)
     }
 }

@@ -90,7 +90,7 @@ public class SqlUserLibrary(
         withContext(ioDispatcher) { queries.deleteRecentsOfProfile(profile.value) }
     }
 
-    private companion object {
+    internal companion object {
         /** More than is ever shown, so it can't grow forever. */
         const val MAX_WATCHED = 200L
     }

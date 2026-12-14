@@ -445,6 +445,34 @@ class MigrationTest {
         }
 
     @Test
+    fun version18TellsWhetherThereIsAProfileFromItsName() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source(id, name, uid) VALUES (4, 'S', 's4')",
+                    "INSERT INTO profile(id, name, color, uid) VALUES (6, 'P', 'Sky', 'p6'), (7, 'Q', 'Sky', 'p7')",
+                    "UPDATE profile SET name = 'R' WHERE id = 6",
+                    "DELETE FROM profile WHERE id = 7",
+                    // Restored from a backup, under another number.
+                    "INSERT INTO profile(id, name, color, uid) VALUES (8, 'Q', 'Sky', 'p7')",
+                    "UPDATE change SET at = 10 * id",
+                    from = 18,
+                )
+            val changes = db.changeQueries
+
+            fun of(uid: String) = changes.changeOf(0, 0, "profile", uid).executeAsOne().deleted
+            assertEquals(listOf(0L, 0L), listOf("p6", "p7").map(::of))
+            assertEquals(emptyList(), changes.removals().executeAsList())
+            assertEquals(1, changes.changesOfProfile(6, 0).executeAsList().count { it.kind == "profileName" })
+            assertEquals(1, changes.changesOfSource(4).executeAsList().size)
+            db.profileQueries.updateProfile("Z", "Sky", 6)
+            db.profileQueries.deleteProfile(8)
+            assertEquals(1, of("p7"))
+            assertEquals(0, of("p6"), "another name says nothing about that")
+            assertEquals(1, changes.log().executeAsList().size)
+        }
+
+    @Test
     fun version11KeepsMyListInTheOrderItHad() =
         runTest {
             val db =
