@@ -24,7 +24,7 @@ public class RefreshSource(
 ) {
     public suspend operator fun invoke(source: SourceId) {
         val account = vault.load(source) ?: throw ProviderException.InvalidLogin()
-        work.run { invoke(source, account) }
+        work.run { whileItChanges(account, { vault.load(source) }) { invoke(source, it) } }
     }
 
     /**

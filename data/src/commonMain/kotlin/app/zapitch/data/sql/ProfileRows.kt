@@ -250,6 +250,15 @@ internal class ProfileRows(
         }
     }
 
+    /** For one that [whole] leaves out, when [key] is of one. */
+    fun forgetOldWatch(
+        profile: Long,
+        key: ChoiceKey,
+    ) {
+        val (kind, title, episode) = key.watched() ?: return
+        titles.forgetWatch(profile, key.source, kind, title, episode)
+    }
+
     private fun add(title: Title) {
         titles.addCopiedTitle(
             title.key.source.value,

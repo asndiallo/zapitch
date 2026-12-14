@@ -94,7 +94,9 @@ struct ShellView: View {
                 }
             }
             .task(id: profile.sources) {
-                for await _ in container.arrivals(profile: profile) { container.refreshIfDue(profile: profile) }
+                // Neither changes, and any thread may use them.
+                nonisolated(unsafe) let (container, profile) = (container, profile)
+                try? await container.loadArrivals(profile: profile)
             }
             .toolbar { RefreshButton(container: container, refresher: refresher) }
             .focusedSceneValue(\.refresher, refresher)

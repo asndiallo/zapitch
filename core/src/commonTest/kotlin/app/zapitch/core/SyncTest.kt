@@ -471,7 +471,8 @@ class SyncTest {
             assertEquals(emptyList(), mac.sources())
             tv.vault.accounts[source] = login
 
-            sync()
+            assertTrue(talk() <= 4)
+            mac.core.refreshSources.all(mac.sources().map { it.id }.toSet())
 
             assertSame(tv, mac)
             assertEquals(setOf("Harbor of one.example"), mac.stars())
@@ -631,6 +632,96 @@ class SyncTest {
             assertNotNull(mac.core.syncTalk.reply(said))
             assertEquals(listOf(0L), mac.sources().map { it.refreshedAtEpochMillis })
             assertEquals(listOf("0"), mac.rows("SELECT loadedAt FROM guide"))
+        }
+
+    /** One that's being added has none until its channels are here, and one that can't be read never has. */
+    @Test
+    fun aSourceWithoutALoginHoldsNothingElseBack() =
+        runTest {
+            tv.add("one.example")
+            talk()
+            val source = tv.core.sources.create("two.example")
+            val me = tv.profile("Me")
+            tv.core.profiles.update(me.copy(sources = me.sources + source))
+            tv.core.profiles.create("Kid", ProfileColor.Coral, emptySet())
+
+            assertTrue(talk() <= 3)
+            assertEquals(1, talk(), "nothing is new")
+            assertEquals(listOf("Kid", "Me"), mac.profiles().map { it.name }.sorted())
+            assertEquals(1, mac.sources().size)
+
+            tv.core.vault.save(source, account("two.example"))
+            assertTrue(talk() <= 4)
+            assertSame(tv, mac)
+            assertEquals(2, mac.profile("Me").sources.size, "what was chosen before it had one")
+        }
+
+    @Test
+    fun preferencesOfAnotherDeviceAreNotTakenForAChangeMadeHere() =
+        runTest {
+            tv.core.playbackSettings.update(PlaybackSettings(autoplayNext = false))
+            waitForNote(tv)
+            mac.act("CREATE TABLE noted (at INTEGER)")
+            mac.act(
+                "CREATE TRIGGER noting AFTER INSERT ON change WHEN new.kind = 'preferences' " +
+                    "BEGIN INSERT INTO noted VALUES (new.at); END",
+            )
+            tell(tv, mac)
+            withContext(Dispatchers.Default) { delay(200) }
+            assertEquals(false, mac.core.playbackSettings.settings.value.autoplayNext)
+            assertEquals(1, mac.rows("SELECT at FROM noted").size)
+        }
+
+    @Test
+    fun aDownloadThatEndsWhileTheNewLoginIsSavedDoesNotCount() =
+        runTest {
+            tv.add("one.example")
+            sync()
+            tv.core.vault.save(tv.sources().single().id, account("two.example"))
+            mac.vault.whileSaving = { mac.act("UPDATE source SET refreshedAt = 1000000") }
+            val said = assertNotNull(tv.core.syncTalk.reply(mac.core.syncTalk.start())).text
+            assertNotNull(mac.core.syncTalk.reply(said))
+            assertEquals(listOf(0L), mac.sources().map { it.refreshedAtEpochMillis })
+        }
+
+    @Test
+    fun theGuideIsLoadedAgainWithOtherAddresses() =
+        runTest {
+            tv.add("one.example")
+            sync()
+            val source = tv.sources().single().id
+            val loadedAt = "SELECT loadedAt FROM guide"
+            tv.core.guideAddresses.save(source, listOf("http://guide.example/a"))
+            tell(tv, mac)
+            assertEquals(listOf("0"), mac.rows(loadedAt), "it never had one")
+            mac.act("UPDATE guide SET loadedAt = 1000000")
+            tell(tv, mac)
+            assertEquals(listOf("1000000"), mac.rows(loadedAt), "nothing is new")
+            tv.core.guideAddresses.save(source, listOf("http://guide.example/b"))
+            tell(tv, mac)
+            assertEquals(listOf("0"), mac.rows(loadedAt))
+        }
+
+    /** Only the newest are read to be compared, and nothing limits how many there are. */
+    @Test
+    fun aLongHistoryIsClearedEverywhere() =
+        runTest {
+            tv.add("one.example")
+            sync()
+            for (device in listOf(tv, mac)) {
+                device.act(
+                    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2100) " +
+                        "INSERT INTO watch" +
+                        "(profileId, sourceId, kind, titleId, episodeId, name, position, duration, watchedAt) " +
+                        "SELECT (SELECT id FROM profile), (SELECT id FROM source), 'Movie', i, 0, 'Film', 1, 2, i FROM n",
+                )
+            }
+            tv.core
+                .servicesFor(tv.profile("Me").id)
+                .watch
+                .forgetEverything()
+            sync()
+            assertEquals(listOf("0"), mac.rows("SELECT count(*) FROM watch"))
         }
 
     @Test

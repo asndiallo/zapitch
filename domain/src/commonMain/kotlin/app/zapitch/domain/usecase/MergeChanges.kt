@@ -26,13 +26,15 @@ public class MergeChanges(
     private val vault: AccountVault,
     private val guides: GuideAddresses,
     private val remove: RemoveSource,
+    /** One that doesn't note a change as made here. */
     private val settings: PlaybackSettingsStore,
 ) {
     public suspend operator fun invoke(changes: DeviceChanges) {
-        if (changes.log == store.heard().by) return
+        val heard = store.heard()
+        if (changes.log == heard.by) return
         withContext(NonCancellable) {
             val here = store.meet(changes.log)
-            val merge = SourceMerge(changes, here)
+            val merge = SourceMerge(changes, here, isFirst = changes.log !in heard.upTo)
             merge()
             store.merge(changes, merge.ids, complete = merge.complete)
             changes.preferences?.takeIf { changes.preferencesAt > here.preferencesAt }?.let {
@@ -45,6 +47,7 @@ public class MergeChanges(
     private inner class SourceMerge(
         private val changes: DeviceChanges,
         private val here: SyncStore.Here,
+        private val isFirst: Boolean,
     ) {
         /** This device's number for each of the other's. */
         val ids = mutableMapOf<SourceId, SourceId>()
@@ -119,10 +122,8 @@ public class MergeChanges(
                     .mapNotNull(here.removedSources::get)
                     .maxByOrNull { it.at }
             if (removal != null && removal.sinceMet && removal.at > theirs.at.added) return
-            if (theirs.account == null) {
-                complete = false
-                return
-            }
+            // It's being added there, or can't be read. It's sent every time, so it comes once it can be used.
+            if (theirs.account == null) return
             val id = sources.create(theirs.name)
             var kept = false
             try {
@@ -135,7 +136,8 @@ public class MergeChanges(
                 if (!kept) tidy { remove(id) }
             }
             ids[theirs.id] = id
-            if (removal != null) hearAgain()
+            // What was chosen from it may have been told before its login was.
+            if (removal != null || !isFirst) hearAgain()
         }
 
         private suspend fun merge(
@@ -151,12 +153,17 @@ public class MergeChanges(
                 // First, as it must not be missed if the app is closed in between.
                 store.loadAgain(id)
                 vault.save(id, login)
+                // And after, as a download with the old login may have ended in between.
+                store.loadAgain(id)
             }
             // Of two that were there before either was noted, one that has any.
             val guide =
                 theirs.at.guides > mine.at.guides ||
                     (theirs.at.guides == mine.at.guides && mine.guides.isEmpty() && theirs.guides.isNotEmpty())
-            if (guide && theirs.guides != mine.guides) guides.save(id, theirs.guides)
+            if (guide && theirs.guides != mine.guides) {
+                guides.save(id, theirs.guides)
+                store.loadGuideAgain(id)
+            }
             val at =
                 SourceTimes(
                     added = maxOf(mine.at.added, theirs.at.added),

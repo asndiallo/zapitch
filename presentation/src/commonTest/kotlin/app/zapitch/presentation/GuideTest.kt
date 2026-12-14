@@ -5,6 +5,7 @@ import app.zapitch.domain.model.CatalogProgramme
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.GuideDownload
 import app.zapitch.domain.model.Programme
+import app.zapitch.domain.model.ProviderException
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.port.GuideWriter
@@ -20,8 +21,12 @@ import app.zapitch.presentation.guide.GuideViewModel
 import app.zapitch.presentation.guide.NowNext
 import app.zapitch.presentation.library.LibraryViewModel
 import app.zapitch.presentation.settings.SettingsViewModel
+import app.zapitch.presentation.source.ChannelDownloads
+import app.zapitch.presentation.source.LoadArrivals
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -30,7 +35,9 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 internal class GuideTest : ViewModelTest() {
     private val minute = 60_000L
@@ -56,6 +63,9 @@ internal class GuideTest : ViewModelTest() {
     private class FakeGuideWriter : GuideWriter {
         var loadedAt = 0L
         var finished = 0
+        val toLoad = MutableStateFlow(emptySet<SourceId>())
+
+        override fun toLoad() = toLoad
 
         override suspend fun loadedAt(source: SourceId) = loadedAt
 
@@ -363,6 +373,69 @@ internal class GuideTest : ViewModelTest() {
             downloads.start(setOf(testSource))
             runCurrent()
             assertEquals(2, writer.finished)
+        }
+
+    /** Another device can bring these at any time, also while something else is loading. */
+    @Test
+    fun whatAnotherDeviceBringsIsLoadedAsItComes() =
+        test {
+            world.provider.loading = 5.seconds
+            val guides = RefreshGuide({ _, _ -> }, writer, world.vault, world.clock, world.guideAddresses, { _, _ -> })
+            val channels = ChannelDownloads(world.refreshSources, backgroundScope)
+            val arrivals =
+                LoadArrivals(
+                    world.refreshSources,
+                    guides,
+                    channels,
+                    GuideDownloads(guides, world.settings, backgroundScope),
+                )
+            val wanted = setOf(SourceId(1), SourceId(2))
+            val loading = backgroundScope.launch { arrivals(wanted) }
+
+            suspend fun bring() = world.vault.save(world.sources.create("S"), testAccount)
+            bring()
+            runCurrent()
+            assertEquals(Operation.Running, channels.operation.value)
+            bring()
+            advanceTimeBy(6.seconds)
+            assertEquals(2, world.provider.loads, "the second, once the first is done")
+            advanceTimeBy(20.seconds)
+            assertEquals(Operation.Done, channels.operation.value)
+            assertEquals(2, world.provider.loads)
+
+            val before = writer.finished
+            writer.loadedAt = 0
+            writer.toLoad.value = setOf(SourceId(1))
+            runCurrent()
+            assertTrue(writer.finished > before, "a guide address")
+
+            loading.cancel()
+            bring()
+            advanceTimeBy(20.seconds)
+            assertEquals(2, world.provider.loads, "something plays")
+        }
+
+    @Test
+    fun aSourceThatFailsDoesNotHoldBackTheOneThatCameMeanwhile() =
+        test {
+            world.provider.loading = 5.seconds
+            val channels = ChannelDownloads(world.refreshSources, backgroundScope)
+            val first = world.sources.create("Down for a moment")
+            world.vault.save(first, testAccount)
+            backgroundScope.launch {
+                world.refreshSources.unloaded(setOf(first, SourceId(2))).collectLatest { channels.startWhenFree(it) }
+            }
+            runCurrent()
+            world.provider.failure = ProviderException.Unreachable()
+            world.vault.save(world.sources.create("S"), testAccount.copy(username = "other"))
+            advanceTimeBy(6.seconds)
+            world.provider.failure = null
+            advanceTimeBy(20.seconds)
+            assertEquals(
+                0,
+                world.sources.all.value
+                    .count { it.refreshedAtEpochMillis == 0L },
+            )
         }
 
     @Test

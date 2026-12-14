@@ -1,5 +1,6 @@
 package app.zapitch.presentation
 
+import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.ProviderException
 import app.zapitch.domain.model.SourceId
 import app.zapitch.presentation.common.Operation
@@ -93,6 +94,21 @@ internal class ChannelDownloadsTest : ViewModelTest() {
             downloads.startIfDue(both)
             advanceTimeBy(1.seconds)
             assertEquals(listOf(emptySet(), both, setOf(SourceId(2)), emptySet()), seen)
+        }
+
+    /** Another device can change the login while the channels of the old one are on their way. */
+    @Test
+    fun channelsOfALoginThatChangedMeanwhileAreLoadedAgain() =
+        test {
+            world.provider.loading = 5.seconds
+            val downloads = downloads(0)
+            downloads.start(setOf(testSource))
+            runCurrent()
+            val moved = testAccount.copy(baseUrl = "http://new.example")
+            world.vault.save(testSource, moved)
+            advanceTimeBy(20.seconds)
+            assertEquals(listOf<ProviderAccount>(testAccount, moved), world.provider.loadedWith)
+            assertEquals(Operation.Done, downloads.operation.value)
         }
 
     @Test

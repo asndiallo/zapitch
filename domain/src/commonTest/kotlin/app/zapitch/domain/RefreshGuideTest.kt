@@ -9,6 +9,7 @@ import app.zapitch.domain.port.AccountVault
 import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.GuideWriter
 import app.zapitch.domain.usecase.RefreshGuide
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,6 +26,8 @@ class RefreshGuideTest {
         var finished = false
 
         override suspend fun loadedAt(source: SourceId) = 0L
+
+        override fun toLoad() = flowOf(emptySet<SourceId>())
 
         override suspend fun wantedIds(source: SourceId) = wanted
 
@@ -91,6 +94,29 @@ class RefreshGuideTest {
         addresses = Addresses(extras.keys.toList()),
         xmltv = { address, onBatch -> onBatch(extras.getValue(address) ?: throw ProviderException.Unreachable()) },
     )
+
+    /** Another device can change them while the guide is on its way. */
+    @Test
+    fun aGuideWhoseAddressesChangedMeanwhileIsLoadedAgain() =
+        runTest {
+            val writer = Writer()
+            val addresses = Addresses(listOf("old"))
+            val asked = mutableListOf<String>()
+            RefreshGuide(
+                provider = { _, _ -> },
+                writer = writer,
+                vault = vault,
+                clock = { now },
+                addresses = addresses,
+                xmltv = { address, onBatch ->
+                    asked += address
+                    addresses.list = listOf("new")
+                    onBatch(listOf(on("a", address)))
+                },
+            ).all(setOf(source))
+            assertEquals(listOf("old", "new"), asked)
+            assertEquals(listOf("new"), writer.added.map { it.programme.title })
+        }
 
     @Test
     fun addedGuidesFillInTheChannelsTheProvidersLacksEachFromTheFirstThatHasIt() =

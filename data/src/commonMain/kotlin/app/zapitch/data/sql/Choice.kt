@@ -38,6 +38,16 @@ internal val CopiedVariant.key get() = ChoiceKey(channel.source.value, "chosenVa
 internal val CopiedListed.key get() = with(title.key) { ChoiceKey(source.value, "myList", "${kind.name}/$id") }
 internal val CopiedWatch.key
     get() = with(title.key) { ChoiceKey(source.value, "watch", "${kind.name}/$id/${episode ?: MOVIE}") }
+
+/** The kind, title and episode of what [CopiedWatch.key] made, or null for any other. */
+internal fun ChoiceKey.watched(): Triple<String, Long, Long>? {
+    if (kind != "watch") return null
+    val parts = item.split('/')
+    val title = parts.getOrNull(1)?.toLongOrNull()
+    val episode = parts.getOrNull(2)?.toLongOrNull()
+    return if (title != null && episode != null) Triple(parts[0], title, episode) else null
+}
+
 internal val Sport.key get() = ChoiceKey(0, "followedSport", name)
 internal val Reminder.key get() = ChoiceKey(channel.source.value, "reminder", "${channel.id}/$startMillis")
 

@@ -2,6 +2,7 @@ package app.zapitch.domain.usecase
 
 import app.zapitch.domain.catalog.GuideIds
 import app.zapitch.domain.model.CatalogProgramme
+import app.zapitch.domain.model.ProviderAccount
 import app.zapitch.domain.model.ProviderException
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.port.AccountVault
@@ -10,6 +11,7 @@ import app.zapitch.domain.port.GuideAddresses
 import app.zapitch.domain.port.GuideSource
 import app.zapitch.domain.port.GuideWriter
 import app.zapitch.domain.port.XmltvSource
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Downloads guides, keeping only what can be shown: channels the user has, from now on. A source's own guide comes
@@ -26,8 +28,7 @@ public class RefreshGuide(
     private val work: LargeWork = LargeWork(),
 ) {
     /** Those that are out of date. One failing source doesn't stop the others. */
-    public suspend fun stale(sources: Set<SourceId>): Unit =
-        refresh(sources) { writer.loadedAt(it) < clock.epochMillis() - MAX_AGE_MILLIS }
+    public suspend fun stale(sources: Set<SourceId>): Unit = refresh(sources) { isDue(it) }
 
     public suspend fun all(sources: Set<SourceId>): Unit = refresh(sources) { true }
 
@@ -48,14 +49,31 @@ public class RefreshGuide(
         failure?.let { throw it }
     }
 
+    /** Those that another device gave a new login or other addresses, each time that changes. */
+    public fun toLoad(): Flow<Set<SourceId>> = writer.toLoad()
+
+    /** Whether any is out of date. */
+    public suspend fun isDue(sources: Set<SourceId>): Boolean = sources.any { isDue(it) }
+
+    private suspend fun isDue(source: SourceId) = writer.loadedAt(source) < clock.epochMillis() - MAX_AGE_MILLIS
+
     private suspend fun refresh(source: SourceId) {
-        val account = vault.load(source) ?: throw ProviderException.InvalidLogin()
+        suspend fun from() = vault.load(source)?.let { it to addresses.of(source) }
+        whileItChanges(from() ?: throw ProviderException.InvalidLogin(), ::from) { (account, extras) ->
+            refresh(source, account, extras)
+        }
+    }
+
+    private suspend fun refresh(
+        source: SourceId,
+        account: ProviderAccount,
+        extras: List<String>,
+    ) {
         val wanted = writer.wantedIds(source)
         // Nothing could be kept, and it would count as loaded: perhaps the channels are still to come.
         if (wanted.isEmpty()) return
         val from = clock.epochMillis() - KEPT_PAST_MILLIS
         val to = clock.epochMillis() + KEPT_AHEAD_MILLIS
-        val extras = addresses.of(source)
         val covered = HashSet<String>()
 
         suspend fun load(read: suspend ((List<CatalogProgramme>) -> Unit) -> Unit) {

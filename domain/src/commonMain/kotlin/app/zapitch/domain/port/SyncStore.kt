@@ -33,6 +33,9 @@ public interface SyncStore {
     /** Makes the channels and guide of [source] out of date, as it gets another login. They're loaded when it's next used. */
     public suspend fun loadAgain(source: SourceId)
 
+    /** The same for only its guide, as it gets other addresses. */
+    public suspend fun loadGuideAgain(source: SourceId)
+
     /** Once a source was removed here because it was on another device, [at]. */
     public suspend fun settleRemoval(
         names: SharedNames,

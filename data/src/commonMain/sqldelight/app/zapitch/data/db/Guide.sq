@@ -51,9 +51,14 @@ SELECT ifnull(max(id), 0) FROM programmeTitle;
 deleteUnusedProgrammeTitles:
 DELETE FROM programmeTitle WHERE NOT EXISTS (SELECT 1 FROM programme WHERE programme.titleId = programmeTitle.id);
 
--- The programmes stay until the next load replaces them.
+-- The programmes stay until the next load replaces them. One that never loaded is there from now on, so it's seen in
+-- toLoad.
 loadGuideAgain:
-UPDATE guide SET loadedAt = 0 WHERE sourceId = ?;
+INSERT OR REPLACE INTO guide
+VALUES (:sourceId, coalesce((SELECT version FROM guide WHERE sourceId = :sourceId), 0), 0);
+
+toLoad:
+SELECT sourceId FROM guide WHERE loadedAt = 0;
 
 setGuide:
 INSERT OR REPLACE INTO guide VALUES (?, ?, ?);

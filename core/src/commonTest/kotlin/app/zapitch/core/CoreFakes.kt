@@ -13,12 +13,16 @@ import kotlinx.coroutines.flow.StateFlow
 internal class MemoryVault : AccountVault {
     val accounts = mutableMapOf<SourceId, ProviderAccount>()
 
+    /** Encrypting a login takes a moment, in which other work goes on. */
+    var whileSaving: () -> Unit = {}
+
     override suspend fun load(source: SourceId) = accounts[source]
 
     override suspend fun save(
         source: SourceId,
         account: ProviderAccount,
     ) {
+        whileSaving()
         accounts[source] = account
     }
 

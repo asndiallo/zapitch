@@ -120,6 +120,9 @@ public class SqlSyncStore(
             }
         }
 
+    override suspend fun loadGuideAgain(source: SourceId): Unit =
+        withContext(ioDispatcher) { db.guideQueries.loadGuideAgain(source.value) }
+
     override suspend fun settleRemoval(
         names: SharedNames,
         at: Long,

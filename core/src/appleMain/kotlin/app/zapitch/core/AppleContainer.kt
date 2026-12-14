@@ -38,7 +38,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -171,8 +170,8 @@ public class AppleContainer {
         core.guideDownloads.startIfDue(profile.sources)
     }
 
-    /** Tells when to [refreshIfDue] again: another device can bring a source, or give one a new login. */
-    public fun arrivals(profile: Profile): Flow<Int> = core.refreshSources.unloaded(profile.sources).map { it.size }
+    /** Loads what another device brings, until it's cancelled. For while nothing plays. */
+    public suspend fun loadArrivals(profile: Profile): Unit = core.loadArrivals(profile.sources)
 
     /** Because the person asked. */
     public fun refresh(profile: Profile) {

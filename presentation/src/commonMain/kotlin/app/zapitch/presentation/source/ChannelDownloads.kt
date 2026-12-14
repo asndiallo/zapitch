@@ -16,7 +16,9 @@ public class ChannelDownloads(
     private val work = OneAtATime(scope)
     public val operation: StateFlow<Operation> = work.operation
 
-    public fun start(sources: Set<SourceId>): Unit = work.run { refresh.all(sources) }
+    public fun start(sources: Set<SourceId>) {
+        work.run { refresh.all(sources) }
+    }
 
     /** For when nothing is playing, since a large download could disturb a stream. Without one due, nothing shows. */
     public fun startIfDue(sources: Set<SourceId>) {
@@ -24,4 +26,8 @@ public class ChannelDownloads(
             if (refresh.due(sources).isNotEmpty()) work.run { refresh.stale(sources) }
         }
     }
+
+    /** [startIfDue], after what's already running. */
+    public suspend fun startWhenFree(sources: Set<SourceId>): Unit =
+        work.runWhenFree({ refresh.due(sources).isNotEmpty() }) { refresh.stale(sources) }
 }
