@@ -27,6 +27,8 @@ final class TvBrowser: ObservableObject {
     var onFound: (() -> Void)?
     private let service: Service
     private var browser: NWBrowser?
+    private var retry: Task<Void, Never>?
+    private static let retriesAfter = Duration.seconds(5)
 
     init(_ service: Service) {
         self.service = service
@@ -49,14 +51,26 @@ final class TvBrowser: ObservableObject {
             MainActor.assumeIsolated { self?.use(sorted) }
         }
         browser.stateUpdateHandler = { [weak self] state in
-            let isBlocked = if case .waiting = state { true } else { false }
-            MainActor.assumeIsolated { self?.isBlocked = isBlocked }
+            MainActor.assumeIsolated { self?.follow(state) }
         }
         browser.start(queue: .main)
         self.browser = browser
     }
 
+    private func follow(_ state: NWBrowser.State) {
+        isBlocked = if case .waiting = state { true } else { false }
+        // It never recovers by itself, and this one may look for as long as Zapitch is open.
+        guard case .failed = state, browser != nil else { return }
+        stop()
+        retry = Task { [weak self] in
+            try? await Task.sleep(for: Self.retriesAfter)
+            if !Task.isCancelled { self?.start() }
+        }
+    }
+
     func stop() {
+        retry?.cancel()
+        retry = nil
         browser?.cancel()
         browser = nil
         found = []
