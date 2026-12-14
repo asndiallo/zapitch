@@ -82,7 +82,8 @@ About shows both.
    and publishes a GitHub release with the APK, its checksum and the changelog's section as notes. Git signs the tag
    too when `tag.gpgSign` is set. The release carries the Mac app's zip and its checksum too, and `appcast.xml`,
    which the Mac apps read to offer the update; the notes say how to install it. It refuses to publish without a
-   Mac build of the same commit.
+   Mac build of the same commit. If it stops on the way, run it again: it goes on from what GitHub already has, and
+   publishes only once every file is there, whole. `scripts/check-publish.sh` tests that without publishing anything.
 
 The Mac app is signed with a self-signed certificate rather than Apple's Developer ID, which needs a paid membership.
 Each release must be signed with the same one, so macOS lets the new version read the login the last one saved, and
