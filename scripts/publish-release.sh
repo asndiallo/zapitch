@@ -3,6 +3,7 @@
 # tag on that commit, and a GitHub release with the APK, the Mac app, their checksums, the appcast and the changelog's
 # notes for the version. Run it on main after trying both. Every release carries the Mac app: Mac apps read the latest
 # release's appcast, and without one they'd stop finding updates.
+# If it stops on the way, run it again: it goes on from the tag, the draft and the files that GitHub already has.
 #   --dry-run   checks everything and prints the notes, without tagging or publishing
 set -eu
 cd "$(dirname "$0")/.."
@@ -23,7 +24,9 @@ scripts/check-changelog.sh
 [ -z "$(git status --porcelain)" ] || fail "Commit or remove your changes first."
 git fetch --quiet origin main --tags
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "main differs from GitHub's. Pull first."
-if git rev-parse --quiet --verify "refs/tags/$tag" > /dev/null; then fail "$tag already exists."; fi
+if git rev-parse --quiet --verify "refs/tags/$tag" > /dev/null; then
+    [ "$(git rev-parse "$tag^{commit}")" = "$(git rev-parse HEAD)" ] || fail "$tag is already on another commit."
+fi
 [ -f "$apk" ] || fail "There's no $apk. Run scripts/build-release.sh first."
 [ "$(cat "$out/commit")" = "$(git rev-parse HEAD)" ] || fail "$apk was built from another commit. Build again."
 (cd "$out" && shasum -a 256 -c "zapitch-$version.apk.sha256")
@@ -37,6 +40,16 @@ set -- "$apk" "$apk.sha256" "$mac_zip" "$mac_zip.sha256" "$mac_out/appcast.xml"
 
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
+
+# "none", "draft" or "public". Only GitHub saying there's none counts as that, not a lost connection.
+if draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2> "$notes"); then
+    if [ "$draft" = true ]; then release=draft; else release=public; fi
+elif grep -q "release not found" "$notes"; then
+    release=none
+else
+    fail "Can't ask GitHub about $tag: $(cat "$notes")"
+fi
+[ "$release" != public ] || fail "$tag is already published."
 # The changelog's section for this version, without its heading, so the notes and the changelog never differ.
 awk -v heading="## [$version]" 'index($0, heading) == 1 { found = 1; next } /^## \[/ { if (found) exit } found' \
     CHANGELOG.md > "$notes"
@@ -70,13 +83,30 @@ NOTES
 if [ "$dry_run" = --dry-run ]; then
     echo "Would tag $(git rev-parse --short HEAD) as $tag and publish Zapitch $version with $*, and these notes:"
     cat "$notes"
+    [ "$release" = none ] || echo "A draft of it is on GitHub, and would be finished."
     exit 0
 fi
 
 # Annotated, so it records who released it and when. Git signs it too when tag.gpgSign is set.
-git tag -a "$tag" -m "Zapitch $version"
+git rev-parse --quiet --verify "refs/tags/$tag" > /dev/null || git tag -a "$tag" -m "Zapitch $version"
 git push origin "$tag"
 # A draft first: an immutable release can't take files once it's published.
-gh release create "$tag" "$@" --verify-tag --draft --title "Zapitch $version" --notes-file "$notes"
-gh release edit "$tag" --draft=false
+if [ "$release" = none ]; then
+    gh release create "$tag" --verify-tag --draft --title "Zapitch $version" --notes-file "$notes"
+fi
+
+# Whether the draft has this file, whole.
+has() {
+    digest=$(gh release view "$tag" --json assets --jq ".assets[] | select(.name == \"$(basename "$1")\") | .digest")
+    [ "$digest" = "sha256:$(shasum -a 256 "$1" | cut -d ' ' -f 1)" ]
+}
+for file; do
+    if has "$file"; then continue; fi
+    echo "Uploading $(basename "$file")"
+    # gh sends a file again when the answer is late, and fails if the first one arrived after all. So what counts is
+    # what's there.
+    gh release upload "$tag" "$file" --clobber || true
+    has "$file" || fail "$(basename "$file") didn't arrive. Run this again to go on."
+done
+gh release edit "$tag" --draft=false --notes-file "$notes"
 gh release view "$tag" --json url --jq .url
