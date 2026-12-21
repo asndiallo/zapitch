@@ -83,6 +83,15 @@ internal class SignInViewModelTest : ViewModelTest() {
         }
 
     @Test
+    fun saysWhenAWebPageCameBackInPlaceOfData() =
+        test {
+            world.provider.failure = ProviderException.WebPage()
+            submit("a")
+            advanceUntilIdle()
+            assertEquals(Operation.Failed(UiError.WebPage), viewModel.operation.value)
+        }
+
+    @Test
     fun hidesUnexpectedErrors() =
         test {
             world.provider.failure = IllegalStateException("http://x/s3cret")

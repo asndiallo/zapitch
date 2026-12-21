@@ -126,6 +126,14 @@ class XtreamOnDemandTest {
         }
 
     @Test
+    fun explainsAWebPageInPlaceOfMovieDetails() =
+        runTest {
+            assertFailsWith<ProviderException.WebPage> {
+                providers("<!DOCTYPE html><html><body>Blocked</body></html>").details(account, TitleKind.Movie, 9)
+            }
+        }
+
+    @Test
     fun readsBackdropsAndDirectors() =
         runTest {
             suspend fun details(info: String) = providers("""{"info":{$info}}""").details(account, TitleKind.Movie, 9)

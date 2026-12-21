@@ -30,11 +30,11 @@ internal class ProviderHttp(
                 client.prepareGet(url, configure).execute { response ->
                     if (response.status in rejected) throw ProviderException.InvalidLogin()
                     if (!response.status.isSuccess()) throw ProviderException.Unreachable()
-                    response
-                        .bodyAsChannel()
-                        .asSource()
-                        .buffered()
-                        .use(read)
+                    response.bodyAsChannel().asSource().buffered().use { body ->
+                        // A router or filter blocking the server answers with its own page, and a success status.
+                        if (body.startsLikeWebPage()) throw ProviderException.WebPage()
+                        read(body)
+                    }
                 }
             } catch (_: SerializationException) {
                 throw ProviderException.UnexpectedResponse()

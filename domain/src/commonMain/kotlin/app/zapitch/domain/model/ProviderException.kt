@@ -13,4 +13,7 @@ public sealed class ProviderException(
     public class Unreachable : ProviderException("provider unreachable")
 
     public class UnexpectedResponse : ProviderException("unexpected response")
+
+    /** A web page came back in place of data: usually a router, network filter or captive portal answering for it. */
+    public class WebPage : ProviderException("web page in place of data")
 }

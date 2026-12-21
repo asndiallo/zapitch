@@ -33,5 +33,6 @@ internal val UiError.message: Int
             UiError.InactiveAccount -> R.string.error_inactive
             UiError.Unreachable -> R.string.error_unreachable
             UiError.UnexpectedResponse -> R.string.error_response
+            UiError.WebPage -> R.string.error_web_page
             UiError.Unknown -> R.string.error_unknown
         }
