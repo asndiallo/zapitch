@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-21
+
 ### Fixed
 
 - When a router or network filter blocks your provider and sends its own web page instead, Zapitch says so, rather than
