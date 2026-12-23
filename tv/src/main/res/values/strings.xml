@@ -343,6 +343,7 @@
     <string name="error_inactive">This account isn\'t active.</string>
     <string name="error_unreachable">Couldn\'t reach the provider. Check the address and your connection.</string>
     <string name="error_response">The provider sent a response Zapitch doesn\'t understand.</string>
+    <string name="error_web_page">A web page came back instead of the provider\'s list. Your router or network may be blocking the provider.</string>
     <string name="error_unknown">Something went wrong. Please try again.</string>
     <string name="update_out">Zapitch %1$s is out</string>
     <string name="update">Update</string>

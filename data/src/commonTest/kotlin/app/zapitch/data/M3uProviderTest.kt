@@ -118,9 +118,10 @@ class M3uProviderTest {
     @Test
     fun rejectsPagesAndSingleStreams() =
         runTest {
-            listOf("<html></html>", "", "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nseg1.ts").forEach {
+            listOf("", "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nseg1.ts").forEach {
                 assertFailsWith<ProviderException.UnexpectedResponse>(it) { providers(it).authenticate(account) }
             }
+            assertFailsWith<ProviderException.WebPage> { providers("<html></html>").authenticate(account) }
         }
 
     @Test

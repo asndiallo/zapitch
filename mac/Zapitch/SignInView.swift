@@ -109,6 +109,8 @@ extension UiError {
         case .inactiveAccount: "This account isn't active."
         case .unreachable: "Couldn't reach the provider. Check the address and your connection."
         case .unexpectedResponse: "The provider sent a response Zapitch doesn't understand."
+        case .webPage:
+            "A web page came back instead of the provider's list. Your router or network may be blocking the provider."
         case .unknown: "Something went wrong. Please try again."
         }
     }

@@ -75,8 +75,17 @@ class XtreamProviderTest {
     @Test
     fun reportsUnreadableResponses() =
         runTest {
-            listOf("<html>", "", "[]", "{}").forEach { body ->
+            listOf("", "[]", "{}", "<xml/>").forEach { body ->
                 assertFailsWith<ProviderException.UnexpectedResponse>(body) { source(body).authenticate(account) }
+            }
+        }
+
+    @Test
+    fun explainsAWebPageSentInPlaceOfData() =
+        runTest {
+            // Routers and network filters answer for a blocked server with their own page, and a 200.
+            listOf(BLOCK_PAGE, "\uFEFF\n  <HTML><body>Blocked</body></HTML>", "<html>").forEach { body ->
+                assertFailsWith<ProviderException.WebPage>(body) { source(body).authenticate(account) }
             }
         }
 
@@ -143,5 +152,12 @@ class XtreamProviderTest {
     private companion object {
         const val ACTIVE = """{"user_info":{"auth":1,"status":"Active"}}"""
         const val CATEGORIES = """[{"category_id":10,"category_name":"US| SPORTS"}]"""
+
+        /** The shape of a home router's block page, as one sent it for a provider it called phishing. */
+        const val BLOCK_PAGE = """<!doctype html>
+<html style="height:100%">
+<head><script type="text/javascript">var reason=["phishing"];</script></head>
+<body><iframe src="" id="frame"></iframe></body>
+</html>"""
     }
 }
