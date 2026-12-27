@@ -4,6 +4,7 @@ import app.zapitch.domain.catalog.Schedule
 import app.zapitch.domain.model.CatalogProgramme
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.GuideDownload
+import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.ProviderException
 import app.zapitch.domain.model.SourceId
@@ -371,6 +372,9 @@ internal class GuideTest : ViewModelTest() {
             assertEquals(15, settings.playback.value.whileBrowsing.minutes)
             settings.chooseWhileBrowsing(WhileBrowsing.Off)
             assertEquals(WhileBrowsing.Off, settings.playback.value.whileBrowsing)
+            settings.chooseLivePause(LivePause.Off)
+            settings.nextLivePause()
+            assertEquals(LivePause.Always, settings.playback.value.livePause)
             writer.loadedAt = 0
             downloads.startIfDue(setOf(testSource))
             runCurrent()

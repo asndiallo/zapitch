@@ -75,10 +75,11 @@ final class LivePlayerSession: PlayerSession {
     let playback: LivePlayback
 
     init(container: AppleContainer, profile: Profile, query: ChannelQuery, channel: ChannelKey) {
-        let player = MpvPlayer(.live)
+        let player = MpvPlayer(.live(keep: container.keepStream))
         let screen = container.player(profile: profile, query: query, channel: channel)
         let playback = container.livePlayback(model: screen.model, player: player)
         player.playback = playback
+        player.recording = playback
         model = screen.model
         self.playback = playback
         super.init(

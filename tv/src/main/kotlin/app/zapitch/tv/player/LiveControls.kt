@@ -139,8 +139,7 @@ private fun PauseButtons(
     if (pause.state.rewindable) {
         IconAction(R.drawable.ic_forward_10, stringResource(R.string.forward_10), { pause.onSkip(true, 0) })
     }
-    val behind = pause.kept()?.behindMillis ?: 0
-    if (behind < LivePauseControls.BEHIND_MILLIS) return
+    val kept = pause.kept()?.takeIf { it.isBehind } ?: return
     val live = stringResource(R.string.go_live)
     // It goes once it's pressed, so focus moves to its neighbour first.
     MainAction(R.drawable.ic_live, live, live, {
@@ -148,7 +147,7 @@ private fun PauseButtons(
         pause.onLive()
     })
     Box(Modifier.height(buttonHeight), contentAlignment = Alignment.CenterStart) {
-        Text(stringResource(R.string.behind_live, clock(behind)), color = Color.LightGray, maxLines = 1)
+        Text(stringResource(R.string.behind_live, clock(kept.behindMillis)), color = Color.LightGray, maxLines = 1)
     }
 }
 

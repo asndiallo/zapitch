@@ -1,7 +1,9 @@
 package app.zapitch.core
 
+import app.zapitch.core.player.KeptStream
+import app.zapitch.core.player.KeptStreams
 import app.zapitch.core.player.LivePlayback
-import app.zapitch.core.player.StreamPlayer
+import app.zapitch.core.player.LiveStreamPlayer
 import app.zapitch.core.player.TitlePlayback
 import app.zapitch.core.player.TitlePlayer
 import app.zapitch.core.player.TitleWatch
@@ -54,6 +56,7 @@ public class AppleContainer {
     private val logins = KeychainText(KeychainAccountVault.SERVICE)
     private val guides = KeychainText(KeychainGuideAddresses.SERVICE)
     private val devices = KeychainText(KeychainSecret.DEVICES_SERVICE)
+    private val keptStreams = KeptStreams.ofThisApp()
 
     /** Taken before anything can ask for a login. */
     private val handover = KeychainHandover(listOf(logins, guides, devices), "$folder/handover.json").also { it.take() }
@@ -82,6 +85,13 @@ public class AppleContainer {
 
     /** Lets the version about to replace this one read the logins, and the keys of paired devices. Call it last, just before quitting. */
     public fun handOver(): Unit = handover.leave()
+
+    init {
+        core.scope.launch(io) { keptStreams.clearLeftovers() }
+    }
+
+    /** Where the next live channel is kept, so it can be paused and gone back in. */
+    public fun keepStream(): KeptStream = keptStreams.next()
 
     public fun app(): Screen<AppViewModel> = screen { AppViewModel(core.profiles, core.activeProfile) }
 
@@ -209,11 +219,14 @@ public class AppleContainer {
     /** Plays in [player] what [model] asks for, from the main thread, until [LivePlayback.close]. */
     public fun livePlayback(
         model: PlayerViewModel,
-        player: StreamPlayer,
+        player: LiveStreamPlayer,
     ): LivePlayback =
         LivePlayback(
             player,
             model.state.map { it.stream }.distinctUntilChanged(),
+            core.playbackSettings.settings
+                .map { it.livePause }
+                .distinctUntilChanged(),
             requestStream = model::reload,
             onFailed = model::onFailed,
             scope = MainScope(),

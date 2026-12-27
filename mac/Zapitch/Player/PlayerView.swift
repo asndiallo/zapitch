@@ -10,6 +10,8 @@ struct PlayerView: View {
     @State private var search = SearchField()
     @State private var searching = false
     @State private var found: String?
+    /// The line is being dragged.
+    @State private var dragging = false
     let profile: Profile
 
     init(container: AppleContainer, profile: Profile, live: LiveWatch, session: LivePlayerSession) {
@@ -27,16 +29,19 @@ struct PlayerView: View {
 
     var body: some View {
         let model = session.model
-        Observing(model.state, session.playback.status) { (state: PlayerUiState, status: PlaybackStatus) in
+        let playback = session.playback
+        Observing(model.state, playback.status, playback.pauseState) {
+            (state: PlayerUiState, status: PlaybackStatus, pause: LivePauseState) in
             PlayerFrame(
-                session: session, origin: live.origin.label, status: status, error: state.error, holdsControls: false,
+                session: session, origin: live.origin.label, status: status, error: state.error,
+                holdsControls: pause.paused || dragging,
                 covered: $searching,
                 retry: model.reload, close: live.leave, gone: {}
             ) { picture in
-                HStack(alignment: .bottom, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
                     About(state: state)
-                    Spacer()
-                    Buttons(state: state, session: session, picture: picture, find: find)
+                    LiveTimeline(playback: playback, programme: state.guide.now, held: $dragging)
+                    Buttons(state: state, pause: pause, session: session, picture: picture, find: find)
                 }
             } over: {
                 if searching {
@@ -61,6 +66,8 @@ struct PlayerView: View {
                         label: state.favorite ? "Remove from Favorites" : "Add to Favorites",
                         run: { model.toggleFavorite() })
             )
+            .focusedSceneValue(\.transport, searching || !pause.available ? nil : transport(pause))
+            .onChange(of: pause.paused) { session.keepAwake(!pause.paused) }
             .focusedSceneValue(
                 \.channel,
                 searching
@@ -70,6 +77,14 @@ struct PlayerView: View {
             )
         }
         .tellsSystem(of: session)
+    }
+
+    private func transport(_ pause: LivePauseState) -> TransportActions {
+        let playback = session.playback
+        return TransportActions(
+            paused: pause.paused, playOrPause: { pause.paused ? playback.resume() : playback.pause() },
+            skip: pause.rewindable ? { playback.skip(forward: $0) } : nil,
+            goLive: pause.rewindable ? playback.goLive : nil)
     }
 }
 
@@ -175,12 +190,21 @@ private struct About: View {
 
 private struct Buttons: View {
     let state: PlayerUiState
+    let pause: LivePauseState
     @ObservedObject var session: LivePlayerSession
     @Binding var picture: PictureFit
     let find: () -> Void
 
     var body: some View {
+        let playback = session.playback
         HStack(spacing: 8) {
+            if pause.available {
+                TransportButtons(
+                    paused: pause.paused, playOrPause: { pause.paused ? playback.resume() : playback.pause() },
+                    skip: pause.rewindable ? { playback.skip(forward: $0) } : nil)
+            }
+            GoLiveButton(playback: playback)
+            Spacer()
             Button(action: session.model.previous) { Label("Previous channel", systemImage: "chevron.up") }
                 .help("Previous channel (↑)")
             Button(action: session.model.next) { Label("Next channel", systemImage: "chevron.down") }

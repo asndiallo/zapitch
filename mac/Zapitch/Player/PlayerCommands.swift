@@ -18,13 +18,15 @@ struct ChannelActions {
     let last: (() -> Void)?
 }
 
-/// While a film or an episode plays.
-struct TitleActions {
+/// While what plays can be paused: a film, an episode, or a live channel that's kept.
+struct TransportActions {
     let paused: Bool
     let playOrPause: () -> Void
-    let skip: (_ forward: Bool) -> Void
-    let next: (() -> Void)?
-    let speed: Binding<Float>
+    let skip: ((_ forward: Bool) -> Void)?
+    var next: (() -> Void)?
+    var speed: Binding<Float>?
+    /// From further back in a live channel.
+    var goLive: (() -> Void)?
 }
 
 /// While a channel plays beside the lists.
@@ -39,33 +41,39 @@ extension FocusedValues {
     @Entry var whileBrowsing: Binding<WhileBrowsing>?
     @Entry var player: PlayerActions?
     @Entry var channel: ChannelActions?
-    @Entry var title: TitleActions?
+    @Entry var transport: TransportActions?
+    /// When live TV is kept to be paused.
+    @Entry var livePause: Binding<LivePause>?
 }
 
 /// The Playback menu, whose shortcuts are the player's keys. They do nothing while nothing plays that they're for.
 struct PlayerCommands: Commands {
     @FocusedValue(\.player) private var player
     @FocusedValue(\.channel) private var channel
-    @FocusedValue(\.title) private var title
+    @FocusedValue(\.transport) private var transport
+    @FocusedValue(\.livePause) private var livePause
     @FocusedValue(\.corner) private var corner
     @FocusedValue(\.whileBrowsing) private var whileBrowsing
 
     var body: some Commands {
         CommandMenu("Playback") {
-            Button(title?.paused == true ? "Play" : "Pause") { title?.playOrPause() }
+            Button(transport?.paused == true ? "Play" : "Pause") { transport?.playOrPause() }
                 .keyboardShortcut(.space, modifiers: [])
-                .disabled(title == nil)
-            Button("Back 10 Seconds") { title?.skip(false) }
+                .disabled(transport == nil)
+            Button("Back 10 Seconds") { transport?.skip?(false) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
-                .disabled(title == nil)
-            Button("Forward 10 Seconds") { title?.skip(true) }
+                .disabled(transport?.skip == nil)
+            Button("Forward 10 Seconds") { transport?.skip?(true) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
-                .disabled(title == nil)
-            Button("Next Episode") { title?.next?() }
+                .disabled(transport?.skip == nil)
+            Button("Back to Live") { transport?.goLive?() }
+                .keyboardShortcut("l", modifiers: [])
+                .disabled(transport?.goLive == nil)
+            Button("Next Episode") { transport?.next?() }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
-                .disabled(title?.next == nil)
-            SpeedPicker(speed: title?.speed ?? .constant(PlaybackSpeed.shared.NORMAL))
-                .disabled(title == nil)
+                .disabled(transport?.next == nil)
+            SpeedPicker(speed: transport?.speed ?? .constant(PlaybackSpeed.shared.NORMAL))
+                .disabled(transport?.speed == nil)
             Divider()
             Button("Previous Channel") { channel?.previous() }
                 .keyboardShortcut(.upArrow, modifiers: [])
@@ -97,6 +105,8 @@ struct PlayerCommands: Commands {
             Button("Stop") { corner?.stop() }
                 .keyboardShortcut(".", modifiers: .command)
                 .disabled(corner == nil)
+            LivePausePicker(livePause: livePause ?? .constant(.always))
+                .disabled(livePause == nil)
             Picker("Keep Playing While Browsing", selection: whileBrowsing ?? .constant(.fiveMinutes)) {
                 ForEach(WhileBrowsing.allCases, id: \.self) { kept in
                     if kept == .off { Text("Off").tag(kept) } else { Text("\(kept.minutes) minutes").tag(kept) }

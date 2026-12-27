@@ -1,6 +1,8 @@
 package app.zapitch.core.player
 
+import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.StreamLocation
+import app.zapitch.domain.playback.KeptLive
 import app.zapitch.domain.playback.LivePauseState
 import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.domain.playback.PlaybackStatus
@@ -22,8 +24,18 @@ class LivePlaybackTest {
     private var requests = 0
     private val failures = mutableListOf<PlaybackFailure>()
 
+    private val livePause = MutableStateFlow(LivePause.Off)
+
     private fun TestScope.playback(): LivePlayback =
-        LivePlayback(player, streams, { requests++ }, { failures += it }, backgroundScope, testTimeSource).also {
+        LivePlayback(
+            player,
+            streams,
+            livePause,
+            { requests++ },
+            { failures += it },
+            backgroundScope,
+            testTimeSource,
+        ).also {
             player.playback = it
             runCurrent()
             player.calls.clear()
@@ -174,7 +186,7 @@ class LivePlaybackTest {
         }
 
     @Test
-    fun liveTvIsNotPausedUntilItCanBeKept() =
+    fun liveTvIsNotPausedWhenNothingIsKept() =
         runTest {
             val playback = playback()
             streams.value = request(1, "a")
@@ -259,13 +271,138 @@ class LivePlaybackTest {
             assertEquals(1, requests)
         }
 
+    /** A channel that's kept from the start, and plays. */
+    private fun TestScope.kept(): LivePlayback {
+        livePause.value = LivePause.Always
+        val playback = playback()
+        streams.value = request(1, "a")
+        runCurrent()
+        playback.keptReady(1)
+        player.kept = KeptLive(oldestMillis = 0, positionMillis = 57_000, newestMillis = 60_000)
+        advanceTimeBy(501)
+        return playback
+    }
+
+    @Test
+    fun aKeptChannelPlaysFromWhatTheRecorderKeeps() =
+        runTest {
+            val playback = kept()
+            assertEquals(listOf("record a", "resume", "kept from live"), player.calls)
+            assertEquals(LivePauseState(available = true, rewindable = true), playback.pauseState.value)
+            assertEquals(57_000, playback.kept.value?.positionMillis)
+        }
+
+    @Test
+    fun severalPressesBackAreOneJump() =
+        runTest {
+            val playback = kept()
+            player.calls.clear()
+            repeat(3) { playback.skip(forward = false) }
+            assertEquals(27_000, playback.kept.value?.positionMillis, "shown at once")
+            assertEquals(emptyList(), player.calls)
+            advanceTimeBy(401)
+            assertEquals(listOf("kept from 27000"), player.calls)
+            repeat(9) { playback.skip(forward = false) }
+            assertEquals(0, playback.kept.value?.positionMillis, "never before what's kept")
+        }
+
+    @Test
+    fun liveTakesBackAJumpThatHasNotStarted() =
+        runTest {
+            val playback = kept()
+            player.calls.clear()
+            playback.skip(forward = false)
+            playback.goLive()
+            advanceTimeBy(1_000)
+            assertEquals(listOf("kept from live", "resume"), player.calls)
+        }
+
+    @Test
+    fun pausedForLongerThanIsKeptItCarriesOnFromTheOldest() =
+        runTest {
+            val playback = kept()
+            playback.pause()
+            player.kept = KeptLive(oldestMillis = 90_000, positionMillis = 57_000, newestMillis = 1_890_000)
+            advanceTimeBy(501)
+            assertEquals(90_000, playback.kept.value?.positionMillis)
+            player.calls.clear()
+            playback.resume()
+            assertEquals(listOf("kept from 90000", "resume"), player.calls)
+        }
+
+    @Test
+    fun whatCannotBeKeptIsPlayedDirectly() =
+        runTest {
+            livePause.value = LivePause.Always
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.notRecordable(1)
+            assertEquals(listOf("record a", "close recorder", "open a"), player.calls)
+            assertEquals(LivePauseState(), playback.pauseState.value)
+        }
+
+    @Test
+    fun aRecorderRefusedAsTheLastStreamLetGoAsksAgain() =
+        runTest {
+            livePause.value = LivePause.Always
+            val playback = playback()
+            playback.letGo()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.recordingFailed(1, httpStatus = 458)
+            advanceTimeBy(301)
+            playback.keptReady(1)
+            assertEquals(listOf("record a", "record a", "resume", "kept from live"), player.calls)
+            assertEquals(emptyList(), failures)
+        }
+
+    @Test
+    fun aDroppedRecordingIsAskedForAgain() =
+        runTest {
+            val playback = kept()
+            playback.recordingFailed(1, httpStatus = null)
+            assertEquals(PlaybackStatus.Reconnecting(1), playback.status.value)
+            runCurrent()
+            assertEquals(null, playback.kept.value)
+            advanceTimeBy(1_001)
+            assertEquals(1, requests)
+        }
+
+    @Test
+    fun keptOnlyWhenPausedItRecordsFromThePauseToGoingLive() =
+        runTest {
+            livePause.value = LivePause.WhenPaused
+            val playback = playback()
+            streams.value = request(1, "a")
+            runCurrent()
+            playback.pause()
+            playback.keptReady(1)
+            playback.goLive()
+            assertEquals(
+                listOf("open a", "record a", "pause", "kept from live", "close recorder", "open a"),
+                player.calls,
+            )
+        }
+
+    @Test
+    fun changingTheSettingAsksForTheStreamAgain() =
+        runTest {
+            kept()
+            assertEquals(0, requests)
+            livePause.value = LivePause.Off
+            runCurrent()
+            assertEquals(1, requests)
+        }
+
     private fun request(
         number: Int,
         url: String,
     ) = StreamRequest(number, StreamLocation(url))
 
     /** Opens what it's asked at once, as when nothing plays, unless [opensAtOnce] is off. */
-    private class FakePlayer : StreamPlayer {
+    private class FakePlayer : LiveStreamPlayer {
+        override var kept: KeptLive? = null
         val calls = mutableListOf<String>()
         var playback: LivePlayback? = null
         var opensAtOnce = true
@@ -276,6 +413,22 @@ class LivePlaybackTest {
         ) {
             calls += "open ${location.url}"
             if (opensAtOnce) playback?.opening()
+        }
+
+        override fun record(
+            location: StreamLocation,
+            recording: Long,
+        ) {
+            calls += "record ${location.url}"
+            if (opensAtOnce) playback?.opening()
+        }
+
+        override fun playKept(fromMillis: Long?) {
+            calls += "kept from ${fromMillis ?: "live"}"
+        }
+
+        override fun closeRecorder() {
+            calls += "close recorder"
         }
 
         override fun resume() {

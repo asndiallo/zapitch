@@ -39,8 +39,8 @@ struct TitlePlayerView: View {
                 }
             }
             .focusedSceneValue(
-                \.title,
-                TitleActions(
+                \.transport,
+                TransportActions(
                     paused: paused, playOrPause: { paused ? playback.resume() : playback.pause() },
                     skip: { playback.skip(forward: $0) }, next: state.next == nil ? nil : playback.playNext,
                     speed: $session.speed)
@@ -146,24 +146,9 @@ private struct Buttons: View {
     var body: some View {
         let playback = session.playback
         HStack(spacing: 8) {
-            Button {
-                playback.skip(forward: false)
-            } label: {
-                Label("Back 10 seconds", systemImage: "gobackward.10")
-            }
-            .help("Back 10 seconds (←)")
-            Button {
-                if paused { playback.resume() } else { playback.pause() }
-            } label: {
-                Label(paused ? "Play" : "Pause", systemImage: paused ? "play.fill" : "pause.fill").frame(width: 24)
-            }
-            .help(paused ? "Play (Space)" : "Pause (Space)")
-            Button {
-                playback.skip(forward: true)
-            } label: {
-                Label("Forward 10 seconds", systemImage: "goforward.10")
-            }
-            .help("Forward 10 seconds (→)")
+            TransportButtons(
+                paused: paused, playOrPause: { paused ? playback.resume() : playback.pause() },
+                skip: { playback.skip(forward: $0) })
             if let next = state.next {
                 Button(action: playback.playNext) { Label("Next episode", systemImage: "forward.end.fill") }
                     .help("Next episode: \(next.label)")

@@ -44,12 +44,7 @@ final class TitleFile: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private(set) var seekable = false
 
     init(url: URL, userAgent: String, referrer: String?) {
-        var request = URLRequest(url: url)
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        if let referrer { request.setValue(referrer, forHTTPHeaderField: "Referer") }
-        // Ranges are of the file as it is.
-        request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-        self.request = request
+        request = URLRequest(stream: url, userAgent: userAgent, referrer: referrer)
         super.init()
     }
 
