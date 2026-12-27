@@ -40,8 +40,12 @@ public class SettingsViewModel(
     }
 
     public fun nextWhileBrowsing() {
-        val current = playback.value
-        store.update(current.copy(whileBrowsing = WhileBrowsing.entries.after(current.whileBrowsing)))
+        chooseWhileBrowsing(WhileBrowsing.entries.after(playback.value.whileBrowsing))
+    }
+
+    /** For a menu that lists them all, as on a Mac. */
+    public fun chooseWhileBrowsing(kept: WhileBrowsing) {
+        store.update(playback.value.copy(whileBrowsing = kept))
     }
 
     public fun nextPicture(): Unit = choosePicture(pictures.after(playback.value.picture))

@@ -9,6 +9,7 @@ struct StationRows<Actions: View>: View {
     let toggleFavorite: (Station) -> Void
     let play: (Station) -> Void
     @ViewBuilder let actions: (Station) -> Actions
+    @Environment(\.coveredBelow) private var coveredBelow
 
     var body: some View {
         GeometryReader { space in
@@ -30,7 +31,7 @@ struct StationRows<Actions: View>: View {
                         }
                     }
                     .padding(3)
-                    .padding(.bottom, 17)
+                    .padding(.bottom, 17 + coveredBelow)
                 }
                 .arrowKeys(through: stations.map(\.station.id), from: chosen, down: 1) { id in
                     chosen = id

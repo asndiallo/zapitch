@@ -2,7 +2,6 @@ import SwiftUI
 import ZapitchCore
 
 /// What every player looks like: the picture, what's wrong with it, and controls that show while the mouse moves.
-/// Closing it ends [session].
 struct PlayerFrame<Controls: View, Over: View>: View {
     @ObservedObject var session: PlayerSession
     /// Where closing goes.
@@ -15,6 +14,8 @@ struct PlayerFrame<Controls: View, Over: View>: View {
     @Binding var covered: Bool
     let retry: () -> Void
     let close: () -> Void
+    /// Left, or its window closed.
+    let gone: () -> Void
     @ViewBuilder let controls: (Binding<PictureFit>) -> Controls
     /// Shown whether or not the controls are.
     @ViewBuilder let over: Over
@@ -69,8 +70,7 @@ struct PlayerFrame<Controls: View, Over: View>: View {
             }
         }
         .onDisappear {
-            // Left, or its window closed.
-            session.end()
+            gone()
             if let escape { NSEvent.removeMonitor(escape) }
             escape = nil
             // Only while watching: the lists are in an ordinary window.

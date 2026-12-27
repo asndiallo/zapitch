@@ -4,10 +4,11 @@ import ZapitchCore
 /// Country, then category, then channel, as on the TV.
 struct LiveTvView: View {
     @ObservedObject var place: LivePlace
+    let live: LiveWatch
     let play: (ChannelQuery, Station) -> Void
 
     var body: some View {
-        Group {
+        BesideLists(live: live) {
             if place.search.text.isEmpty {
                 ChannelLists(place: place, play: play)
             } else {

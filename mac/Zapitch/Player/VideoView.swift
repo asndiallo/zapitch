@@ -2,24 +2,42 @@ import AppKit
 import SwiftUI
 
 /// Shows what [player] draws, at the screen's resolution. It tells [moved] when the mouse moves over it, and
-/// [doubleClicked] when it's double-clicked.
+/// [doubleClicked] when it's double-clicked. The player has one picture, which goes to the place that showed it last.
 struct VideoView: NSViewRepresentable {
     let player: MpvPlayer
     let moved: () -> Void
     let doubleClicked: () -> Void
 
-    func makeNSView(context: Context) -> LayerView {
-        LayerView(videoLayer: player.layer) { [weak player] in player?.resized() }
+    func makeNSView(context: Context) -> NSView {
+        let place = NSView()
+        let picture = player.view
+        picture.frame = place.bounds
+        picture.autoresizingMask = [.width, .height]
+        if picture.superview != nil { player.moved() }
+        place.addSubview(picture)
+        return place
     }
 
-    func updateNSView(_ view: LayerView, context: Context) {
-        view.moved = moved
-        view.doubleClicked = doubleClicked
+    func updateNSView(_ place: NSView, context: Context) {
+        // One on its way out no longer has it.
+        guard player.view.superview === place else { return }
+        player.view.moved = moved
+        player.view.doubleClicked = doubleClicked
     }
 
     final class LayerView: NSView {
         private let videoLayer: MetalLayer
         private let resized: () -> Void
+        /// Covers the picture. Made transparent instead, the layer would hold up what mpv draws next.
+        private let cover = CALayer()
+        var covered = false {
+            didSet {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                cover.isHidden = !covered
+                CATransaction.commit()
+            }
+        }
         var moved: () -> Void = {}
         var doubleClicked: () -> Void = {}
 
@@ -29,6 +47,9 @@ struct VideoView: NSViewRepresentable {
             super.init(frame: .zero)
             layer = videoLayer
             wantsLayer = true
+            cover.backgroundColor = .black
+            cover.isHidden = true
+            videoLayer.addSublayer(cover)
             addTrackingArea(
                 NSTrackingArea(
                     rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
@@ -61,8 +82,13 @@ struct VideoView: NSViewRepresentable {
             let scale = window?.backingScaleFactor ?? 2
             videoLayer.contentsScale = scale
             videoLayer.frame = bounds
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            cover.frame = bounds
+            CATransaction.commit()
             let size = CGSize(width: bounds.width * scale, height: bounds.height * scale)
-            guard size != videoLayer.drawableSize else { return }
+            // It has none for a moment while it moves from one place to another.
+            guard size != videoLayer.drawableSize, size.width > 1, size.height > 1 else { return }
             videoLayer.drawableSize = size
             resized()
         }

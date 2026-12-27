@@ -8,6 +8,7 @@ import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.ProviderException
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Station
+import app.zapitch.domain.model.WhileBrowsing
 import app.zapitch.domain.port.GuideWriter
 import app.zapitch.domain.usecase.LargeWork
 import app.zapitch.domain.usecase.RefreshGuide
@@ -368,6 +369,8 @@ internal class GuideTest : ViewModelTest() {
             assertEquals(GuideDownload.WhenAsked, settings.playback.value.guideDownload)
             settings.nextWhileBrowsing()
             assertEquals(15, settings.playback.value.whileBrowsing.minutes)
+            settings.chooseWhileBrowsing(WhileBrowsing.Off)
+            assertEquals(WhileBrowsing.Off, settings.playback.value.whileBrowsing)
             writer.loadedAt = 0
             downloads.startIfDue(setOf(testSource))
             runCurrent()

@@ -47,8 +47,9 @@ only classes that name concrete implementations.
   screens, so the picture shrinks beside Live TV's lists and comes back on the same connection, with what's kept to go
   back in. Only one visit plays: opening anything else, another place, or leaving the app ends it, and so do some
   minutes without a press, since downloads wait until nothing plays. Moving through the lists reads the guide and never
-  opens a stream.
-- **The Mac app has one window**, so one player: there's no New Window and no tabs. Leaving the player or closing the
+  opens a stream. `LiveWatch` does the same on the Mac, where the player's one view moves from place to place, and the
+  minutes count from the last use of the Mac in any app.
+- **The Mac app has one window**, so one player: there's no New Window and no tabs. Leaving a film or closing the
   window ends it at once, since SwiftUI keeps a closed window's views.
 - **On the Mac, films are read by `TitleFile`, not by mpv.** To seek, mpv's own reader opens a second connection before
   closing the first, which a provider that allows one refuses. `TitleFile` keeps to one, in a fixed 6 MB block that
