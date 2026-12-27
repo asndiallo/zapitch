@@ -117,8 +117,9 @@ private struct TitleLists: View {
         var asked = false
         Task {
             // Shown before there was anything to choose, the groups above may have been given it.
-            await takeKeyboard(has: { area != nil && (asked || area != .groups) }) {
-                guard !place.search.isTyping else { return }
+            await takeKeyboard(
+                unless: { place.search.isTyping }, has: { area != nil && (asked || area != .groups) }
+            ) {
                 asked = true
                 if place.chosen == nil {
                     place.chosen = place.browser.model.state.value.titles.first.map { TitleId($0.key) }

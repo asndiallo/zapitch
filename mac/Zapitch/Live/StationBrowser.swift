@@ -10,6 +10,7 @@ struct StationBrowser: View {
     let play: (Station) -> Void
 
     @State private var listed = ListedStations()
+    @Environment(\.coveredBelow) private var coveredBelow
 
     private static let tileWidth: CGFloat = 190
     private static let gap: CGFloat = 14
@@ -45,7 +46,7 @@ struct StationBrowser: View {
                         }
                     }
                     .padding(3)
-                    .padding(.bottom, 17)
+                    .padding(.bottom, 17 + coveredBelow)
                 }
                 .arrowKeys(
                     through: all.map(\.id), from: chosen, across: tiles ? 1 : 0, down: columns

@@ -26,7 +26,16 @@ struct TitleActions {
     let next: (() -> Void)?
 }
 
+/// While a channel plays beside the lists.
+struct CornerActions {
+    let grow: () -> Void
+    let stop: () -> Void
+}
+
 extension FocusedValues {
+    @Entry var corner: CornerActions?
+    /// How long a channel plays on beside the lists.
+    @Entry var whileBrowsing: Binding<WhileBrowsing>?
     @Entry var player: PlayerActions?
     @Entry var channel: ChannelActions?
     @Entry var title: TitleActions?
@@ -37,6 +46,8 @@ struct PlayerCommands: Commands {
     @FocusedValue(\.player) private var player
     @FocusedValue(\.channel) private var channel
     @FocusedValue(\.title) private var title
+    @FocusedValue(\.corner) private var corner
+    @FocusedValue(\.whileBrowsing) private var whileBrowsing
 
     var body: some Commands {
         CommandMenu("Playback") {
@@ -77,6 +88,18 @@ struct PlayerCommands: Commands {
             Button("Leave the Player") { player?.leave() }
                 .keyboardShortcut("[", modifiers: .command)
                 .disabled(player == nil)
+            Button("Back to Full Size") { corner?.grow() }
+                .keyboardShortcut("]", modifiers: .command)
+                .disabled(corner == nil)
+            Button("Stop") { corner?.stop() }
+                .keyboardShortcut(".", modifiers: .command)
+                .disabled(corner == nil)
+            Picker("Keep Playing While Browsing", selection: whileBrowsing ?? .constant(.fiveMinutes)) {
+                ForEach(WhileBrowsing.allCases, id: \.self) { kept in
+                    if kept == .off { Text("Off").tag(kept) } else { Text("\(kept.minutes) minutes").tag(kept) }
+                }
+            }
+            .disabled(whileBrowsing == nil)
         }
     }
 }

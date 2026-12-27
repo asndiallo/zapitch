@@ -22,7 +22,7 @@ struct TitlePlayerView: View {
             PlayerFrame(
                 session: session, origin: "Back", status: status, error: state.error, holdsControls: paused || seeking,
                 covered: .constant(false),
-                retry: session.model.reload, close: close
+                retry: session.model.reload, close: close, gone: session.end
             ) { picture in
                 VStack(alignment: .leading, spacing: 14) {
                     About(state: state)

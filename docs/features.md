@@ -102,6 +102,7 @@ The menus show them too.
 | <kbd>⇧⌘L</kbd> | Channels as a list or as tiles |
 | <kbd>⌘R</kbd> | Refresh channels and guide |
 | <kbd>⌘[</kbd> or <kbd>Esc</kbd> | Back |
+| <kbd>⌘]</kbd>, <kbd>⌘.</kbd> | Full size again, or stop, for the channel that plays on beside the lists |
 
 In the player:
 

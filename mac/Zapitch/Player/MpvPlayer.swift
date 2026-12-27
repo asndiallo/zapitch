@@ -9,6 +9,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     enum Content { case live, titles }
 
     let layer = MetalLayer()
+    private(set) lazy var view = VideoView.LayerView(videoLayer: layer) { [weak self] in self?.resized() }
 
     /// False from opening a stream until its first picture, so the last channel's isn't shown meanwhile.
     @Published private(set) var showsPicture = false
@@ -38,6 +39,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     private var paused = false
 
     private var settle: Task<Void, Never>?
+    private var reveal: Task<Void, Never>?
 
     /// Whether the shape was last given the other way, to have mpv read the layer's size again.
     private var nudged = false
@@ -144,14 +146,33 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
 
     /// The video's place changed size. MPVKit's Metal context reads the size only when mpv sets up the video, which a
     /// new aspect setting makes it do; the one given is the video's own, so nothing else changes. Done once the size has
-    /// settled, as during a resize it changes on every frame.
+    /// settled, as during a resize it changes on every frame. A move changes it once, and someone is waiting.
     func resized() {
         settle?.cancel()
         settle = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await Task.sleep(for: .milliseconds(self?.view.covered == true ? 20 : 150))
             guard !Task.isCancelled, let self, self.showsPicture else { return }
             self.nudged.toggle()
             self.setAspect()
+        }
+    }
+
+    /// The video goes to another place, of another size. It's covered until mpv draws at that size, as meanwhile it draws
+    /// at the last one in a corner. mpv says when, but it's never waited for long.
+    func moved() {
+        guard showsPicture else { return }
+        view.covered = true
+        reveal?.cancel()
+        reveal = Task { [weak self] in
+            for _ in 0..<30 {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !Task.isCancelled, let self else { return }
+                if self.string("osd-width") == String(Int(self.layer.drawableSize.width)) { break }
+            }
+            // For the first picture of that size.
+            try? await Task.sleep(for: .milliseconds(50))
+            guard !Task.isCancelled else { return }
+            self?.view.covered = false
         }
     }
 

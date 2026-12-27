@@ -30,7 +30,7 @@ public enum class Buffering { Fast, Balanced, Stable }
 public enum class LivePause { Always, WhenPaused, Off }
 
 /**
- * How long a channel plays on beside the lists of Live TV without a press. It ends by itself because it holds the
+ * How long a channel plays on beside the lists of Live TV without a press, on a Mac in any app. It ends by itself because it holds the
  * provider's one connection, and channels and guides are only downloaded once nothing plays.
  */
 public enum class WhileBrowsing(

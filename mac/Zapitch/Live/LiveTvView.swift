@@ -4,10 +4,11 @@ import ZapitchCore
 /// Country, then category, then channel, as on the TV.
 struct LiveTvView: View {
     @ObservedObject var place: LivePlace
+    let live: LiveWatch
     let play: (ChannelQuery, Station) -> Void
 
     var body: some View {
-        Group {
+        BesideLists(live: live) {
             if place.search.text.isEmpty {
                 ChannelLists(place: place, play: play)
             } else {
@@ -133,8 +134,9 @@ private struct ChannelLists: View {
         var asked = false
         Task {
             // Shown before there was anything to choose, the countries above may have been given it.
-            await takeKeyboard(has: { area != nil && (asked || area != .countries) }) {
-                guard !place.search.isTyping else { return }
+            await takeKeyboard(
+                unless: { place.search.isTyping }, has: { area != nil && (asked || area != .countries) }
+            ) {
                 asked = true
                 if place.chosen == nil { place.chosen = model.state.value.stations.first?.station.id }
                 area = .channels

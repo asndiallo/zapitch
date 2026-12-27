@@ -23,7 +23,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Going back from a channel to Live TV keeps it playing beside the lists, on the same connection. OK on it opens it full
   screen again, OK on another switches to that one, and there's a button to stop it. It stops by itself after 5 minutes
   without a press. Settings > Playback > Keep watching while browsing makes that 15 or 30 minutes, or turns it off.
-- Stopping on a channel shows what's on now, what it's about and what comes next. The list shows how far along each
+- On a Mac, the channel plays on beside the lists too, or over their corner in a narrow window, with a click or ⌘] for full
+  size and ⌘. to stop it. It stops once nobody has used the Mac, in any app, for as long as Playback > Keep Playing While
+  Browsing says.
+- On the TV, stopping on a channel shows what's on now, what it's about and what comes next. The list shows how far along each
   programme is, and the qualities have moved beside it.
 
 ### Players

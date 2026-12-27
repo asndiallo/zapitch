@@ -3,27 +3,20 @@ import ZapitchCore
 
 /// Live TV from one channel, zapping through the list it was chosen from. The controls show while the mouse moves.
 struct PlayerView: View {
-    @StateObject private var session: LivePlayerSession
+    @ObservedObject var live: LiveWatch
+    @ObservedObject var session: LivePlayerSession
     /// A search of every channel, over the picture that goes on playing.
     @StateObject private var finder: Held<ChannelSearchViewModel>
     @State private var search = SearchField()
     @State private var searching = false
     @State private var found: String?
     let profile: Profile
-    /// The place it goes back to.
-    let origin: Place
-    let close: () -> Void
 
-    init(
-        container: AppleContainer, profile: Profile, query: ChannelQuery, channel: ChannelKey, origin: Place,
-        close: @escaping () -> Void
-    ) {
+    init(container: AppleContainer, profile: Profile, live: LiveWatch, session: LivePlayerSession) {
         self.profile = profile
-        self.origin = origin
-        _session = StateObject(
-            wrappedValue: LivePlayerSession(container: container, profile: profile, query: query, channel: channel))
+        self.live = live
+        self.session = session
         _finder = StateObject(wrappedValue: Held(container.channelSearch(profile: profile)))
-        self.close = close
     }
 
     /// Starts anew each time, as the channel looked for last time has been played.
@@ -34,12 +27,11 @@ struct PlayerView: View {
 
     var body: some View {
         let model = session.model
-        Observing(model.state, session.playback.status, session.playback.pauseState) {
-            (state: PlayerUiState, status: PlaybackStatus, pause: LivePauseState) in
+        Observing(model.state, session.playback.status) { (state: PlayerUiState, status: PlaybackStatus) in
             PlayerFrame(
-                session: session, origin: origin.label, status: status, error: state.error, holdsControls: false,
+                session: session, origin: live.origin.label, status: status, error: state.error, holdsControls: false,
                 covered: $searching,
-                retry: model.reload, close: close
+                retry: model.reload, close: live.leave, gone: {}
             ) { picture in
                 HStack(alignment: .bottom, spacing: 16) {
                     About(state: state)
@@ -58,7 +50,7 @@ struct PlayerView: View {
             }
             // Zapping can have led to another source than it started with.
             .onChange(of: state.channel.map { !profile.has(source: $0.key.source) } ?? false) { _, gone in
-                if gone { close() }
+                if gone { live.stop() }
             }
             .finds(searching ? nil : FindAction(label: "Search Channels", run: find))
             .focusedSceneValue(
@@ -76,10 +68,22 @@ struct PlayerView: View {
                     : ChannelActions(
                         previous: model.previous, next: model.next, last: state.last == nil ? nil : model.backToLast)
             )
-            .task(id: NowPlayingInfo(state: state, pause: pause)) {
+        }
+        .tellsSystem(of: session)
+    }
+}
+
+extension View {
+    /// Keeps what the system shows of [session] up to date.
+    func tellsSystem(of session: LivePlayerSession) -> some View {
+        background {
+            Observing(session.model.state, session.playback.pauseState) {
+                (state: PlayerUiState, pause: LivePauseState) in
                 let info = NowPlayingInfo(state: state, pause: pause)
-                session.nowPlaying.show(
-                    title: info.title, subtitle: info.subtitle, canPause: info.canPause, paused: info.paused)
+                Color.clear.task(id: info) {
+                    session.nowPlaying.show(
+                        title: info.title, subtitle: info.subtitle, canPause: info.canPause, paused: info.paused)
+                }
             }
         }
     }
