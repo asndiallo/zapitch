@@ -20,7 +20,7 @@ struct CategoryList<Category, Key: Hashable>: View {
                             choose(category)
                         } label: {
                             Text(name(category))
-                                .fontWeight(isChosen ? .semibold : .regular)
+                                .font(isChosen ? .strong : .plain)
                                 .foregroundStyle(isChosen ? .chalk : .softChalk)
                                 .lineLimit(1)
                                 .padding(.horizontal, 14)

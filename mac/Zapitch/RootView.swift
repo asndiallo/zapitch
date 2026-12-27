@@ -119,7 +119,7 @@ private struct ProfilePicker: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            Text("Who's watching?").font(.largeTitle)
+            Text("Who's watching?").font(.playing)
             HStack(spacing: 16) {
                 ForEach(profiles, id: \.id) { profile in
                     Button {
@@ -127,7 +127,7 @@ private struct ProfilePicker: View {
                     } label: {
                         VStack(spacing: 10) {
                             ProfileBadge(profile: profile, side: 72)
-                            Text(profile.name).font(.title3)
+                            Text(profile.name).font(.lead)
                         }
                         .padding(16)
                         .contentShape(.rect)

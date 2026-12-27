@@ -47,6 +47,7 @@ extension View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.pitch)
             .foregroundStyle(.chalk)
+            .font(.plain)
             .tint(.lime)
             .preferredColorScheme(.dark)
     }
@@ -58,7 +59,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .fontWeight(.semibold)
+            .font(.strong)
             .foregroundStyle(.deepGreen)
             .padding(.horizontal, 16)
             .padding(.vertical, 7)

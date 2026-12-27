@@ -19,7 +19,7 @@ struct MakeBackupView: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Text("Make a Backup").font(.title2.weight(.semibold))
+            Text("Make a Backup").font(.question)
             Spacer(minLength: 0)
             switch step {
             case .making:

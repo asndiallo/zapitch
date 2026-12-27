@@ -9,7 +9,7 @@ struct ProfileBadge: View {
 
     var body: some View {
         Text(name.prefix(1).uppercased())
-            .font(.system(size: side / 2, weight: .semibold))
+            .font(.letter(side / 2))
             .foregroundStyle(.deepGreen)
             .frame(width: side, height: side)
             .background(Color(color), in: .circle)

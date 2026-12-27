@@ -22,7 +22,7 @@ struct PinView: View {
         Observing(prompt.state) { state in
             VStack(spacing: 20) {
                 ProfileBadge(profile: held.unlocking.profile, side: 72)
-                Text("PIN for \(held.unlocking.profile.name)").font(.title2)
+                Text("PIN for \(held.unlocking.profile.name)").font(.question)
                 if state.recovering {
                     Text("The password of one of this profile's sources unlocks it.").foregroundStyle(.softChalk)
                     SecureField("Provider password", text: $password)

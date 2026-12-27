@@ -18,7 +18,7 @@ struct StationRow: View {
                 HStack(spacing: 14) {
                     PlayableLogo(address: item.station.preferred.logoUrl, side: 44, pointed: pointed)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(name).font(.system(size: 15, weight: .semibold))
+                        Text(name).font(.name)
                         if let now = item.now {
                             Text(now.title).foregroundStyle(.softChalk)
                         }
@@ -62,7 +62,7 @@ struct StationRow: View {
             }
             if let qualities = item.qualities { Text(qualities).lineLimit(1) }
         }
-        .font(.system(size: 13, weight: .semibold))
+        .font(.strong)
         .foregroundStyle(.softChalk)
         .frame(width: 140, alignment: .trailing)
     }

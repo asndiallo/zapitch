@@ -18,7 +18,7 @@ struct SyncView: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Text("Sync with Your TV").font(.title2.weight(.semibold))
+            Text("Sync with Your TV").font(.question)
             Spacer(minLength: 0)
             if syncing.tvs.isEmpty || isAdding {
                 PairView(syncing: syncing) { isAdding = false }
@@ -40,10 +40,10 @@ struct SyncView: View {
             HStack(spacing: 12) {
                 Image(systemName: "tv").foregroundStyle(.softChalk)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(tv.name).fontWeight(.semibold)
+                    Text(tv.name).font(.strong)
                     // How long ago it was goes on changing while this is open.
                     TimelineView(.periodic(from: .now, by: 10)) { _ in
-                        status(of: tv).font(.callout).foregroundStyle(.softChalk)
+                        status(of: tv).font(.small).foregroundStyle(.softChalk)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

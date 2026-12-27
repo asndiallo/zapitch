@@ -30,6 +30,11 @@ targets:
     platform: macOS
     sources:
       - Zapitch
+      # The TV app's font and its license, rather than a second copy.
+      - path: ../tv/src/main/res/font/archivo.ttf
+        buildPhase: resources
+      - path: ../tv/src/main/assets/licenses/archivo-ofl.txt
+        buildPhase: resources
     dependencies:
       - package: MPVKit
       - package: Sparkle

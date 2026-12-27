@@ -117,7 +117,7 @@ struct StatusView: View {
 
     private func failed(_ message: Text) -> some View {
         VStack(spacing: 12) {
-            message.font(.title3).multilineTextAlignment(.center)
+            message.font(.lead).multilineTextAlignment(.center)
             Button("Try again", action: retry).buttonStyle(.borderedProminent)
         }
         .padding(24)

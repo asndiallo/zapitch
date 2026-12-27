@@ -14,26 +14,16 @@ struct HomeView: View {
     @State private var myList = ListedTitles()
     @State private var newest = ListedTitles()
 
+    @State private var pointing: Task<Void, Never>?
+
     private static let tileWidth: CGFloat = 220
+    private static let restsAfter = Duration.milliseconds(250)
 
     var body: some View {
         Observing(model.state) { state in
-            ScrollViewReader { page in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        ForEach(state.rows, id: \.self) { cards($0, state).id($0) }
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                // Against the toolbar, it would scroll on beneath it and its title.
-                .padding(.top, 1)
-                .onChange(of: row) { _, row in
-                    guard let row else { return }
-                    place.last = row
-                    withAnimation { page.scrollTo(row) }
-                }
+            VStack(spacing: 0) {
+                if let about = state.featured(place.shown) { top(about) }
+                rows(state)
             }
             .overlay { if state.loaded && state.rows.isEmpty { welcome } }
             .focusedSceneValue(\.keep, keep(state))
@@ -44,6 +34,70 @@ struct HomeView: View {
         .navigationTitle("Home")
         // Back from a page or the player, it's on what was opened.
         .task { await takeKeyboard(has: { row != nil }, ask: start) }
+    }
+
+    // MARK: The top
+
+    private func top(_ about: Featured) -> some View {
+        Observing(model.look) { look in
+            let title = about.title.map(TitleId.init)
+            let known = look.flatMap { title != nil && TitleId($0.key) == title ? $0 : nil }
+            FeaturedCard(about: about, look: known)
+                .padding(.horizontal, 23)
+                .padding(.top, 8)
+                .background(alignment: .top) {
+                    Backdrop(address: known?.pictureUrl).ignoresSafeArea()
+                }
+        }
+        .onChange(of: about.title.map(TitleId.init), initial: true) {
+            model.look(key: about.title, pictureUrl: about.watched?.backdropUrl)
+        }
+        // Behind the rows, which the picture reaches.
+        .zIndex(-1)
+    }
+
+    /// The card under the mouse, once it stays there: on its way somewhere it passes over others.
+    private func point(at card: HomeCard, _ over: Bool) {
+        pointing?.cancel()
+        guard over else { return }
+        pointing = Task {
+            try? await Task.sleep(for: Self.restsAfter)
+            if !Task.isCancelled { place.shown = card }
+        }
+    }
+
+    private func rows(_ state: HomeUiState) -> some View {
+        ScrollViewReader { page in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    ForEach(state.rows, id: \.self) { cards($0, state).id($0) }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .onChange(of: row) { _, row in
+                guard let row else { return }
+                place.last = row
+                place.shown = card(in: row)
+                // Up under what's said about it.
+                withAnimation { page.scrollTo(row, anchor: .top) }
+            }
+            .onChange(of: row.flatMap(card)) { _, card in
+                if let card { place.shown = card }
+            }
+        }
+    }
+
+    /// The one the arrow keys are on in [row].
+    private func card(in row: Row) -> HomeCard? {
+        switch row {
+        case .unfinished: place.unfinished.map(HomeCard.unfinished)
+        case .myList: place.myList.map(HomeCard.myList)
+        case .recent: place.recent.map(HomeCard.recent)
+        case .favorites: place.favorite.map(HomeCard.favorite)
+        case .newest: place.newest.map(HomeCard.newest)
+        }
     }
 
     private var welcome: some View {
@@ -129,14 +183,12 @@ struct HomeView: View {
             leave: { leave($0, state) }, open: resume
         ) { watched in
             let item = watched.item
-            PosterCard(
-                name: item.name, address: item.posterUrl, detail: item.left, progress: item.progress.fraction,
-                marked: row == .unfinished && watched.id == place.unfinished
-            ) { resume(watched) }
-            .contextMenu {
-                Button("Resume") { resume(watched) }
-                Button("About This Title") { place.open(item.playable.title) }
-            }
+            WideCard(item: item, marked: row == .unfinished && watched.id == place.unfinished) { resume(watched) }
+                .onHover { point(at: .unfinished(watched.id), $0) }
+                .contextMenu {
+                    Button("Resume") { resume(watched) }
+                    Button("About This Title") { place.open(item.playable.title) }
+                }
         }
         .focused($row, equals: .unfinished)
     }
@@ -157,6 +209,7 @@ struct HomeView: View {
                 name: listed.title.name, address: listed.title.posterUrl, detail: listed.summary,
                 marked: row == here && listed.id == chosen.wrappedValue
             ) { open(listed) }
+            .onHover { point(at: here == .myList ? .myList(listed.id) : .newest(listed.id), $0) }
         }
         .focused($row, equals: here)
     }
@@ -177,6 +230,7 @@ struct HomeView: View {
             let marked = row == here && listed.id == chosen.wrappedValue
             StationTile(item: listed.item, name: listed.item.station.name, chosen: marked) { play(listed) }
                 .frame(width: Self.tileWidth)
+                .onHover { point(at: here == .recent ? .recent(listed.id) : .favorite(listed.id), $0) }
                 .keyboardMark(marked, cornerRadius: 12)
                 .contextMenu {
                     Button("Play") { play(listed) }
@@ -184,6 +238,35 @@ struct HomeView: View {
                 }
         }
         .focused($row, equals: here)
+    }
+}
+
+/// A title to go on with, as its wide picture.
+private struct WideCard: View {
+    let item: ContinueItem
+    let marked: Bool
+    let resume: () -> Void
+    @State private var pointed = false
+
+    var body: some View {
+        Button(action: resume) {
+            VStack(alignment: .leading, spacing: 6) {
+                WidePicture(
+                    address: item.backdropUrl, poster: item.posterUrl, progress: item.progress.fraction,
+                    pointed: pointed, marked: marked)
+                HStack(spacing: 8) {
+                    Text(item.name).font(.strong)
+                    Spacer(minLength: 0)
+                    Text(item.left).font(.small).foregroundStyle(.softChalk).layoutPriority(1)
+                }
+            }
+            .lineLimit(1)
+            .frame(width: WidePicture.width, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { pointed = $0 }
+        .help(item.name)
     }
 }
 
@@ -196,6 +279,8 @@ final class HomePlace: TitlePath {
     @Published var favorite: String?
     @Published var newest: TitleId?
     var last: HomeView.Row?
+    /// The card the top says more about.
+    @Published var shown: HomeCard?
     private(set) lazy var home = Held(container.home(profile: profile))
 }
 
