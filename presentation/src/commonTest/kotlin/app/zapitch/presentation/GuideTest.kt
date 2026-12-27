@@ -366,6 +366,8 @@ internal class GuideTest : ViewModelTest() {
             val settings = SettingsViewModel(world.settings)
             settings.nextGuideDownload()
             assertEquals(GuideDownload.WhenAsked, settings.playback.value.guideDownload)
+            settings.nextWhileBrowsing()
+            assertEquals(15, settings.playback.value.whileBrowsing.minutes)
             writer.loadedAt = 0
             downloads.startIfDue(setOf(testSource))
             runCurrent()

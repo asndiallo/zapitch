@@ -189,6 +189,7 @@ private fun Playback(container: AppContainer) {
         onAutoplayNext = viewModel::toggleAutoplayNext,
         onPicture = viewModel::nextPicture,
         onMatchFrameRate = viewModel::toggleMatchFrameRate,
+        onWhileBrowsing = viewModel::nextWhileBrowsing,
         canMatchFrameRate = remember(context) { context.offersOtherRefreshRates() },
     )
 }

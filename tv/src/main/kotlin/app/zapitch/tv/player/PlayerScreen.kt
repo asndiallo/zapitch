@@ -13,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -23,19 +22,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.Channel
-import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.playback.LivePauseState
 import app.zapitch.domain.playback.MediaTrack
 import app.zapitch.domain.playback.MediaTracks
-import app.zapitch.domain.playback.PlaybackFailure
 import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.presentation.catchup.recorded
 import app.zapitch.presentation.common.StationItem
@@ -87,8 +81,8 @@ fun PlayerScreen(
     onChoose: (Station) -> Unit,
     onToggleFavoriteOf: (Station) -> Unit,
     onCatchUp: (Station, Channel) -> Unit,
-    onReload: () -> Unit,
-    onFailed: (PlaybackFailure) -> Unit,
+    /** Null while the app is left, and until it exists. */
+    player: LivePlayer?,
     videoOptions: VideoOptions,
     sleep: Sleep,
     /** Goes to the favorite with this number. False when there's none. */
@@ -97,7 +91,6 @@ fun PlayerScreen(
     strip: Flow<ChannelStrip> = emptyFlow(),
     onChooseAmong: (Station, List<Station>) -> Unit = { _, _ -> },
 ) {
-    val player = rememberLivePlayer(state.buffering, state.livePause, onReload)
     val pause = player?.pause?.collectAsStateWithLifecycle()?.value ?: LivePauseState()
     var keyPresses by remember { mutableIntStateOf(0) }
     var visible by remember { mutableStateOf(true) }
@@ -125,13 +118,6 @@ fun PlayerScreen(
         aside = panel
     }
 
-    PlayStream(
-        player,
-        state.stream,
-        onReload,
-        stop = { stop() },
-        open = { open(it.location, state.station?.name.orEmpty()) },
-    )
     LaunchedEffect(state.channel?.key) { visible = true }
     LaunchedEffect(pause.paused) {
         // Paused, the controls stay, as they say how to carry on.
@@ -263,7 +249,6 @@ fun PlayerScreen(
                 ?.value ?: MediaTracks()
         player?.let {
             val status by it.status.collectAsStateWithLifecycle()
-            LaunchedEffect(status) { (status as? PlaybackStatus.Failed)?.let { failed -> onFailed(failed.failure) } }
             PlaybackStatusMessage(status, state.error, Modifier.align(Alignment.Center))
         }
         val station = state.station
@@ -362,25 +347,4 @@ fun PlayerScreen(
         val corner = if (aside == Aside.Numbers) Alignment.CenterStart else Alignment.TopEnd
         shown?.let { TypedNumber(it, Modifier.align(corner).screenMargin()) }
     }
-}
-
-/** The player exists only while the app is visible, which frees the provider connection on exit. */
-@Composable
-private fun rememberLivePlayer(
-    buffering: Buffering,
-    livePause: LivePause,
-    onReload: () -> Unit,
-): LivePlayer? {
-    val reload by rememberUpdatedState(onReload)
-    val context = LocalContext.current
-    var player by remember { mutableStateOf<LivePlayer?>(null) }
-    LifecycleStartEffect(buffering, livePause) {
-        val created = LivePlayer(context, buffering, livePause, requestStream = { reload() })
-        player = created
-        onStopOrDispose {
-            player = null
-            created.release()
-        }
-    }
-    return player
 }

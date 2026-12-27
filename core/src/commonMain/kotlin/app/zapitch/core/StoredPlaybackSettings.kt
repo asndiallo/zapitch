@@ -25,6 +25,7 @@ public class StoredPlaybackSettings(
                     FORMAT to settings.format.name,
                     GUIDE_DOWNLOAD to settings.guideDownload.name,
                     PICTURE to settings.picture.name,
+                    WHILE_BROWSING to settings.whileBrowsing.name,
                 ),
             booleans =
                 mapOf(
@@ -47,6 +48,7 @@ public class StoredPlaybackSettings(
             autoplayNext = file.boolean(AUTOPLAY_NEXT) ?: defaults.autoplayNext,
             picture = enumOr(PICTURE, defaults.picture),
             matchFrameRate = file.boolean(MATCH_FRAME_RATE) ?: defaults.matchFrameRate,
+            whileBrowsing = enumOr(WHILE_BROWSING, defaults.whileBrowsing),
         )
     }
 
@@ -66,6 +68,7 @@ public class StoredPlaybackSettings(
         const val GROUP_QUALITIES = "group-qualities"
         const val AUTOPLAY_NEXT = "autoplay-next"
         const val PICTURE = "picture"
+        const val WHILE_BROWSING = "while-browsing"
         const val MATCH_FRAME_RATE = "match-frame-rate"
     }
 }

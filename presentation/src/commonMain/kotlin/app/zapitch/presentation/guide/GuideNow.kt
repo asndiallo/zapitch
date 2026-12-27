@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.transformLatest
 public data class NowNext(
     val now: Programme? = null,
     val next: Programme? = null,
+    /** What follows [next]. */
+    val later: Programme? = null,
 )
 
 /** What's on, kept up to date as time passes and guides arrive. */
@@ -59,7 +61,8 @@ public class GuideNow(
         val key = station.guideKey ?: return flowOf(NowNext())
         return moments.map { now ->
             val all = reader.programmes(setOf(key), now, now + AHEAD_MILLIS)[key].orEmpty()
-            NowNext(on(all, now), all.firstOrNull { it.startMillis > now })
+            val ahead = all.filter { it.startMillis > now }
+            NowNext(on(all, now), ahead.getOrNull(0), ahead.getOrNull(1))
         }
     }
 

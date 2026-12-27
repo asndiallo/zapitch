@@ -20,11 +20,13 @@ import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.zapitch.core.Core
 import app.zapitch.core.ProfileServices
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.WhileBrowsing
 import app.zapitch.presentation.groups.GroupsViewModel
 import app.zapitch.presentation.lock.LockGate
 import app.zapitch.presentation.player.PlayerViewModel
@@ -52,16 +54,33 @@ fun ProfileNavigation(
         remember {
             mutableStateListOf<Route>(Route.Shell).apply { if (startWithGroups) add(Route.Groups) }
         }
-    val goBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+    val visits = remember { LiveVisits(backStack) { container.core.livePlayer(services, it) } }
+    val goBack = {
+        if (backStack.lastOrNull() is Route.Player) {
+            visits.leave(keep = container.core.playbackSettings.settings.value.whileBrowsing != WhileBrowsing.Off)
+        } else if (backStack.size > 1) {
+            backStack.removeAt(backStack.lastIndex)
+        }
+    }
     val gate = remember { LockGate() }
 
     // Another device can remove a source while this one plays it, and its login must not be used after that.
     LaunchedEffect(profile.sources) { backStack.leaveAllBut(profile.sources) }
 
+    // Whatever opens from Live TV takes the connection, or the place, of the channel beside it.
+    LaunchedEffect(backStack.lastOrNull()) { if (backStack.lastOrNull() != Route.Shell) visits.stopCorner() }
+    LivePlayback(visits, profile, onGone = {
+        visits.stopCorner()
+        backStack.remove(it)
+    })
+
     Box(Modifier.fillMaxSize()) {
-        ProfileScreens(container, services, profile, canSwitch, onSwitchProfile, backStack, goBack, gate)
+        ProfileScreens(container, services, profile, canSwitch, onSwitchProfile, backStack, visits, goBack, gate)
         Reminders(container, services, profile, onWatch = { backStack.watch(reminded(it)) })
-        SleepTimerEnd(container, onStop = { backStack.stopPlaying() })
+        SleepTimerEnd(container, onStop = {
+            visits.stopCorner()
+            backStack.stopPlaying()
+        })
         val asking by gate.asking.collectAsStateWithLifecycle()
         asking?.let { owner ->
             key(owner.id) {
@@ -70,6 +89,23 @@ fun ProfileNavigation(
         }
     }
 }
+
+private fun Core.livePlayer(
+    services: ProfileServices,
+    route: Route.Player,
+) = PlayerViewModel(
+    route.query,
+    route.channel,
+    services.observeStations,
+    services.library,
+    vault,
+    streamLocator,
+    playbackSettings,
+    services.lastPlayed,
+    clock,
+    services.toggleFavorite,
+    services.guideNow,
+)
 
 /** In place of a channel being watched, rather than on top of it, so Back leads where the user came from. */
 internal fun MutableList<Route>.watch(player: Route.Player) {
@@ -115,6 +151,7 @@ private fun ProfileScreens(
     canSwitch: Boolean,
     onSwitchProfile: () -> Unit,
     backStack: SnapshotStateList<Route>,
+    visits: LiveVisits,
     goBack: () -> Unit,
     gate: LockGate,
 ) {
@@ -142,6 +179,7 @@ private fun ProfileScreens(
                         canSwitch = canSwitch,
                         onSwitchProfile = onSwitchProfile,
                         gate = gate,
+                        visits = visits,
                         onGo = { backStack.add(it) },
                     )
                 }
@@ -213,25 +251,9 @@ private fun ProfileScreens(
                 entry<Route.CatchUp> { route -> CatchUpEntry(route, container, onGo = { backStack.add(it) }) }
                 entry<Route.Recording> { route -> RecordingEntry(route, container, onExit = { goBack() }) }
                 entry<Route.Player> { route ->
-                    val viewModel =
-                        viewModel {
-                            PlayerViewModel(
-                                route.query,
-                                route.channel,
-                                services.observeStations,
-                                services.library,
-                                container.core.vault,
-                                container.core.streamLocator,
-                                container.core.playbackSettings,
-                                services.lastPlayed,
-                                container.core.clock,
-                                services.toggleFavorite,
-                                services.guideNow,
-                            )
-                        }
+                    val visit = remember(route) { visits.of(route) }
+                    val viewModel = visit.viewModel
                     val state by viewModel.state.collectAsStateWithLifecycle()
-                    val gone = state.channel?.let { !profile.has(it.key.source) } == true
-                    LaunchedEffect(gone) { if (gone) goBack() }
                     PlayerScreen(
                         state = state,
                         onNext = viewModel::next,
@@ -243,8 +265,7 @@ private fun ProfileScreens(
                         onChoose = viewModel::choose,
                         onToggleFavoriteOf = viewModel::toggleFavorite,
                         onCatchUp = { station, channel -> backStack.add(Route.CatchUp(station.name, channel)) },
-                        onReload = viewModel::reload,
-                        onFailed = viewModel::onFailed,
+                        player = visit.player,
                         videoOptions = container.video(),
                         sleep = container.sleep(),
                         onTune = viewModel::tune,

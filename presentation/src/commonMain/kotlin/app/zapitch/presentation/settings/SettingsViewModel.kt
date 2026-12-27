@@ -7,6 +7,7 @@ import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.model.PlaybackSettings
 import app.zapitch.domain.model.StreamFormat
+import app.zapitch.domain.model.WhileBrowsing
 import app.zapitch.domain.port.PlaybackSettingsStore
 import kotlinx.coroutines.flow.StateFlow
 
@@ -36,6 +37,11 @@ public class SettingsViewModel(
     public fun nextGuideDownload() {
         val current = playback.value
         store.update(current.copy(guideDownload = GuideDownload.entries.after(current.guideDownload)))
+    }
+
+    public fun nextWhileBrowsing() {
+        val current = playback.value
+        store.update(current.copy(whileBrowsing = WhileBrowsing.entries.after(current.whileBrowsing)))
     }
 
     public fun nextPicture(): Unit = choosePicture(pictures.after(playback.value.picture))

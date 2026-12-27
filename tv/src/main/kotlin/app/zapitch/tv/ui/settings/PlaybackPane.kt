@@ -27,6 +27,7 @@ fun PlaybackPane(
     onAutoplayNext: () -> Unit,
     onPicture: () -> Unit,
     onMatchFrameRate: () -> Unit,
+    onWhileBrowsing: () -> Unit,
     canMatchFrameRate: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -42,6 +43,22 @@ fun PlaybackPane(
             Modifier.rememberFocus("live-pause"),
             detail = stringResource(playback.livePause.label),
             supporting = stringResource(playback.livePause.detail),
+        )
+        TvRow(
+            stringResource(R.string.while_browsing),
+            onWhileBrowsing,
+            Modifier.rememberFocus("while-browsing"),
+            detail =
+                playback.whileBrowsing.minutes.let {
+                    if (it ==
+                        0
+                    ) {
+                        stringResource(R.string.off)
+                    } else {
+                        stringResource(R.string.minutes, it)
+                    }
+                },
+            supporting = stringResource(R.string.while_browsing_detail),
         )
         TvRow(
             stringResource(R.string.picture),

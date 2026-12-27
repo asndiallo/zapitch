@@ -702,8 +702,7 @@ class ScreensTest : RemoteTest() {
                 onChoose = {},
                 onToggleFavoriteOf = {},
                 onCatchUp = { _, recorded -> events += "catch up ${recorded.name}" },
-                onReload = {},
-                onFailed = {},
+                player = null,
                 videoOptions = VideoOptions(),
                 sleep = Sleep(),
             )
@@ -793,8 +792,7 @@ class ScreensTest : RemoteTest() {
                 onChoose = {},
                 onToggleFavoriteOf = {},
                 onCatchUp = { _, _ -> },
-                onReload = {},
-                onFailed = {},
+                player = null,
                 videoOptions = VideoOptions(),
                 sleep = Sleep(),
                 strip = flowOf(ChannelStrip(stations = items)),
@@ -835,8 +833,7 @@ class ScreensTest : RemoteTest() {
                 onChoose = {},
                 onToggleFavoriteOf = {},
                 onCatchUp = { _, _ -> },
-                onReload = {},
-                onFailed = {},
+                player = null,
                 videoOptions = VideoOptions(),
                 sleep = Sleep(),
                 onTune = { number ->
@@ -904,8 +901,7 @@ class ScreensTest : RemoteTest() {
                 onChoose = {},
                 onToggleFavoriteOf = {},
                 onCatchUp = { _, _ -> },
-                onReload = {},
-                onFailed = {},
+                player = null,
                 videoOptions = VideoOptions(),
                 sleep =
                     Sleep(sleep) { endsAt ->
@@ -941,8 +937,7 @@ class ScreensTest : RemoteTest() {
                 onChoose = {},
                 onToggleFavoriteOf = {},
                 onCatchUp = { _, _ -> },
-                onReload = {},
-                onFailed = {},
+                player = null,
                 videoOptions = VideoOptions(picture) { picture = tvPictures[tvPictures.indexOf(picture) + 1] },
                 sleep = Sleep(),
             )
@@ -1003,8 +998,7 @@ class ScreensTest : RemoteTest() {
                 onChoose = {},
                 onToggleFavoriteOf = {},
                 onCatchUp = { _, _ -> },
-                onReload = {},
-                onFailed = {},
+                player = null,
                 videoOptions = VideoOptions(),
                 sleep = Sleep(),
             )
@@ -1039,8 +1033,7 @@ class ScreensTest : RemoteTest() {
                 onChoose = { events += "chose ${it.name}" },
                 onToggleFavoriteOf = {},
                 onCatchUp = { _, _ -> },
-                onReload = {},
-                onFailed = {},
+                player = null,
                 videoOptions = VideoOptions(),
                 sleep = Sleep(),
             )
@@ -1229,8 +1222,7 @@ class ScreensTest : RemoteTest() {
                 onChoose = {},
                 onToggleFavoriteOf = {},
                 onCatchUp = { _, _ -> },
-                onReload = {},
-                onFailed = {},
+                player = null,
                 videoOptions = VideoOptions(),
                 sleep = Sleep(),
             )

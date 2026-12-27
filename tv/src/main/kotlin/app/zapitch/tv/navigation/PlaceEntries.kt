@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,6 +29,9 @@ import app.zapitch.presentation.search.SearchViewModel
 import app.zapitch.presentation.sports.SportsViewModel
 import app.zapitch.tv.R
 import app.zapitch.tv.di.AppContainer
+import app.zapitch.tv.player.PlaybackStatusMessage
+import app.zapitch.tv.player.VideoOptions
+import app.zapitch.tv.player.VideoSurface
 import app.zapitch.tv.ui.component.PlaceTitle
 import app.zapitch.tv.ui.guide.GuideMoves
 import app.zapitch.tv.ui.guide.GuidePlace
@@ -35,14 +40,18 @@ import app.zapitch.tv.ui.library.HistoryActions
 import app.zapitch.tv.ui.library.LibraryPlace
 import app.zapitch.tv.ui.library.MyListActions
 import app.zapitch.tv.ui.live.ChannelBrowser
+import app.zapitch.tv.ui.live.LiveCorner
 import app.zapitch.tv.ui.search.SearchPlace
 import app.zapitch.tv.ui.sports.SportsPlace
 import app.zapitch.tv.ui.sports.SportsTab
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 private fun player(
     query: ChannelQuery,
     station: Station,
-) = Route.Player(query, station.preferred.key)
+    fromLiveTv: Boolean = false,
+) = Route.Player(query, station.preferred.key, fromLiveTv)
 
 /** Its channel alone, as it may no longer be in any list. */
 internal fun reminded(reminder: Reminder) =
@@ -91,12 +100,38 @@ internal fun HomeEntry(
 
 @Composable
 internal fun LiveTvEntry(
+    container: AppContainer,
     services: ProfileServices,
+    visits: LiveVisits,
     onGo: (Route) -> Unit,
 ) {
+    val corner = visits.corner
+    val playback by container.core.playbackSettings.settings
+        .collectAsStateWithLifecycle()
+    val shown = corner?.let { cornerOf(visits, it, playback.whileBrowsing.minutes.minutes) }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PlaceTitle(stringResource(R.string.section_live))
-        Browser(Section.LiveTv, services, onGo)
+        Browser(Section.LiveTv, services, shown, onGo)
+    }
+}
+
+/** Null until its channel is known. */
+@Composable
+private fun cornerOf(
+    visits: LiveVisits,
+    route: Route.Player,
+    idle: Duration,
+): LiveCorner? {
+    val visit = remember(route) { visits.of(route) }
+    val state by visit.viewModel.state.collectAsStateWithLifecycle()
+    val station = state.station ?: return null
+    return LiveCorner(station, visits::expand, visits::stopCorner, idle) {
+        // Matching the TV's refresh rate would darken the lists too.
+        VideoSurface(visit.player?.player, VideoOptions())
+        visit.player?.let {
+            val status by it.status.collectAsStateWithLifecycle()
+            PlaybackStatusMessage(status, state.error)
+        }
     }
 }
 
@@ -104,6 +139,7 @@ internal fun LiveTvEntry(
 private fun Browser(
     section: Section,
     services: ProfileServices,
+    corner: LiveCorner?,
     onGo: (Route) -> Unit,
 ) {
     val viewModel =
@@ -118,15 +154,27 @@ private fun Browser(
             )
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val details by viewModel.details.collectAsStateWithLifecycle()
     val lastPlayed by services.lastPlayed.channel.collectAsStateWithLifecycle()
     ChannelBrowser(
         state = state,
         lastPlayed = lastPlayed,
         onGroup = viewModel::openGroup,
         onCategory = viewModel::openCategory,
-        onPlay = { query, station -> onGo(player(query, station)) },
+        onPlay = { query, station ->
+            if (corner?.station?.id ==
+                station.id
+            ) {
+                corner.onExpand()
+            } else {
+                onGo(player(query, station, fromLiveTv = section == Section.LiveTv))
+            }
+        },
         onToggleFavorite = viewModel::toggle,
         onSwitchView = viewModel::switchView,
+        corner = corner,
+        details = details,
+        onLook = viewModel::look,
     )
 }
 
@@ -181,7 +229,7 @@ internal fun SportsEntry(
         },
         onFilter = viewModel::filter,
         onOpen = { onGo(Route.Fixture(it.id)) },
-        channels = { Browser(Section.Sports, services, onGo) },
+        channels = { Browser(Section.Sports, services, corner = null, onGo) },
     )
 }
 

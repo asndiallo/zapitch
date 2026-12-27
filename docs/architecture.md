@@ -43,6 +43,11 @@ only classes that name concrete implementations.
   lets the TV's controls, the assistant and media keys play and pause the way the screen does, seek only in films, and
   never choose what plays. It lives and ends with the player, so nothing plays or holds a connection once the app is
   left.
+- **A live channel belongs to a visit, not to the full screen.** `LiveVisits` keeps its view model and player above the
+  screens, so the picture shrinks beside Live TV's lists and comes back on the same connection, with what's kept to go
+  back in. Only one visit plays: opening anything else, another place, or leaving the app ends it, and so do some
+  minutes without a press, since downloads wait until nothing plays. Moving through the lists reads the guide and never
+  opens a stream.
 - **The Mac app has one window**, so one player: there's no New Window and no tabs. Leaving the player or closing the
   window ends it at once, since SwiftUI keeps a closed window's views.
 - **On the Mac, films are read by `TitleFile`, not by mpv.** To seek, mpv's own reader opens a second connection before
