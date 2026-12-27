@@ -4,7 +4,9 @@ package app.zapitch.domain.playback
 public object PlaybackSpeed {
     public const val NORMAL: Float = 1f
 
-    private val choices = listOf(NORMAL, 1.25f, 1.5f, 2f, 0.75f)
+    /** Slowest first, as a menu lists them. */
+    public val choices: List<Float> = listOf(0.75f, NORMAL, 1.25f, 1.5f, 2f)
 
-    public fun after(speed: Float): Float = choices[(choices.indexOf(speed) + 1) % choices.size]
+    public fun after(speed: Float): Float =
+        if (speed in choices) choices[(choices.indexOf(speed) + 1) % choices.size] else NORMAL
 }

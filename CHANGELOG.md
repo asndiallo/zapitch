@@ -38,7 +38,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Up and down still change channel while you watch, and the channel keys always do.
 - A live channel's controls say more about the programme, and show the time.
 - OK on live TV starts on Pause, as in films, rather than on the star.
-- Movies and shows play faster or slower: Speed, in More.
+- Movies and shows play faster or slower: Speed, in More. On a Mac, it has its own button in the player, and is in the
+  Playback menu.
 
 ### Fixed
 

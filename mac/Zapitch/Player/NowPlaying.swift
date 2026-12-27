@@ -44,8 +44,11 @@ final class NowPlaying {
     }
 
     /// [title] is the channel or the film, [subtitle] what's on it or the episode. [progress] is nil for live TV; the
-    /// system moves it along by itself.
-    func show(title: String, subtitle: String?, canPause: Bool, paused: Bool, progress: ZapitchCore.Progress? = nil) {
+    /// system moves it along by itself, at [speed].
+    func show(
+        title: String, subtitle: String?, canPause: Bool, paused: Bool, progress: ZapitchCore.Progress? = nil,
+        speed: Float = PlaybackSpeed.shared.NORMAL
+    ) {
         self.paused = paused
         center.pauseCommand.isEnabled = canPause && !paused
         center.playCommand.isEnabled = paused
@@ -67,7 +70,8 @@ final class NowPlaying {
         if let progress, progress.durationMillis > 0 {
             info[MPMediaItemPropertyPlaybackDuration] = Double(progress.durationMillis) / 1000
             info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = Double(progress.positionMillis) / 1000
-            info[MPNowPlayingInfoPropertyPlaybackRate] = paused ? 0.0 : 1.0
+            info[MPNowPlayingInfoPropertyPlaybackRate] = paused ? 0 : Double(speed)
+            info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = Double(speed)
         }
         let infoCenter = MPNowPlayingInfoCenter.default()
         infoCenter.nowPlayingInfo = info

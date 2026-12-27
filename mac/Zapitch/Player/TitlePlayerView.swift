@@ -42,12 +42,15 @@ struct TitlePlayerView: View {
                 \.title,
                 TitleActions(
                     paused: paused, playOrPause: { paused ? playback.resume() : playback.pause() },
-                    skip: { playback.skip(forward: $0) }, next: state.next == nil ? nil : playback.playNext)
+                    skip: { playback.skip(forward: $0) }, next: state.next == nil ? nil : playback.playNext,
+                    speed: $session.speed)
             )
             .onChange(of: paused) { session.keepAwake(!paused) }
             .onChange(of: state.finished) { if state.finished { close() } }
             .background {
-                SystemDisplay(name: state.name, episode: state.episode?.label, paused: paused, session: session)
+                SystemDisplay(
+                    name: state.name, episode: state.episode?.label, paused: paused, speed: session.speed,
+                    session: session)
             }
         }
     }
@@ -59,6 +62,7 @@ private struct SystemDisplay: View {
         let name: String
         let episode: String?
         let paused: Bool
+        let speed: Float
         let around: Int64
         let duration: Int64
     }
@@ -67,17 +71,19 @@ private struct SystemDisplay: View {
     let name: String
     let episode: String?
     let paused: Bool
+    let speed: Float
     let session: TitlePlayerSession
 
     var body: some View {
         Observing(session.playback.progress) { progress in
             Color.clear.task(
                 id: Shown(
-                    name: name, episode: episode, paused: paused,
+                    name: name, episode: episode, paused: paused, speed: speed,
                     around: progress.positionMillis / Self.correctedEveryMillis, duration: progress.durationMillis)
             ) {
                 session.nowPlaying.show(
-                    title: name, subtitle: episode, canPause: true, paused: paused, progress: progress)
+                    title: name, subtitle: episode, canPause: true, paused: paused, progress: progress,
+                    speed: speed)
             }
         }
     }
@@ -165,6 +171,7 @@ private struct Buttons: View {
             Spacer()
             if !state.seasons.isEmpty { EpisodesMenu(state: state) { playback.play(episode: $0) } }
             MuteButton(player: session.player)
+            SpeedMenu(speed: $session.speed)
             PictureMenu(picture: $picture)
             TracksMenu(tracks: session.tracks, player: session.player)
         }

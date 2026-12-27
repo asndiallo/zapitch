@@ -93,6 +93,8 @@ final class LivePlayerSession: PlayerSession {
 final class TitlePlayerSession: PlayerSession {
     let model: WatchViewModel
     let playback: TitlePlayback
+    /// Kept from one episode to the next, and forgotten once the player is left.
+    @Published var speed = PlaybackSpeed.shared.NORMAL { didSet { player.play(speed: speed) } }
 
     init(container: AppleContainer, profile: Profile, watching: Watching) {
         let player = MpvPlayer(.titles)
