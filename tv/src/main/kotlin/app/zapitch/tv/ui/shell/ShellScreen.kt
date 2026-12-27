@@ -24,6 +24,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import app.zapitch.domain.model.Profile
@@ -34,6 +36,21 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val FOCUS_TRIES = 40
 private const val RESTORE_TRIES = 20
 private val FOCUS_RETRY = 50.milliseconds
+
+private val placeStart = 12.dp
+private val placeTop = 27.dp
+private val placeEnd = 48.dp
+
+/** Lets a picture behind a place reach the screen's edges. */
+internal fun Modifier.overPlaceMargins(): Modifier =
+    layout { measurable, constraints ->
+        val start = placeStart.roundToPx()
+        val top = placeTop.roundToPx()
+        val size =
+            Constraints.fixed(constraints.maxWidth + start + placeEnd.roundToPx(), constraints.maxHeight + top)
+        val picture = measurable.measure(size)
+        layout(constraints.maxWidth, constraints.maxHeight) { picture.place(-start, -top) }
+    }
 
 /** The sidebar of places, and the place being visited. */
 @Composable
@@ -93,7 +110,7 @@ fun ShellScreen(
                     .focusRequester(contentFocus)
                     .focusRestorer()
                     .focusGroup()
-                    .padding(start = 12.dp, top = 27.dp, end = 48.dp),
+                    .padding(start = placeStart, top = placeTop, end = placeEnd),
             ) {
                 states.SaveableStateProvider(place) { Box(Modifier.fadeIn()) { content(place) } }
             }

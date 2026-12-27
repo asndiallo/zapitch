@@ -184,7 +184,7 @@ internal fun PlaceholderSegments(
     }
 }
 
-/** Rows of cards like [CardRow]'s, each under a heading, while what [label] says is happening. */
+/** Rows of [TvCard]s, each under a heading, while what [label] says is happening. */
 @Composable
 internal fun PlaceholderCardRows(
     label: String,

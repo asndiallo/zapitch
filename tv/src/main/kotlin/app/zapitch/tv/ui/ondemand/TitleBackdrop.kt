@@ -1,5 +1,6 @@
 package app.zapitch.tv.ui.ondemand
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,7 +51,8 @@ internal fun TitleBackdrop(holder: BackdropHolder) {
     val url = holder.url ?: return
     val background = MaterialTheme.colorScheme.background
     val shown = holder.state == Backdrop.Shown
-    Box(Modifier.fillMaxSize().alpha(if (shown) 1f else 0f)) {
+    val alpha by animateFloatAsState(if (shown) 1f else 0f, label = "backdrop")
+    Box(Modifier.fillMaxSize().alpha(alpha)) {
         AsyncImage(
             ImageRequest
                 .Builder(LocalPlatformContext.current)

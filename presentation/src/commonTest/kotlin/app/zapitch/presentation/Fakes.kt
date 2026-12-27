@@ -477,6 +477,9 @@ internal class FakeTitles :
     val requested = mutableListOf<String>()
     var failure: ProviderException? = null
     var details = TitleDetails("Plot")
+
+    /** How long the provider takes to give [details]. */
+    var answering: Duration = Duration.ZERO
     val watched = MutableStateFlow(emptyList<ContinueItem>())
     val kept = MutableStateFlow(emptyList<Title>())
     val newest = MutableStateFlow(emptyList<Title>())
@@ -520,6 +523,15 @@ internal class FakeTitles :
         genre: String,
     ) {
         genres[key] = genre
+    }
+
+    val pictures = mutableMapOf<TitleKey, String>()
+
+    override suspend fun setPicture(
+        key: TitleKey,
+        url: String,
+    ) {
+        pictures[key] = url
     }
 
     override suspend fun loadedAt(
@@ -591,6 +603,7 @@ internal class FakeTitles :
         id: Long,
     ): TitleDetails {
         requested += "details"
+        delay(answering)
         failure?.let { throw it }
         return details
     }

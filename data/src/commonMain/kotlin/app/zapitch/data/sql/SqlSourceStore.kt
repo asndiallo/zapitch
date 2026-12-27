@@ -54,6 +54,7 @@ public class SqlSourceStore(
                     deleteTitles(source.value)
                     deleteMembers(source.value)
                     deleteWatchOfSource(source.value)
+                    deletePicturesOfSource(source.value)
                     deleteMyListOfSource(source.value)
                 }
                 with(db.guideQueries) {

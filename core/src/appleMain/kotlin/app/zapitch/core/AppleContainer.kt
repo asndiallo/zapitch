@@ -134,6 +134,7 @@ public class AppleContainer {
                 services.guideNow,
                 services.reminders,
                 services.titles,
+                core.titleDetails,
             )
         }
     }

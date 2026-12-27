@@ -1,0 +1,9 @@
+-- The wide picture of a title, learned from its details, which are the only place a provider gives it. Apart from the
+-- titles, which each download replaces.
+CREATE TABLE titlePicture (
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  titleId INTEGER NOT NULL,
+  url TEXT NOT NULL,
+  PRIMARY KEY (sourceId, kind, titleId)
+) WITHOUT ROWID;

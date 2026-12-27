@@ -356,6 +356,33 @@ class SqlTitlesTest {
     )
 
     @Test
+    fun aTitlesPictureShowsOnWhatToContinueOnceItsDetailsGaveIt() =
+        runTest {
+            val source = source()
+            val store = watch(profile(source))
+            store.record(item(source, movie, 1, null, 40), 1)
+            assertEquals(
+                null,
+                store
+                    .continueWatching()
+                    .first()
+                    .single()
+                    .backdropUrl,
+            )
+            writer.setPicture(TitleKey(source, movie, 1), "wide")
+            // Each new position replaces what was watched, and must not lose it.
+            store.record(item(source, movie, 1, null, 50), 2)
+            assertEquals(
+                "wide",
+                store
+                    .continueWatching()
+                    .first()
+                    .single()
+                    .backdropUrl,
+            )
+        }
+
+    @Test
     fun continueWatchingIsNewestFirstOnePerShowAndUnfinished() =
         runTest {
             val source = source()
