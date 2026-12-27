@@ -39,7 +39,7 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
 |---|:---:|:---:|
 | Xtream, M3U and Stalker/MAG portals | ✓ | ✓ |
 | Profiles with their own favorites, countries and sources, a PIN if you like, and kids profiles | ✓ | ✓ |
-| Live TV with what's on now, numbered favorites, and back to the last channel | ✓ | ✓ |
+| Live TV that plays on while you browse, with what's on now, numbered favorites, and back to the last channel | ✓ | ✓ |
 | Movies and shows with resume, next episode, audio and subtitles | ✓ | ✓ |
 | My list and history | ✓ | ✓ |
 | A Home with what to continue, your list and your channels | ✓ | ✓ |

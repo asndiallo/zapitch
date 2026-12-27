@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-27
+
+A new look on your TV and your Mac, and live TV you can go back in and keep watching while you browse.
+
 ### Look
 
 - The TV and Mac apps have a new typeface, with larger, wider titles, and clearer headings above rows.
