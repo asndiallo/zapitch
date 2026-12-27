@@ -6,6 +6,10 @@ import ZapitchCore
 struct LiveCorner: View {
     @ObservedObject var live: LiveWatch
     @ObservedObject var session: LivePlayerSession
+    /// The country the lists already show.
+    let group: String?
+    /// Not where that's said below it.
+    let tellsNow: Bool
     @State private var pointed = false
 
     var body: some View {
@@ -56,8 +60,8 @@ struct LiveCorner: View {
         HStack(spacing: 10) {
             ChannelLogo(address: state.station?.preferred.logoUrl, side: 28)
             VStack(alignment: .leading, spacing: 1) {
-                Text(state.station?.name ?? "").font(.strong)
-                if let now = state.guide.now { Text(now.title).font(.small).foregroundStyle(.softChalk) }
+                Text(GroupPrefix.shared.remove(name: state.station?.name ?? "", group: group)).font(.strong)
+                if tellsNow, let now = state.guide.now { Text(now.title).font(.small).foregroundStyle(.softChalk) }
             }
             .lineLimit(1)
             Spacer(minLength: 0)
@@ -88,9 +92,11 @@ struct LiveCorner: View {
     }
 }
 
-/// The lists of Live TV, with the channel that plays on beside them, or over their corner where there's no room.
+/// The lists of Live TV. Beside them are the channel that plays on and what's on the one someone stopped on. Where
+/// there's no room, only what plays shows, over their corner.
 struct BesideLists<Lists: View>: View {
     @ObservedObject var live: LiveWatch
+    let details: ChannelBrowserViewModel?
     @ViewBuilder let lists: Lists
 
     private static var roomy: CGFloat { 900 }
@@ -103,22 +109,30 @@ struct BesideLists<Lists: View>: View {
         GeometryReader { space in
             let corner = live.isFull ? nil : live.session
             let beside = space.size.width >= Self.roomy
+            let group = details?.state.value.group
             HStack(alignment: .top, spacing: 0) {
                 lists
                     .environment(\.coveredBelow, corner != nil && !beside ? Self.overHeight : 0)
                     .overlay(alignment: .bottomTrailing) {
                         if let corner, !beside {
-                            LiveCorner(live: live, session: corner)
+                            LiveCorner(live: live, session: corner, group: group, tellsNow: true)
                                 .frame(width: Self.overWidth)
                                 .shadow(radius: 12)
                                 .padding(14)
                         }
                     }
-                if let corner, beside {
-                    LiveCorner(live: live, session: corner)
-                        .frame(width: Self.besideWidth)
-                        .padding(.top, 12)
-                        .padding(.trailing, 20)
+                if beside, corner != nil || details != nil {
+                    VStack(spacing: 16) {
+                        if let corner {
+                            LiveCorner(live: live, session: corner, group: group, tellsNow: details == nil)
+                        }
+                        if let details {
+                            NowAndNext(model: details, short: corner != nil).padding(.horizontal, 10)
+                        }
+                    }
+                    .frame(width: Self.besideWidth)
+                    .padding(.top, 12)
+                    .padding(.trailing, 20)
                 }
             }
         }

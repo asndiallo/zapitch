@@ -52,11 +52,9 @@ extension HomeUiState {
     /// What's on leads, as that's what someone chooses by.
     private static func about(_ item: StationItem) -> Featured {
         guard let now = item.now else { return Featured(name: item.station.name, facts: item.qualities ?? "") }
-        let from = Date(timeIntervalSince1970: Double(now.startMillis) / 1000)
-        let to = Date(timeIntervalSince1970: Double(now.endMillis) / 1000)
         return Featured(
             name: now.title,
-            facts: "\(item.station.name)  ·  \((from..<to).formatted(date: .omitted, time: .shortened))",
+            facts: "\(item.station.name)  ·  \(now.hours)",
             text: now.description_, programme: now)
     }
 }

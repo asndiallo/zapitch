@@ -12,6 +12,16 @@ struct ProgrammeBar: View {
     }
 }
 
+extension Programme {
+    var starts: Date { Date(timeIntervalSince1970: Double(startMillis) / 1000) }
+
+    /// "8:00 – 9:30 PM", as the Mac writes times.
+    var hours: String {
+        let ends = Date(timeIntervalSince1970: Double(endMillis) / 1000)
+        return (starts..<ends).formatted(date: .omitted, time: .shortened)
+    }
+}
+
 /// How much is done of something, from 0 to 1.
 struct FractionBar: View {
     let done: Float

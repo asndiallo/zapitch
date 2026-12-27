@@ -8,7 +8,8 @@ struct LiveTvView: View {
     let play: (ChannelQuery, Station) -> Void
 
     var body: some View {
-        BesideLists(live: live) {
+        // What's found comes from every category, and the details are read for the one that's open.
+        BesideLists(live: live, details: place.search.text.isEmpty ? place.browser.model : nil) {
             if place.search.text.isEmpty {
                 ChannelLists(place: place, play: play)
             } else {
@@ -60,12 +61,14 @@ private struct ChannelLists: View {
                     } else {
                         StationBrowser(
                             state: state, chosen: $place.chosen, hasKeyboard: area == .channels,
-                            toggleFavorite: { model.toggle(station: $0) }
-                        ) { station in
-                            guard let category = state.category else { return }
-                            place.chosen = station.id
-                            play(ChannelQueryInCategory(category: category), station)
-                        }
+                            toggleFavorite: { model.toggle(station: $0) },
+                            play: { station in
+                                guard let category = state.category else { return }
+                                place.chosen = station.id
+                                play(ChannelQueryInCategory(category: category), station)
+                            },
+                            look: { model.look(station: $0) }
+                        )
                         .focused($area, equals: .channels)
                         .onAppear(perform: startWithChannels)
                         // Another category starts at its top.

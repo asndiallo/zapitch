@@ -14,10 +14,7 @@ struct HomeView: View {
     @State private var myList = ListedTitles()
     @State private var newest = ListedTitles()
 
-    @State private var pointing: Task<Void, Never>?
-
     private static let tileWidth: CGFloat = 220
-    private static let restsAfter = Duration.milliseconds(250)
 
     var body: some View {
         Observing(model.state) { state in
@@ -54,16 +51,6 @@ struct HomeView: View {
         }
         // Behind the rows, which the picture reaches.
         .zIndex(-1)
-    }
-
-    /// The card under the mouse, once it stays there: on its way somewhere it passes over others.
-    private func point(at card: HomeCard, _ over: Bool) {
-        pointing?.cancel()
-        guard over else { return }
-        pointing = Task {
-            try? await Task.sleep(for: Self.restsAfter)
-            if !Task.isCancelled { place.shown = card }
-        }
     }
 
     private func rows(_ state: HomeUiState) -> some View {
@@ -184,7 +171,7 @@ struct HomeView: View {
         ) { watched in
             let item = watched.item
             WideCard(item: item, marked: row == .unfinished && watched.id == place.unfinished) { resume(watched) }
-                .onHover { point(at: .unfinished(watched.id), $0) }
+                .onPointerRest { place.shown = .unfinished(watched.id) }
                 .contextMenu {
                     Button("Resume") { resume(watched) }
                     Button("About This Title") { place.open(item.playable.title) }
@@ -209,7 +196,7 @@ struct HomeView: View {
                 name: listed.title.name, address: listed.title.posterUrl, detail: listed.summary,
                 marked: row == here && listed.id == chosen.wrappedValue
             ) { open(listed) }
-            .onHover { point(at: here == .myList ? .myList(listed.id) : .newest(listed.id), $0) }
+            .onPointerRest { place.shown = here == .myList ? .myList(listed.id) : .newest(listed.id) }
         }
         .focused($row, equals: here)
     }
@@ -230,7 +217,7 @@ struct HomeView: View {
             let marked = row == here && listed.id == chosen.wrappedValue
             StationTile(item: listed.item, name: listed.item.station.name, chosen: marked) { play(listed) }
                 .frame(width: Self.tileWidth)
-                .onHover { point(at: here == .recent ? .recent(listed.id) : .favorite(listed.id), $0) }
+                .onPointerRest { place.shown = here == .recent ? .recent(listed.id) : .favorite(listed.id) }
                 .keyboardMark(marked, cornerRadius: 12)
                 .contextMenu {
                     Button("Play") { play(listed) }
