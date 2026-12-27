@@ -74,7 +74,8 @@ struct ShellView: View {
                             browse: { place = .liveTv })
                     }
                 case .liveTv:
-                    LiveTvView(place: liveTv, play: playChannel)
+                    // It opens no pages, but without a stack of its own, a title's page left open elsewhere stays on top.
+                    NavigationStack { LiveTvView(place: liveTv, play: playChannel) }
                 case .movies:
                     titles(in: movies)
                 case .shows:

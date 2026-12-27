@@ -40,6 +40,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Coming back from a channel to Live TV or to a search, or from a movie or show to a search, returns to what you opened.
   After more than a few seconds away, it could land on the first country or in the search box instead.
+- On a Mac, choosing Live TV while a movie's or show's page is open shows Live TV, rather than leaving the page there.
 
 ## [0.13.1] - 2026-12-21
 
