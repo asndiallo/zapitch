@@ -85,8 +85,8 @@ struct PosterCard: View {
                         if pointed { RoundedRectangle(cornerRadius: 10).fill(.chalk.opacity(0.12)) }
                     }
                     .keyboardMark(marked, cornerRadius: 10)
-                Text(name).font(.system(size: 13, weight: .semibold))
-                Text(detail.isEmpty ? " " : detail).font(.system(size: 12)).foregroundStyle(.softChalk)
+                Text(name).font(.strong)
+                Text(detail.isEmpty ? " " : detail).font(.small).foregroundStyle(.softChalk)
             }
             .lineLimit(1)
             .frame(width: Self.width, alignment: .leading)
@@ -160,7 +160,7 @@ struct CardRow<Item: Identifiable, Card: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let heading { Text(heading).font(.title3.weight(.semibold)).foregroundStyle(.softChalk) }
+            if let heading { Text(heading).font(.heading) }
             ScrollViewReader { scroll in
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 16) {

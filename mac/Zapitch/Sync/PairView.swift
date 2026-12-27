@@ -67,7 +67,7 @@ struct PairView: View {
 
     private func digits(_ link: TvLink) -> some View {
         Text("\(String(link.code.prefix(3))) \(String(link.code.suffix(3)))")
-            .font(.system(size: 44, weight: .semibold).monospacedDigit())
+            .font(.code)
             .kerning(3)
     }
 

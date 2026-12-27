@@ -20,7 +20,7 @@ struct StationTile: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Text(name).font(.system(size: 15, weight: .semibold))
+                Text(name).font(.name)
                 Text(item.now?.title ?? item.qualities ?? " ").foregroundStyle(.softChalk)
                 if let now = item.now { ProgrammeBar(programme: now) } else { Color.clear.frame(height: 4) }
             }

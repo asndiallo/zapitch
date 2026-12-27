@@ -348,6 +348,9 @@ class Demo(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         query = {key: values[0] for key, values in parse_qs(url.query).items()}
         now = int(time.time())
+        # The address it was asked at reaches it for pictures too: the emulator and this computer name it differently.
+        if self.headers["Host"]:
+            self.host = f"http://{self.headers['Host']}"
         if url.path == "/player_api.php":
             api = catalogue(self.host, now)
             action = query.get("action")
@@ -485,7 +488,8 @@ def main():
     Demo.host = f"{EMULATOR_HOST}:{arguments.port}"
     # Only this computer, which includes the emulator.
     server = ThreadingHTTPServer(("127.0.0.1", arguments.port), Demo)
-    print(f"Sign in with {Demo.host} and any username and password. Ctrl-C stops.", flush=True)
+    print(f"Sign in with {Demo.host} on the emulator, or http://localhost:{arguments.port} on this computer,",
+          "and any username and password. Ctrl-C stops.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

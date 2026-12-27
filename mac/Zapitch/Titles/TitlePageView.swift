@@ -12,6 +12,7 @@ struct TitlePageView: View {
     @State private var confirmsForgetting = false
 
     private static let textWidth: CGFloat = 560
+    private static let toolbarHeight: CGFloat = 52
 
     var body: some View {
         Observing(visit.model.state) { state in
@@ -27,7 +28,10 @@ struct TitlePageView: View {
                     .padding(.horizontal, 28)
                     .padding(.vertical, 20)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(alignment: .top) { Backdrop(address: state.details?.backdropUrl) }
+                    .background(alignment: .top) {
+                        // Up behind the toolbar, which the page scrolls under.
+                        Backdrop(address: state.details?.backdropUrl).padding(.top, -Self.toolbarHeight)
+                    }
                 }
                 .onChange(of: area) { _, area in
                     guard let area else { return }
@@ -63,10 +67,10 @@ struct TitlePageView: View {
         HStack(alignment: .top, spacing: 28) {
             VStack(alignment: .leading, spacing: 14) {
                 if let title = state.title {
-                    Text(title.name).font(.system(size: 34, weight: .bold)).lineLimit(2)
+                    Text(title.name).font(.hero).lineLimit(2)
                     Text(title.facts(state.details)).foregroundStyle(.softChalk)
                 }
-                if let plot = state.details?.plot { Text(plot).font(.system(size: 15)).lineSpacing(3) }
+                if let plot = state.details?.plot { Text(plot).font(.reading).lineSpacing(3) }
                 actions(state)
                 if let resumes = state.target?.resumes, state.target?.episode == nil {
                     FractionBar(done: resumes.fraction).frame(width: 220)
@@ -91,7 +95,7 @@ struct TitlePageView: View {
             if let director = details?.director { Text("Directed by \(director)") }
             if let cast = details?.cast { Text("With \(cast)").lineLimit(3) }
         }
-        .font(.callout)
+        .font(.small)
         .foregroundStyle(.softChalk)
     }
 
@@ -278,7 +282,6 @@ private struct ListedEpisode: Identifiable {
 }
 
 private struct EpisodeCard: View {
-    private static let width: CGFloat = 220
     let item: EpisodeItem
     let marked: Bool
     let play: () -> Void
@@ -287,75 +290,22 @@ private struct EpisodeCard: View {
     var body: some View {
         Button(action: play) {
             VStack(alignment: .leading, spacing: 4) {
-                Color.clear
-                    .frame(width: Self.width, height: Self.width * 9 / 16)
-                    .overlay {
-                        RemotePicture(address: item.episode.imageUrl, longerSide: Self.width) { picture in
-                            picture.scaledToFill()
-                        } missing: {
-                            Rectangle().fill(.turf)
-                        }
-                    }
-                    .overlay {
-                        if pointed {
-                            Image(systemName: "play.fill").font(.system(size: 30)).foregroundStyle(.lime)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity).background(.pitch.opacity(0.6))
-                        }
-                    }
-                    .overlay(alignment: .bottom) {
-                        if let progress = item.progress, progress.started || progress.finished {
-                            FractionBar(done: progress.finished ? 1 : progress.fraction).padding(8)
-                        }
-                    }
-                    .clipShape(.rect(cornerRadius: 10))
-                    .keyboardMark(marked, cornerRadius: 10)
-                Text(item.episode.label).font(.system(size: 13, weight: .semibold))
-                Text(item.episode.detail(item.progress) ?? " ").font(.system(size: 12)).foregroundStyle(.softChalk)
+                WidePicture(address: item.episode.imageUrl, progress: watched, pointed: pointed, marked: marked)
+                Text(item.episode.label).font(.strong)
+                Text(item.episode.detail(item.progress) ?? " ").font(.small).foregroundStyle(.softChalk)
             }
             .lineLimit(1)
-            .frame(width: Self.width, alignment: .leading)
+            .frame(width: WidePicture.width, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .onHover { pointed = $0 }
         .help(item.episode.plot ?? item.episode.label)
     }
-}
 
-/// The wide picture behind the top of the page, faded where the text is. One taller than wide is a poster that the
-/// provider put there, and isn't shown.
-private struct Backdrop: View {
-    /// The largest picture the app holds, so no sharper than it needs to be: 8 MB.
-    private static let pixels = 1920
-    private static let height: CGFloat = 460
-    let address: String?
-    @State private var picture: CGImage?
-
-    var body: some View {
-        ZStack {
-            if let picture {
-                Color.clear
-                    .overlay { Image(decorative: picture, scale: 1).resizable().scaledToFill() }
-                    .clipped()
-                    .overlay {
-                        LinearGradient(
-                            colors: [.pitch, .pitch.opacity(0.75), .pitch.opacity(0.15)], startPoint: .leading,
-                            endPoint: .trailing)
-                    }
-                    .overlay {
-                        LinearGradient(colors: [.clear, .clear, .pitch], startPoint: .top, endPoint: .bottom)
-                    }
-                    .transition(.opacity)
-            }
-        }
-        .frame(height: Self.height)
-        .accessibilityHidden(true)
-        .task(id: address) {
-            guard let address, let found = await Pictures.shared.load(address, pixels: Self.pixels),
-                found.width > found.height
-            else { return }
-            withAnimation { picture = found }
-        }
+    private var watched: Float? {
+        guard let progress = item.progress, progress.started || progress.finished else { return nil }
+        return progress.finished ? 1 : progress.fraction
     }
 }
 
@@ -365,7 +315,7 @@ extension Season {
 
 extension Title {
     /// "2021  ·  ★ 7.4  ·  96 min  ·  4K  ·  Drama".
-    fileprivate func facts(_ details: TitleDetails?) -> String {
+    func facts(_ details: TitleDetails?) -> String {
         [
             year.map { String($0.intValue) },
             rating.map { "★ " + $0.doubleValue.formatted(.number.precision(.fractionLength(1))) },

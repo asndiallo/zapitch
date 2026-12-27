@@ -88,8 +88,8 @@ private struct About: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(state.name).font(.title.bold())
-            if let episode = state.episode { Text(episode.label).font(.title3) }
+            Text(state.name).font(.playing)
+            if let episode = state.episode { Text(episode.label).font(.lead) }
         }
         .lineLimit(1)
         .foregroundStyle(.white)
@@ -124,7 +124,7 @@ private struct SeekBar: View {
                 .accessibilityValue(clock(Int64(at)))
                 Text(progress.durationMillis > 0 ? clock(progress.durationMillis) : "–:––")
             }
-            .font(.callout.monospacedDigit())
+            .font(.small)
             .foregroundStyle(.white)
             .disabled(progress.durationMillis <= 0)
         }
@@ -213,7 +213,7 @@ private struct UpNextCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let seconds { Text("Up next in \(seconds) s") } else { Text("Up next") }
-            Text(offer.episode.label).font(.title3.bold()).lineLimit(2)
+            Text(offer.episode.label).font(.heading).lineLimit(2)
             HStack {
                 Button("Play now", action: playback.playNext).buttonStyle(PrimaryButtonStyle())
                 Button("Keep watching", action: playback.dismissUpNext).buttonStyle(.bordered).tint(.white)

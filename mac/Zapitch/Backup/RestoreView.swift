@@ -41,7 +41,7 @@ struct RestoreView: View {
     private var steps: some View {
         Observing(restore.model.state) { state in
             VStack(spacing: 18) {
-                Text("Restore a Backup").font(.title2.weight(.semibold))
+                Text("Restore a Backup").font(.question)
                 Spacer(minLength: 0)
                 switch onEnum(of: state) {
                 case .idle: opening
@@ -101,7 +101,7 @@ struct RestoreView: View {
                             VStack(alignment: .leading) {
                                 Text(profile.name)
                                 if let note = note(profile) {
-                                    Text(note).font(.caption).foregroundStyle(.softChalk)
+                                    Text(note).font(.tiny).foregroundStyle(.softChalk)
                                 }
                             }
                         }

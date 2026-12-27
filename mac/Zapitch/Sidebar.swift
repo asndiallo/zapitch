@@ -28,7 +28,7 @@ struct Sidebar: View {
                 } label: {
                     HStack(spacing: 12) {
                         Image(item.icon).resizable().frame(width: 20, height: 20)
-                        Text(item.label).fontWeight(isHere ? .semibold : .regular)
+                        Text(item.label).font(isHere ? .strong : .plain)
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(isHere ? .lime : .softChalk)
@@ -62,7 +62,7 @@ struct Sidebar: View {
     private var name: some View {
         HStack(spacing: 12) {
             ProfileBadge(profile: profile, side: 28)
-            Text(profile.name).fontWeight(.semibold).lineLimit(1)
+            Text(profile.name).font(.strong).lineLimit(1)
             Spacer(minLength: 0)
         }
         .padding(8)

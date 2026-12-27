@@ -19,7 +19,7 @@ struct Chips: View {
                             choose(choice)
                         } label: {
                             Text(choice)
-                                .fontWeight(.semibold)
+                                .font(.strong)
                                 .foregroundStyle(isChosen ? .chalk : .softChalk)
                                 .padding(.horizontal, 16)
                                 .frame(height: 32)

@@ -7,13 +7,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Look
 
-- The TV app has a new typeface, with larger, wider titles, and clearer headings above rows.
+- The TV and Mac apps have a new typeface, with larger, wider titles, and clearer headings above rows.
 - Each screen fades in as it opens.
 
 ### Home
 
 - The top of Home shows the card in focus: a movie or show over a picture from it, with what it's about, or a channel's
   programme. The row you're in moves up under it.
+- On a Mac, the top follows the arrow keys, or the card the pointer rests on.
 - What to continue shows as wide pictures. A title you watched before this update shows its poster until you stop on it
   or open it.
 
@@ -39,6 +40,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Coming back from a channel to Live TV or to a search, or from a movie or show to a search, returns to what you opened.
   After more than a few seconds away, it could land on the first country or in the search box instead.
+- On a Mac, choosing Live TV while a movie's or show's page is open shows Live TV, rather than leaving the page there.
 
 ## [0.13.1] - 2026-12-21
 

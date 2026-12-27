@@ -152,13 +152,13 @@ private struct About: View {
                 if let number = state.number {
                     Text(number.intValue, format: .number).monospacedDigit().foregroundStyle(.secondary)
                 }
-                Text(state.station?.name ?? "").font(.title.bold())
+                Text(state.station?.name ?? "").font(.playing)
                 if let quality {
-                    Text(quality).font(.callout).padding(.horizontal, 6).background(.quaternary, in: .capsule)
+                    Text(quality).font(.small).padding(.horizontal, 6).background(.quaternary, in: .capsule)
                 }
             }
             if let now = state.guide.now {
-                Text(now.title).font(.title3)
+                Text(now.title).font(.lead)
             }
             if let next = state.guide.next {
                 Text("Next: \(next.title)").foregroundStyle(.secondary)
