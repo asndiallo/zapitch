@@ -34,10 +34,13 @@ import app.zapitch.presentation.library.LibraryShelf
 import app.zapitch.presentation.library.LibraryViewModel
 import app.zapitch.presentation.ondemand.TitleDownloads
 import app.zapitch.presentation.search.ProgrammeFinder
+import app.zapitch.presentation.search.SearchUiState
 import app.zapitch.presentation.search.SearchViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -464,6 +467,33 @@ internal class PlacesTest : ViewModelTest() {
             )
         }
 
+    /** Rows that left for a moment would lose the remote's focus, which goes back to the channel that was watched. */
+    @Test
+    fun comingBackFromAChannelKeepsTheListWhileItIsReadAgain() =
+        test {
+            catalog.categories.value = listOf(category("10", "US"))
+            catalog.readingCategory = 1.seconds
+            val viewModel = browser()
+            val seen = mutableListOf<Int>()
+            val browsing = backgroundScope.launch { viewModel.state.collect {} }
+            advanceTimeBy(1_001)
+            browsing.cancel()
+            // Long enough in the player for the list to stop being read.
+            advanceTimeBy(60_000)
+            backgroundScope.launch { viewModel.state.collect { seen += it.stations.size } }
+            advanceTimeBy(500)
+            assertEquals(false, viewModel.state.value.loadingStations)
+            catalog.setFavorite(testKey(2), true)
+            advanceTimeBy(1_000)
+            assertEquals(setOf(3), seen.toSet())
+            assertEquals(
+                listOf(testKey(2)),
+                viewModel.state.value.stations
+                    .filter { it.favorite }
+                    .map { it.station.preferred.key },
+            )
+        }
+
     @Test
     fun categoriesShowWhileTheirChannelsLoadAndSaySo() =
         test {
@@ -538,21 +568,55 @@ internal class PlacesTest : ViewModelTest() {
             )
         }
 
-    private fun TestScope.search(world: FakeWorld = this@PlacesTest.world) =
-        SearchViewModel(
-            world.observeStations,
-            fixtures,
-            catalog,
-            board,
-            world.clock,
-            toggle,
-            titles,
-            TitleDownloads(LoadTitles(titles, titles, world.vault, world.clock), backgroundScope),
-            setOf(testSource),
-            world.guideNow,
-            ProgrammeFinder(world.guide, world.observeStations, world.clock),
-            world.reminders,
-        )
+    private fun TestScope.search(
+        world: FakeWorld = this@PlacesTest.world,
+        events: Flow<List<Fixture>> = fixtures,
+    ) = SearchViewModel(
+        world.observeStations,
+        events,
+        catalog,
+        board,
+        world.clock,
+        toggle,
+        titles,
+        TitleDownloads(LoadTitles(titles, titles, world.vault, world.clock), backgroundScope),
+        setOf(testSource),
+        world.guideNow,
+        ProgrammeFinder(world.guide, world.observeStations, world.clock),
+        world.reminders,
+    )
+
+    /** Rows that left for a moment would lose the remote's focus, which goes back to the result that was opened. */
+    @Test
+    fun comingBackToASearchKeepsWhatItFound() =
+        test {
+            val slow =
+                flow {
+                    delay(1.seconds)
+                    emitAll(fixtures)
+                }
+            val viewModel = search(events = slow)
+            val searching = backgroundScope.launch { viewModel.state.collect {} }
+            viewModel.search("Arsenal")
+            advanceTimeBy(2_000)
+            val found = viewModel.state.value
+            assertEquals(true, found.events.isNotEmpty())
+            searching.cancel()
+            advanceTimeBy(60_000)
+            val seen = mutableListOf<SearchUiState>()
+            backgroundScope.launch { viewModel.state.collect { seen += it } }
+            advanceTimeBy(2_000)
+            assertEquals(setOf(found.events), seen.map { it.events }.toSet())
+            assertEquals(false, seen.any { it.searching })
+            // Other words are still looked for afresh, and so are the first ones after them.
+            listOf("Leeds", "Arsenal").forEach {
+                viewModel.search(it)
+                runCurrent()
+                assertEquals(true, viewModel.state.value.searching)
+                advanceTimeBy(300)
+                assertEquals(false, viewModel.state.value.searching)
+            }
+        }
 
     @Test
     fun searchFindsProgrammesOncePerStationAndRemembersThoseToCome() =

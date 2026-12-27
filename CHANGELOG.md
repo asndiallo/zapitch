@@ -10,6 +10,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The TV app has a new typeface, with larger, wider titles, and clearer headings above rows.
 - Each screen fades in as it opens.
 
+### Fixed
+
+- Coming back from a channel to Live TV or to a search, or from a movie or show to a search, returns to what you opened.
+  After more than a few seconds away, it could land on the first country or in the search box instead.
+
 ## [0.13.1] - 2026-12-21
 
 ### Fixed
