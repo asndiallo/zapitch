@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,13 +40,14 @@ import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.presentation.catchup.recorded
 import app.zapitch.presentation.common.StationItem
 import app.zapitch.presentation.player.ChannelNumber
+import app.zapitch.presentation.player.ChannelStrip
 import app.zapitch.presentation.player.PlayerUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.digitKeys
 import app.zapitch.tv.ui.theme.screenMargin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.flow.emptyFlow
 import kotlin.time.Duration.Companion.seconds
 
 private val INFO = 4.seconds
@@ -61,11 +61,11 @@ private const val LIST_WIDTH = 0.45f
 /** How long a number waits for another digit, as on a TV. */
 private val TYPING = 2.seconds
 
-/** How often the time behind live is read, which is what a clock showing seconds needs. */
-private val BEHIND_TICK = 500.milliseconds
-
 private val pauseKeys =
     setOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE)
+
+private val zapKeys = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
+private val skipKeys = setOf(KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
 
 /** What can open beside the picture. Up and down move in it rather than change channel. */
 private enum class Aside {
@@ -73,10 +73,6 @@ private enum class Aside {
     More,
     Tracks,
     Numbers,
-    ;
-
-    /** The button Back returns to: what More opens returns to More. */
-    val opener get() = if (this == Channels) Channels else More
 }
 
 @Composable
@@ -97,10 +93,12 @@ fun PlayerScreen(
     sleep: Sleep,
     /** Goes to the favorite with this number. False when there's none. */
     onTune: (Int) -> Boolean = { false },
+    /** Channels to switch to, which the controls show below their buttons. */
+    strip: Flow<ChannelStrip> = emptyFlow(),
+    onChooseAmong: (Station, List<Station>) -> Unit = { _, _ -> },
 ) {
     val player = rememberLivePlayer(state.buffering, state.livePause, onReload)
     val pause = player?.pause?.collectAsStateWithLifecycle()?.value ?: LivePauseState()
-    var behind by remember { mutableLongStateOf(0L) }
     var keyPresses by remember { mutableIntStateOf(0) }
     var visible by remember { mutableStateOf(true) }
     var inControls by remember { mutableStateOf(false) }
@@ -108,14 +106,18 @@ fun PlayerScreen(
     var typed by remember { mutableStateOf("") }
     var missing by remember { mutableStateOf<Int?>(null) }
 
-    // Leaving a panel goes back to the button that opened it.
-    var backFrom by remember { mutableStateOf<Aside?>(null) }
     val video = remember { FocusRequester() }
-    val star = remember { FocusRequester() }
-    val buttons = remember { Aside.entries.associateWith { FocusRequester() } }
-    val openControls = {
+    val focus = remember { LiveFocus() }
+    val rewind = rememberLiveRewind(player, state.channel?.key, shown = visible)
+    val openControls = { on: FocusRequester ->
+        focus.landing = on
         visible = true
         inControls = true
+    }
+    val firstButton = if (pause.available) focus.play else focus.star
+    val closeControls = {
+        visible = false
+        inControls = false
     }
     val open = { panel: Aside ->
         visible = false
@@ -135,30 +137,16 @@ fun PlayerScreen(
         // Paused, the controls stay, as they say how to carry on.
         if (pause.paused) visible = true
     }
-    LaunchedEffect(player, visible) {
-        // Only the controls show it.
-        while (visible) {
-            behind = player?.behindMillis() ?: 0
-            delay(BEHIND_TICK)
-        }
-    }
     LaunchedEffect(state.channel?.key, keyPresses, visible, inControls, pause.paused) {
         if (pause.paused) return@LaunchedEffect
         delay(if (inControls) CHOOSING else INFO)
-        visible = false
-        inControls = false
+        closeControls()
     }
     LaunchedEffect(inControls, aside) {
         if (aside != null) return@LaunchedEffect
         // The controls are there from the next frame on.
         if (inControls) withFrameNanos {}
-        val from = backFrom
-        when {
-            !inControls -> video.requestFocus()
-            from != null -> buttons.getValue(from).requestFocus()
-            else -> star.requestFocus()
-        }
-        backFrom = null
+        (if (inControls) focus.landing else video).requestFocus()
     }
     val tune = {
         val number = typed.toIntOrNull()
@@ -180,23 +168,21 @@ fun PlayerScreen(
         delay(TYPING)
         missing = null
     }
-    BackHandler(enabled = inControls) {
-        visible = false
-        inControls = false
-    }
+    BackHandler(enabled = inControls) { closeControls() }
     BackHandler(enabled = aside != null) {
         // Leaving the pad is changing one's mind.
         if (aside == Aside.Numbers) typed = ""
-        backFrom = aside?.opener
+        // Back to the button that opened it.
+        val opener = if (aside == Aside.Channels) focus.list else focus.more
         aside = null
-        openControls()
+        openControls(opener)
     }
 
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            // Before the controls, so changing channel works from them too.
+            // Before the controls, so the channel keys work from them too.
             .onPreviewKeyEvent { event ->
                 val key = event.nativeKeyEvent
                 val digit = digitKeys[key.keyCode]
@@ -216,7 +202,19 @@ fun PlayerScreen(
                     }
                     return@onPreviewKeyEvent true
                 }
+                if (key.keyCode in skipKeys && pause.rewindable) {
+                    if (key.action == KeyEvent.ACTION_DOWN) {
+                        visible = true
+                        rewind.skip(key.keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, key.repeatCount)
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 if (aside != null) return@onPreviewKeyEvent false
+                if (inControls && key.keyCode in zapKeys) {
+                    // They move between the line, the buttons and the strip.
+                    if (key.action == KeyEvent.ACTION_DOWN) keyPresses++
+                    return@onPreviewKeyEvent false
+                }
                 val step =
                     when (key.keyCode) {
                         KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_DPAD_UP -> onNext
@@ -245,12 +243,15 @@ fun PlayerScreen(
                 .focusRequester(video)
                 .onOk {
                     val failed = state.error != null || player?.status?.value is PlaybackStatus.Failed
-                    if (failed) player?.retry() else openControls()
+                    if (failed) player?.retry() else openControls(firstButton)
                 }.onKeyEvent { event ->
                     val key = event.nativeKeyEvent
                     val sideways =
                         key.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || key.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
-                    if (sideways && key.action == KeyEvent.ACTION_DOWN) openControls()
+                    if (sideways && key.action == KeyEvent.ACTION_DOWN) {
+                        // Where they can move through what's kept, without having moved yet: a stray press shouldn't.
+                        openControls(if (pause.rewindable) focus.line else firstButton)
+                    }
                     sideways
                 }.focusable(),
         )
@@ -325,20 +326,35 @@ fun PlayerScreen(
                 playing = channel,
                 favorite = state.favorite,
                 guide = state.guide,
-                starFocus = star,
-                listFocus = buttons.getValue(Aside.Channels),
-                onChannels = { open(Aside.Channels) },
-                onToggleFavorite = onToggleFavorite,
-                moreFocus = buttons.getValue(Aside.More),
-                onMore = { open(Aside.More) },
+                focus = focus,
+                actions =
+                    LiveActions(
+                        onChannels = { open(Aside.Channels) },
+                        onToggleFavorite = onToggleFavorite,
+                        onMore = { open(Aside.More) },
+                        onHide = closeControls,
+                    ),
                 number = state.number,
                 pause =
                     LivePauseControls(
                         pause,
-                        behind,
+                        kept = { rewind.kept },
                         onPlayPause = { player?.togglePause() },
-                        onLive = { player?.goLive() },
+                        onSkip = rewind::skip,
+                        onLive = {
+                            rewind.forget()
+                            player?.goLive()
+                        },
                     ),
+                strip = {
+                    // Only once someone is choosing: zapping, the picture is the point.
+                    if (inControls) {
+                        LiveStrip(strip, station) { chosen, among ->
+                            inControls = false
+                            onChooseAmong(chosen, among)
+                        }
+                    }
+                },
             )
         }
         val shown = missing?.let { stringResource(R.string.no_favorite_number, it) } ?: typed.ifEmpty { null }

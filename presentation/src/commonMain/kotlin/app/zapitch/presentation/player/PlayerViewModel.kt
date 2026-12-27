@@ -20,6 +20,7 @@ import app.zapitch.presentation.common.marked
 import app.zapitch.presentation.common.toUiError
 import app.zapitch.presentation.guide.GuideNow
 import app.zapitch.presentation.guide.NowNext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,8 +29,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -60,7 +63,8 @@ public class PlayerViewModel(
     private var favorites: Set<ChannelKey> = emptySet()
 
     /** The favorites in their order, which numbers them. */
-    private var numbered: List<Station> = emptyList()
+    private val allFavorites = MutableStateFlow<List<Station>?>(null)
+    private val numbered: List<Station> get() = allFavorites.value.orEmpty()
     private val failed = mutableSetOf<ChannelKey>()
     private var requests = 0
     private var locateJob: Job? = null
@@ -84,6 +88,24 @@ public class PlayerViewModel(
             { it },
         ) { _, items -> items }
 
+    /**
+     * What the controls offer to switch to. Cold like [channels], and its recent channels are a snapshot too, since
+     * watching one would move it to the front.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    public val strip: Flow<ChannelStrip> =
+        guide.fill(
+            allFavorites.filterNotNull().mapLatest { favorites ->
+                if (favorites.isEmpty()) {
+                    val recent = observeStations(ChannelQuery.Recent).first().take(MAX_RECENT)
+                    ChannelStrip(favorites = false, recent.map { StationItem(it, favorite = false) })
+                } else {
+                    ChannelStrip(stations = favorites.map { StationItem(it, favorite = true) })
+                }
+            },
+            { it.stations },
+        ) { strip, stations -> strip.copy(stations = stations) }
+
     init {
         viewModelScope.launch {
             // A snapshot: watching reorders "Recent", which must not shuffle the queue mid-zap.
@@ -95,7 +117,7 @@ public class PlayerViewModel(
         showGuide(guide)
         viewModelScope.launch {
             observeStations(ChannelQuery.Favorites).collect { stations ->
-                numbered = stations
+                allFavorites.value = stations
                 _state.update { it.copy(number = numberOf(it.station), favoriteCount = stations.size) }
             }
         }
@@ -262,5 +284,9 @@ public class PlayerViewModel(
         lastPlayed.set(target.key)
         viewModelScope.launch { library.markWatched(target.key, clock.epochMillis()) }
         reload()
+    }
+
+    private companion object {
+        const val MAX_RECENT = 20
     }
 }

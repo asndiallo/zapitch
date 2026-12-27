@@ -83,6 +83,28 @@ internal class PlayerViewModelTest : ViewModelTest() {
         }
 
     @Test
+    fun theStripHasTheFavoritesOrWhatWasWatchedLatelyWithoutThem() =
+        test {
+            world.catalog.markWatched(testKey(3), 1)
+            val viewModel = viewModel(firstId = 2)
+            advanceUntilIdle()
+            val recent = viewModel.strip.first()
+            assertEquals(false, recent.favorites)
+            assertEquals(listOf(2L, 3L), recent.stations.map { it.station.preferred.key.id })
+            world.catalog.setFavorite(testKey(3), true)
+            world.catalog.setFavorite(testKey(1), true)
+            advanceUntilIdle()
+            val favorites = viewModel.strip.first()
+            assertEquals(true, favorites.favorites)
+            assertEquals(listOf(3L, 1L), favorites.stations.map { it.station.preferred.key.id })
+            // Zapping goes on through what was picked from.
+            val stations = favorites.stations.map { it.station }
+            viewModel.choose(stations[0], stations)
+            viewModel.next()
+            assertEquals(1, viewModel.playing())
+        }
+
+    @Test
     fun aFavoritesNumberTunesToItAndZappingGoesOnThroughFavorites() =
         test {
             world.catalog.setFavorite(testKey(3), true)

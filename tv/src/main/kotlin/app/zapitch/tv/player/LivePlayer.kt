@@ -17,6 +17,7 @@ import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.StreamHeaders
 import app.zapitch.domain.model.StreamLocation
 import app.zapitch.domain.playback.BufferPlan
+import app.zapitch.domain.playback.KeptLive
 import app.zapitch.domain.playback.LivePauseState
 import app.zapitch.domain.playback.LiveSession
 import app.zapitch.domain.playback.PlaybackFailure
@@ -105,11 +106,14 @@ class LivePlayer(
 
     fun goLive() = live.goLive()
 
-    /** How far behind what's on now playback is, or 0 when it's live. */
-    fun behindMillis(): Long {
-        val kept = recorder ?: return 0
-        if (player.currentTimeline.isEmpty) return 0
-        return (kept.newestMicros / 1_000 - player.currentPosition).coerceAtLeast(0)
+    fun seekTo(positionMillis: Long) = live.seekTo(positionMillis)
+
+    /** Where playback is in what's kept, or null when nothing is. */
+    fun kept(): KeptLive? {
+        val kept = recorder ?: return null
+        val oldest = kept.oldestMicros() ?: return null
+        if (player.currentTimeline.isEmpty) return null
+        return KeptLive(oldest / 1_000, player.currentPosition, kept.newestMicros / 1_000)
     }
 
     private fun closeRecorder() {
@@ -188,6 +192,12 @@ class LivePlayer(
         override fun play() = player.play()
 
         override fun pause() = player.pause()
+
+        override fun seekTo(positionMillis: Long) {
+            // Later than the newest segment's start, there may be nothing to play yet.
+            val live = recorder?.liveMicros() ?: return
+            player.seekTo(positionMillis.coerceAtMost(live / 1_000))
+        }
 
         override fun seekToLive() {
             recorder?.liveMicros()?.let { player.seekTo(it / 1_000) }

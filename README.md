@@ -25,7 +25,7 @@ The TV app:
 | | |
 |---|---|
 | ![Home, with a followed team's match on now, what to continue with the time left, and your list](docs/screenshots/home.jpg) | ![Live TV, with countries, categories and what each channel shows now, and a button to see them as tiles](docs/screenshots/live.jpg) |
-| ![The guide, a grid of channels and times with a line at now, and the days it reaches](docs/screenshots/guide.jpg) | ![A paused live channel with its favorite number, what's on and how far behind live it is, with buttons to play, go back to live, its channel list, a star, and More, which holds the way back to the last channel, a number pad, its qualities and a sleep timer](docs/screenshots/live-player.jpg) |
+| ![The guide, a grid of channels and times with a line at now, and the days it reaches](docs/screenshots/guide.jpg) | ![A live channel being watched behind live: its favorite number, what's on, a line with what's kept and what's live, buttons to go back, play, return to live, its channel list, a star and More, and the favorites below](docs/screenshots/live-player.jpg) |
 | ![Movies, with categories and posters](docs/screenshots/movies.jpg) | ![A show over a still from it, with where to resume and its episodes as pictures](docs/screenshots/show.jpg) |
 | ![The player, with next episode selected](docs/screenshots/player.jpg) | ![Sports, with a match of a followed team](docs/screenshots/sports.jpg) |
 
@@ -48,7 +48,7 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
 | Logins, profiles, favorites and history kept the same on your TV and your Mac | ✓ | ✓ |
 | An encrypted backup of everything, restored on any TV or Mac | ✓ | ✓ |
 | Sign in from your phone with a QR code | ✓ | |
-| Pause live TV | ✓ | |
+| Pause live TV and go back in it, and films faster or slower | ✓ | |
 | The full guide, with a search, reminders and extra XMLTV guides | ✓ | |
 | Catch-up for recorded programmes | ✓ | |
 | Sports: what's live and when, on which channels, with your teams first | ✓ | |

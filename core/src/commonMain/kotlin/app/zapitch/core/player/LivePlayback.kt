@@ -129,6 +129,8 @@ public class LivePlayback(
 
         override fun pause() = player.pause()
 
+        override fun seekTo(positionMillis: Long) = Unit
+
         override fun seekToLive() = Unit
 
         override fun stop() {

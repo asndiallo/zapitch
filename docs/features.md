@@ -30,7 +30,9 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - Favorites are numbered in an order you choose in Library. Type a number with the remote's digits, or with the
   number pad in More on remotes without them.
 - A choice of language and subtitles, kept from one channel to the next.
-- Pause live TV, and go back to live. Up to 30 minutes are kept as you watch, or only from when you pause, or none.
+- Pause live TV, go back in it, and return to live. Up to 30 minutes are kept as you watch, or only from when you pause,
+  or none.
+- Favorites, or recent channels, below the player's controls, with what's on each.
 
 ## Guide
 
@@ -48,7 +50,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 
 ## Players
 
-- Few buttons: channels and a star on live TV, play and skipping in films and shows, and More for the rest.
+- Few buttons: play and skipping, a channel list and a star on live TV, and More for the rest.
+- Movies, shows and recordings at 0.75 to 2 times their speed.
 - A picture that's whole, fills the screen, is stretched or is 4:3, for channels whose shape isn't your TV's. Change it
   in More while you watch.
 - Sound in AC-3, E-AC-3, DTS and MP2, even on TVs that can't decode it themselves.

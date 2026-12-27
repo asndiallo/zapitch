@@ -54,6 +54,10 @@ class LiveSessionTest {
             calls += "pause"
         }
 
+        override fun seekTo(positionMillis: Long) {
+            calls += "seek to $positionMillis"
+        }
+
         override fun seekToLive() {
             calls += "seek to live"
         }
@@ -81,7 +85,7 @@ class LiveSessionTest {
         assertFalse(live.pause.value.available, "nothing kept yet")
         live.keptReady(1)
         assertEquals(listOf("play kept 1"), engine.take())
-        assertEquals(LivePauseState(available = true), live.pause.value)
+        assertEquals(LivePauseState(available = true, rewindable = true), live.pause.value)
         assertTrue(live.keeping)
     }
 
@@ -126,6 +130,37 @@ class LiveSessionTest {
         assertEquals(listOf("close recorder", "play news"), engine.take())
         assertFalse(live.keeping)
         assertEquals(LivePauseState(available = true), live.pause.value)
+    }
+
+    @Test
+    fun whatsKeptCanBeGoneBackInPlayingOrPaused() {
+        val live = session(LivePause.Always)
+        live.open(news)
+        live.seekTo(5_000)
+        assertEquals(listOf("record news as 1"), engine.take(), "nothing kept yet")
+        live.keptReady(1)
+        engine.take()
+        live.seekTo(5_000)
+        live.pause()
+        live.seekTo(3_000)
+        assertEquals(listOf("seek to 5000", "pause", "seek to 3000"), engine.take())
+        assertTrue(live.pause.value.paused)
+    }
+
+    @Test
+    fun whatIsntKeptCantBeGoneBackIn() {
+        val live = session(LivePause.WhenPaused)
+        live.open(news)
+        live.seekTo(5_000)
+        assertEquals(listOf("play news"), engine.take())
+        live.pause()
+        live.keptReady(1)
+        assertTrue(live.pause.value.rewindable)
+        live.goLive()
+        engine.take()
+        live.seekTo(5_000)
+        assertEquals(emptyList(), engine.take())
+        assertFalse(live.pause.value.rewindable)
     }
 
     @Test
@@ -201,6 +236,7 @@ class LiveSessionTest {
         engine.take()
         live.recordingFailed(1, PlaybackFailure.Refused)
         assertEquals(listOf("close recorder", "fail Refused"), engine.take())
+        assertFalse(live.pause.value.rewindable)
         assertFalse(live.pause.value.paused)
         assertFalse(live.keeping)
     }

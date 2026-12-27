@@ -248,6 +248,8 @@ private fun ProfileScreens(
                         videoOptions = container.video(),
                         sleep = container.sleep(),
                         onTune = viewModel::tune,
+                        strip = viewModel.strip,
+                        onChooseAmong = viewModel::choose,
                     )
                 }
             },

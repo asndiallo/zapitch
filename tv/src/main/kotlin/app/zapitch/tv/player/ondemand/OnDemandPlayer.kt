@@ -5,11 +5,13 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import app.zapitch.domain.model.StreamLocation
 import app.zapitch.domain.playback.BufferPlan
+import app.zapitch.domain.playback.PlaybackSpeed
 import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.tv.player.PlaybackSession
 import app.zapitch.tv.player.StreamSources
@@ -33,6 +35,11 @@ class OnDemandPlayer(
 
     private val _paused = MutableStateFlow(false)
     val paused: StateFlow<Boolean> = _paused.asStateFlow()
+
+    private val _speed = MutableStateFlow(PlaybackSpeed.NORMAL)
+
+    /** As it really plays: sound passed on to an amplifier as it is can't be sped up. */
+    val speed: StateFlow<Float> = _speed.asStateFlow()
 
     val player: ExoPlayer =
         session.player.also {
@@ -82,12 +89,19 @@ class OnDemandPlayer(
         player.playWhenReady = !player.playWhenReady
     }
 
+    /** Kept from one episode to the next. */
+    fun setSpeed(speed: Float) = player.setPlaybackSpeed(speed)
+
     fun seekTo(positionMillis: Long) {
         val end = durationMillis
         player.seekTo(if (end > 0) positionMillis.coerceIn(0, end) else positionMillis.coerceAtLeast(0))
     }
 
     fun release() = session.release()
+
+    override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+        _speed.value = playbackParameters.speed
+    }
 
     override fun onPlayWhenReadyChanged(
         playWhenReady: Boolean,

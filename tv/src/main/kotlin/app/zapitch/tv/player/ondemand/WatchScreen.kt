@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -28,6 +30,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.PictureFit
+import app.zapitch.domain.playback.PlaybackSpeed
 import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.domain.playback.SeekSteps
 import app.zapitch.presentation.ondemand.UpNext
@@ -98,6 +101,10 @@ private fun WatchOverlay(
     val status by player.status.collectAsStateWithLifecycle()
     val paused by player.paused.collectAsStateWithLifecycle()
     val tracks by player.tracks.tracks.collectAsStateWithLifecycle()
+    val speed by player.speed.collectAsStateWithLifecycle()
+    // The player goes when the app does, and its speed with it.
+    var chosenSpeed by rememberSaveable { mutableFloatStateOf(PlaybackSpeed.NORMAL) }
+    LaunchedEffect(player, chosenSpeed) { player.setSpeed(chosenSpeed) }
     var position by remember { mutableLongStateOf(0) }
     var seekTarget by remember { mutableStateOf<Long?>(null) }
     var visible by remember { mutableStateOf(true) }
@@ -252,7 +259,7 @@ private fun WatchOverlay(
                 }.focusable(),
         )
         PlaybackStatusMessage(status, state.error, Modifier.align(Alignment.Center))
-        val progress = WatchProgress(seekTarget ?: position, player.durationMillis, paused, failed, tracks)
+        val progress = WatchProgress(seekTarget ?: position, player.durationMillis, paused, failed, tracks, speed)
         // More opens over the picture alone, as on the live player.
         if (visible && !offering && !choosingEpisodes && !choosingMore) {
             WatchControls(state, progress, actions, controls, landing)
@@ -276,6 +283,7 @@ private fun WatchOverlay(
                         choosingTracks = true
                     },
                     // It stays open for these, since each press moves to the next choice.
+                    onSpeed = { chosenSpeed = PlaybackSpeed.after(speed) },
                     video = videoOptions,
                     sleep = sleep,
                 ),
