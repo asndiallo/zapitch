@@ -48,7 +48,8 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
 | Logins, profiles, favorites and history kept the same on your TV and your Mac | ✓ | ✓ |
 | An encrypted backup of everything, restored on any TV or Mac | ✓ | ✓ |
 | Sign in from your phone with a QR code | ✓ | |
-| Pause live TV and go back in it, and films faster or slower | ✓ | |
+| Pause live TV and go back in it | ✓ | |
+| Films and shows faster or slower | ✓ | ✓ |
 | The full guide, with a search, reminders and extra XMLTV guides | ✓ | |
 | Catch-up for recorded programmes | ✓ | |
 | Sports: what's live and when, on which channels, with your teams first | ✓ | |

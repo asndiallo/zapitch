@@ -203,6 +203,9 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     /// At the output, since mpv's own mute is only heard once the two seconds it has handed over have played.
     private func applyMute() { set("ao-mute", muted ? "yes" : "no") }
 
+    /// For what plays and what's opened after it. mpv keeps the pitch of voices.
+    func play(speed: Float) { set("speed", String(speed)) }
+
     // MARK: Tracks
 
     /// Plays [track], and starts the next channel in its language.

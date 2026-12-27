@@ -24,6 +24,7 @@ struct TitleActions {
     let playOrPause: () -> Void
     let skip: (_ forward: Bool) -> Void
     let next: (() -> Void)?
+    let speed: Binding<Float>
 }
 
 /// While a channel plays beside the lists.
@@ -63,6 +64,8 @@ struct PlayerCommands: Commands {
             Button("Next Episode") { title?.next?() }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
                 .disabled(title?.next == nil)
+            SpeedPicker(speed: title?.speed ?? .constant(PlaybackSpeed.shared.NORMAL))
+                .disabled(title == nil)
             Divider()
             Button("Previous Channel") { channel?.previous() }
                 .keyboardShortcut(.upArrow, modifiers: [])
