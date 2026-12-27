@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.unit.dp
 import app.zapitch.domain.model.Title
-import app.zapitch.tv.ui.component.SoftText
+import app.zapitch.tv.ui.component.SectionTitle
 import app.zapitch.tv.ui.shell.rememberFocus
 
 /** A titled row of posters. [row] keeps where focus was in each row apart. */
@@ -26,7 +26,7 @@ internal fun <T> PosterRow(
 ) {
     if (items.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SoftText(heading)
+        SectionTitle(heading)
         LazyRow(
             Modifier.focusRestorer(),
             // Room for a focused poster to grow.

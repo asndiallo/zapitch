@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Look
+
+- The TV app has a new typeface, with larger, wider titles, and clearer headings above rows.
+- Each screen fades in as it opens.
+
 ## [0.13.1] - 2026-12-21
 
 ### Fixed

@@ -231,7 +231,7 @@ internal fun PlaceholderPosters(
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 repeat(columns) { column ->
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.fillMaxWidth().aspectRatio(POSTER_RATIO).placeholder(pulse, corner = 8.dp))
+                        Box(Modifier.fillMaxWidth().aspectRatio(POSTER_RATIO).placeholder(pulse, corner = 10.dp))
                         Spacer(Modifier.height(2.dp))
                         Box(
                             Modifier

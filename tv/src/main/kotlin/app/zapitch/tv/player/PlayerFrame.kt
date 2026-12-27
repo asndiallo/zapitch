@@ -1,7 +1,5 @@
 package app.zapitch.tv.player
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,18 +8,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import app.zapitch.tv.ui.theme.fadeIn
 import app.zapitch.tv.ui.theme.screenMargin
 
-private const val FADE_MILLIS = 200
 private val fadeLength = 72.dp
 
 // Text only sits where it's at least this dark, so it can be read over a white picture.
@@ -34,10 +29,7 @@ internal fun PlayerFrame(
     top: @Composable ColumnScope.() -> Unit,
     bottom: @Composable ColumnScope.() -> Unit,
 ) {
-    // Only fades in. Controls that are fading out could still be reached with the remote.
-    val alpha = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { alpha.animateTo(1f, tween(FADE_MILLIS)) }
-    Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }) {
+    Box(Modifier.fillMaxSize().fadeIn()) {
         Column(
             Modifier
                 .align(Alignment.TopStart)

@@ -40,7 +40,7 @@ private val colors =
 
 @Composable
 fun ZapitchTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors) {
+    MaterialTheme(colorScheme = colors, shapes = zapitchShapes, typography = zapitchTypography) {
         CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
     }
 }

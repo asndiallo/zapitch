@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -198,7 +197,7 @@ private fun ChannelCell(
         Modifier
             .width(channelWidth)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(6.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(if (here) scheme.secondaryContainer else scheme.background)
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -229,7 +228,7 @@ private fun RowScope.ProgrammeCell(
             .weight(millis.toFloat())
             .fillMaxHeight()
             .padding(end = gap)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(
                 when {
                     highlighted -> scheme.inverseSurface
