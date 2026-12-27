@@ -24,7 +24,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 
 - One row per channel, with its qualities together and automatic fallback when one fails.
 - A channel plays on beside the lists when you go back to them. Pick it again for the full screen, or another to switch.
-  It stops after 5, 15 or 30 minutes without a press, or doesn't stay at all: you choose in Settings.
+  It stops after 5, 15 or 30 minutes without a press, or doesn't stay at all: you choose in Settings, or in
+  the Mac's Playback menu, where the minutes count from the last use of the Mac.
 - What's on the channel in focus, now and next, without opening it.
 - Channels as a list, or as tiles with what's on and how far through it is. Each profile keeps its choice.
 - Channel up and down, automatic reconnect, and a choice of fast or stable start.
@@ -34,7 +35,7 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
   number pad in More on remotes without them.
 - A choice of language and subtitles, kept from one channel to the next.
 - Pause live TV, go back in it, and return to live. Up to 30 minutes are kept as you watch, or only from when you pause,
-  or none.
+  or none. On a Mac, channels sent as HLS can't be paused.
 - Favorites, or recent channels, below the player's controls, with what's on each.
 
 ## Guide
