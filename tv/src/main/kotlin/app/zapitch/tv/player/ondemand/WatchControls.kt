@@ -37,19 +37,22 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.zapitch.domain.playback.MediaTracks
+import app.zapitch.domain.playback.PlaybackSpeed
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.R
 import app.zapitch.tv.player.MoreEntry
 import app.zapitch.tv.player.PlayerFrame
+import app.zapitch.tv.player.SeekLine
 import app.zapitch.tv.player.Sleep
 import app.zapitch.tv.player.VideoOptions
-import app.zapitch.tv.player.onOk
 import app.zapitch.tv.player.pictureEntry
+import app.zapitch.tv.player.seekKeys
 import app.zapitch.tv.player.sleepEntry
 import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.ondemand.clock
 import app.zapitch.tv.ui.ondemand.episodeCode
 import app.zapitch.tv.ui.ondemand.episodeTitle
+import java.text.NumberFormat
 
 /** The controls that focus can be sent to. */
 internal enum class WatchControl { Position, Play, More }
@@ -70,6 +73,7 @@ internal data class WatchProgress(
     val paused: Boolean,
     val failed: Boolean,
     val tracks: MediaTracks,
+    val speed: Float = PlaybackSpeed.NORMAL,
 )
 
 @Composable
@@ -107,64 +111,24 @@ private fun Position(
     modifier: Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val label = stringResource(R.string.position)
     val duration = progress.durationMillis
     Row(
         modifier
             .fillMaxWidth()
             .height(28.dp)
             .onFocusChanged { focused = it.isFocused }
-            .onOk(actions.onPlayPause)
-            .onPreviewKeyEvent { event ->
-                val key = event.nativeKeyEvent
-                val forward = key.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
-                when {
-                    key.keyCode == KeyEvent.KEYCODE_DPAD_UP -> {
-                        if (key.action == KeyEvent.ACTION_DOWN) actions.onHide()
-                        true
-                    }
-
-                    forward || key.keyCode == KeyEvent.KEYCODE_DPAD_LEFT -> {
-                        if (key.action == KeyEvent.ACTION_DOWN) actions.onSkip(forward, key.repeatCount)
-                        true
-                    }
-
-                    else -> {
-                        false
-                    }
-                }
-            }.semantics { contentDescription = label }
-            .focusable(),
+            .seekKeys(stringResource(R.string.position), actions.onSkip, actions.onPlayPause, actions.onHide),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(clock(progress.positionMillis), color = Color.White)
-        Timeline(
+        SeekLine(
             if (duration > 0) progress.positionMillis.toFloat() / duration else 0f,
             focused,
             Modifier.weight(1f),
         )
         // A stream that doesn't say how long it is has no time left to show.
         if (duration > 0) Text(remainingClock(progress.positionMillis, duration), color = Color.White)
-    }
-}
-
-/** Lime is how far it got. White, like everywhere, is focus. */
-@Composable
-private fun Timeline(
-    fraction: Float,
-    focused: Boolean,
-    modifier: Modifier,
-) {
-    val played = MaterialTheme.colorScheme.primary
-    Box(modifier, contentAlignment = Alignment.CenterStart) {
-        ProgressLine(fraction, thick = focused, color = played)
-        Box(
-            Modifier
-                .align(BiasAlignment(fraction.coerceIn(0f, 1f) * 2 - 1, 0f))
-                .size(if (focused) 24.dp else 14.dp)
-                .background(if (focused) Color.White else played, CircleShape),
-        )
     }
 }
 
@@ -215,6 +179,7 @@ internal fun watchMore(
     onRestart: () -> Unit,
     onEpisodes: () -> Unit,
     onTracks: () -> Unit,
+    onSpeed: () -> Unit,
     video: VideoOptions,
     sleep: Sleep,
 ): List<MoreEntry> =
@@ -226,15 +191,31 @@ internal fun watchMore(
         if (progress.tracks.offersChoice) {
             add(MoreEntry.Action(R.drawable.ic_subtitles, stringResource(R.string.audio_and_subtitles), onTracks))
         }
+        add(
+            MoreEntry.Action(
+                R.drawable.ic_speed,
+                stringResource(R.string.speed),
+                onSpeed,
+                value = speedLabel(progress.speed),
+            ),
+        )
         add(pictureEntry(video))
         add(
             sleepEntry(sleep) {
                 // The end of the title, when its length is known.
                 (progress.durationMillis - progress.positionMillis)
                     .takeIf { progress.durationMillis > 0 && it > 0 }
-                    ?.let { System.currentTimeMillis() + it }
+                    ?.let { System.currentTimeMillis() + (it / progress.speed).toLong() }
             },
         )
+    }
+
+@Composable
+private fun speedLabel(speed: Float): String =
+    if (speed == PlaybackSpeed.NORMAL) {
+        stringResource(R.string.speed_normal)
+    } else {
+        stringResource(R.string.speed_times, NumberFormat.getInstance().format(speed))
     }
 
 @Composable

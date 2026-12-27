@@ -52,7 +52,8 @@ only classes that name concrete implementations.
   arrives in segments of about two seconds, cut at keyframes, to the cache; the player reads them as one MPEG-TS
   stream, waiting at its end as it would for the provider. The same TS reader as for a channel played directly keeps
   every language and subtitle, which HLS made from the recording would drop, and playback stays as close to live. The
-  segments are where seeking lands, so the reader never searches a stream that has no end. At most 30 minutes are kept,
+  segments are where seeking lands, so the reader never searches a stream that has no end. Going back moves within them
+  (`KeptLive`), so it opens no connection. At most 30 minutes are kept,
   less when space is short, and all of it is deleted on the next channel, on leaving, or when the app next starts.
 - **The keyboard is detached unless a field is being edited**, because some TV keyboards keep swallowing arrow keys.
 - **QR sign-in stays on the local network.** The TV listens on one private address, only while the code is shown, for

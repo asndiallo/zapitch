@@ -10,6 +10,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The TV app has a new typeface, with larger, wider titles, and clearer headings above rows.
 - Each screen fades in as it opens.
 
+### Players
+
+- Go back in live TV: 10 seconds at a time, or along the line, through the up to 30 minutes the TV keeps. The line shows
+  what's kept, where you are and what's live. Left and right open it, and move once it's in focus.
+- With a live channel's controls open, down reaches your favorites, or the channels watched lately, with what's on each.
+  Up and down still change channel while you watch, and the channel keys always do.
+- A live channel's controls say more about the programme, and show the time.
+- OK on live TV starts on Pause, as in films, rather than on the star.
+- Movies and shows play faster or slower: Speed, in More.
+
 ### Fixed
 
 - Coming back from a channel to Live TV or to a search, or from a movie or show to a search, returns to what you opened.

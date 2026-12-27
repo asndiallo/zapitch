@@ -37,6 +37,9 @@ public interface LiveEngine {
 
     public fun pause()
 
+    /** Moves to [positionMillis] in what the recorder keeps, or to what's live when that's later. */
+    public fun seekTo(positionMillis: Long)
+
     /** Moves to what's live in what the recorder keeps. */
     public fun seekToLive()
 

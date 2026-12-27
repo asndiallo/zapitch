@@ -43,6 +43,7 @@ import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleDetails
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
+import app.zapitch.domain.playback.KeptLive
 import app.zapitch.domain.playback.LivePauseState
 import app.zapitch.domain.playback.PlaybackStatus
 import app.zapitch.presentation.catchup.CatchUpUiState
@@ -57,6 +58,7 @@ import app.zapitch.presentation.ondemand.TitleSearchUiState
 import app.zapitch.presentation.ondemand.TitleUiState
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.presentation.pairing.PairingState
+import app.zapitch.presentation.player.ChannelStrip
 import app.zapitch.presentation.player.PlayerUiState
 import app.zapitch.presentation.profile.NewPinStep
 import app.zapitch.presentation.profile.ProfileEditorUiState
@@ -66,7 +68,9 @@ import app.zapitch.presentation.sleep.SleepState
 import app.zapitch.presentation.source.SourceEditorUiState
 import app.zapitch.presentation.sports.FixtureUiState
 import app.zapitch.presentation.sports.TeamChoice
+import app.zapitch.tv.player.LiveActions
 import app.zapitch.tv.player.LiveControls
+import app.zapitch.tv.player.LiveFocus
 import app.zapitch.tv.player.LivePauseControls
 import app.zapitch.tv.player.PlaybackStatusMessage
 import app.zapitch.tv.player.PlayerScreen
@@ -655,6 +659,14 @@ class ScreensTest : RemoteTest() {
         assertFocused("More")
         compose.onNodeWithContentDescription("Start over").assertDoesNotExist()
         press(listOf(ok, down))
+        assertFocused("Speed")
+        compose.onNodeWithText("Normal").assertExists()
+        // It stays open, so the next press goes on to the next speed.
+        press(listOf(ok))
+        compose.onNodeWithText("1.25×").assertExists()
+        press(listOf(ok))
+        compose.onNodeWithText("1.5×").assertExists()
+        press(listOf(down))
         assertFocused("Picture")
         press(listOf(down))
         assertFocused("Sleep timer")
@@ -713,46 +725,101 @@ class ScreensTest : RemoteTest() {
     }
 
     @Test
-    fun liveCanBePausedFromTheFirstButtonAndLiveTakesItBackWithFocusStayingInTheRow() {
+    fun liveIsPausedAndGoneBackInAndLiveReturnsWithFocusStayingInTheRow() {
         var paused by mutableStateOf(false)
-        var behindMillis by mutableStateOf(0L)
+        var kept by mutableStateOf(KeptLive(0, 600_000, 600_000))
         show {
-            val star = remember { FocusRequester() }
+            val focus = remember { LiveFocus().apply { landing = play } }
             LiveControls(
                 Station("Channel 1", listOf(channel(1)), channel(1)),
                 channel(1),
                 favorite = false,
                 guide = NowNext(),
-                starFocus = star,
-                listFocus = remember { FocusRequester() },
-                onChannels = {},
-                onToggleFavorite = {},
-                moreFocus = remember { FocusRequester() },
-                onMore = {},
+                focus = focus,
+                actions =
+                    LiveActions(
+                        onChannels = {},
+                        onToggleFavorite = {},
+                        onMore = {},
+                        onHide = { events += "hide" },
+                    ),
                 pause =
                     LivePauseControls(
-                        LivePauseState(available = true, paused = paused),
-                        behindMillis,
+                        LivePauseState(available = true, paused = paused, rewindable = true),
+                        kept = { kept },
                         onPlayPause = { paused = !paused },
-                        onLive = { behindMillis = 0 },
+                        onSkip = { forward, repeats ->
+                            kept = kept.copy(positionMillis = kept.skip(kept.positionMillis, repeats, forward))
+                        },
+                        onLive = { kept = kept.copy(positionMillis = kept.newestMillis) },
                     ),
             )
-            LaunchedEffect(Unit) { star.requestFocus() }
+            LaunchedEffect(Unit) { focus.play.requestFocus() }
         }
-        // The star is still where focus starts; pausing is the first button.
-        assertFocused("Add to favorites")
-        press(listOf(left, left))
         assertFocused("Pause")
         press(listOf(ok))
         assertFocused("Play")
-        behindMillis = 90_000
-        compose.onNodeWithText("01:30 behind live").assertExists()
-        press(listOf(ok, right))
+        press(listOf(ok, left))
+        assertFocused("Back 10 s")
+        press(listOf(ok, ok))
+        compose.onNodeWithText("00:20 behind live").assertExists()
+        // On the line, left and right move through what's kept.
+        press(listOf(up))
+        assertFocused("Position")
+        press(listOf(left, left, right))
+        compose.onNodeWithText("00:30 behind live").assertExists()
+        press(listOf(down, right, right, right))
         assertFocused("Live")
         press(listOf(ok))
         // Live goes away once pressed, and focus goes to its neighbour rather than nowhere.
         assertFocused("Pause")
-        compose.onNodeWithText("01:30 behind live").assertDoesNotExist()
+        compose.onNodeWithText("behind live", substring = true).assertDoesNotExist()
+        press(listOf(up, up))
+        assertEquals(listOf("hide"), events)
+    }
+
+    @Test
+    fun withTheControlsOpenDownReachesTheFavoritesAndOnlyTheChannelKeysZap() {
+        val items = stations(4)
+        show {
+            PlayerScreen(
+                PlayerUiState(items[1].station, channel(2)),
+                onNext = { events += "up" },
+                onPrevious = { events += "down" },
+                onLastChannel = {},
+                onQuality = {},
+                onToggleFavorite = {},
+                channels = flowOf(items),
+                onChoose = {},
+                onToggleFavoriteOf = {},
+                onCatchUp = { _, _ -> },
+                onReload = {},
+                onFailed = {},
+                videoOptions = VideoOptions(),
+                sleep = Sleep(),
+                strip = flowOf(ChannelStrip(stations = items)),
+                onChooseAmong = { station, among -> events += "chose ${station.name} of ${among.size}" },
+            )
+        }
+        // Watching, they change channel, and the strip isn't in the way.
+        press(listOf(up, down))
+        assertEquals(listOf("up", "down"), events)
+        compose.onNodeWithText("Favorites").assertDoesNotExist()
+        press(listOf(ok, down))
+        // It starts on the channel playing.
+        assertFocused("Channel 2")
+        press(listOf(up))
+        assertFocused("Add to favorites")
+        press(listOf(down, right))
+        assertFocused("Channel 3")
+        assertEquals(2, events.size)
+        press(listOf(Key.ChannelUp))
+        assertEquals("up", events.last())
+        press(listOf(ok, down, right, ok))
+        assertEquals("chose Channel 3 of 4", events.last())
+        // Choosing closes the controls, so up changes channel again.
+        press(listOf(up))
+        assertEquals("up", events.last())
     }
 
     private fun showNumbered(state: PlayerUiState) {
@@ -891,7 +958,7 @@ class ScreensTest : RemoteTest() {
         showPlayer(next = null) {
             VideoOptions(picture) { picture = tvPictures[tvPictures.indexOf(picture) + 1] }
         }
-        press(listOf(right, right, ok, down))
+        press(listOf(right, right, ok, down, down))
         assertPictureIsChosenInMore()
         assertEquals(PictureFit.FourThree, picture)
     }

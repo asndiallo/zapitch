@@ -104,6 +104,9 @@ internal class TimeShiftRecorder(
             }
         }
 
+    /** Where the oldest that's still kept starts. */
+    fun oldestMicros(): Long? = lock.withLock { window.oldest()?.startMicros }
+
     /** Where what's live starts: the newest segment's start time. */
     fun liveMicros(): Long? = lock.withLock { window.newest()?.startMicros }
 

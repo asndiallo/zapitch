@@ -88,68 +88,6 @@ private fun Waiting(
     }
 }
 
-/** What everyone uses, and More for the rest, so the picture stays the point. */
-@Composable
-internal fun LiveControls(
-    station: Station,
-    playing: Channel,
-    favorite: Boolean,
-    guide: NowNext,
-    starFocus: FocusRequester,
-    listFocus: FocusRequester,
-    onChannels: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    moreFocus: FocusRequester,
-    onMore: () -> Unit,
-    /** Its number among the favorites, if it's one. */
-    number: Int? = null,
-    pause: LivePauseControls = LivePauseControls(),
-) = PlayerFrame(
-    top = { StationTitle(station, playing, number) },
-    bottom = {
-        Showing(guide)
-        if (pause.behind) {
-            Text(stringResource(R.string.behind_live, clock(pause.behindMillis)), color = Color.LightGray)
-        }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-        ) {
-            // Live goes once it's pressed, so focus moves to its neighbour first.
-            val playFocus = remember { FocusRequester() }
-            if (pause.state.available) {
-                val paused = pause.state.paused
-                // One button throughout, so it keeps focus as it changes.
-                IconAction(
-                    if (paused) R.drawable.ic_play else R.drawable.ic_pause,
-                    stringResource(if (paused) R.string.play else R.string.pause),
-                    pause.onPlayPause,
-                    Modifier.focusRequester(playFocus),
-                )
-            }
-            if (pause.behind) {
-                IconAction(R.drawable.ic_live, stringResource(R.string.go_live), {
-                    playFocus.requestFocus()
-                    pause.onLive()
-                })
-            }
-            IconAction(
-                R.drawable.ic_list,
-                stringResource(R.string.channels),
-                onChannels,
-                Modifier.focusRequester(listFocus),
-            )
-            IconAction(
-                if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
-                stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite),
-                onToggleFavorite,
-                Modifier.focusRequester(starFocus),
-            )
-            IconAction(R.drawable.ic_more, stringResource(R.string.more), onMore, Modifier.focusRequester(moreFocus))
-        }
-    },
-)
-
 /** What More lists for a live channel. Each is there only when it can be done. */
 @Composable
 internal fun liveMore(
@@ -189,63 +127,6 @@ internal fun liveMore(
             }
         }
     }
-
-@Composable
-private fun StationTitle(
-    station: Station,
-    playing: Channel,
-    number: Int?,
-) = Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-    Column {
-        ZapIcon(R.drawable.ic_up)
-        ZapIcon(R.drawable.ic_down)
-    }
-    number?.let { Text("$it", color = Color.White, style = MaterialTheme.typography.headlineMedium) }
-    Logo(playing.logoUrl ?: station.preferred.logoUrl, 56.dp)
-    Text(
-        station.name,
-        Modifier.weight(1f),
-        color = Color.White,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        style = MaterialTheme.typography.headlineMedium,
-    )
-}
-
-@Composable
-private fun Showing(guide: NowNext) {
-    guide.now?.let { programme ->
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                programme.title,
-                Modifier.weight(1f, fill = false),
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(timeRange(programme), color = Color.LightGray, maxLines = 1)
-        }
-        // Shown for seconds at a time, so it needn't move.
-        ProgressLine(
-            remember(programme) { programme.fraction(System.currentTimeMillis()) },
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
-    guide.next?.let {
-        Text(
-            stringResource(R.string.next_programme, clockTime(it.startMillis), it.title),
-            color = Color.LightGray,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/** Says which way changes channel. */
-@Composable
-private fun ZapIcon(icon: Int) =
-    Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), Color.White)
 
 private val PlaybackFailure.message: Int
     get() =

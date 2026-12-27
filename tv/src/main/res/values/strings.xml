@@ -270,9 +270,12 @@
     <string name="live_pause">Pause live TV</string>
     <string name="live_pause_always">Always ready</string>
     <string name="live_pause_when_paused">When paused</string>
-    <string name="live_pause_always_detail">Keeps up to 30 minutes on the TV as you watch, so pausing loses nothing.</string>
+    <string name="live_pause_always_detail">Keeps up to 30 minutes on the TV as you watch, so you can pause and go back.</string>
     <string name="live_pause_when_paused_detail">Starts keeping the channel when you pause. Writes much less to the TV.</string>
     <string name="live_pause_off_detail">Live TV plays straight from your provider and can\'t be paused.</string>
+    <string name="speed">Speed</string>
+    <string name="speed_normal">Normal</string>
+    <string name="speed_times" translatable="false">%1$s×</string>
     <string name="picture">Picture</string>
     <string name="picture_whole">Whole</string>
     <string name="picture_fill">Fill the screen</string>

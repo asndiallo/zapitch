@@ -71,12 +71,18 @@ public class LiveSession(
         engine.play()
     }
 
+    /** Moves within what's kept, playing or paused as it was. Nothing when what plays isn't kept. */
+    public fun seekTo(positionMillis: Long) {
+        if (_pause.value.rewindable) engine.seekTo(positionMillis)
+    }
+
     /** Back to what's on now. Only kept while paused, it plays from the provider again and writes no more. */
     public fun goLive() {
         val location = current ?: return
         _pause.value = _pause.value.copy(paused = false)
         if (livePause == LivePause.WhenPaused) {
             closeRecorder()
+            _pause.value = _pause.value.copy(rewindable = false)
             engine.playDirectly(location, asHls = false)
         } else {
             if (recording != null) engine.seekToLive()
@@ -111,7 +117,7 @@ public class LiveSession(
     public fun keptReady(recording: Long) {
         if (recording != this.recording) return
         engine.playKept(recording, playWhenReady = !_pause.value.paused)
-        _pause.value = _pause.value.copy(available = true)
+        _pause.value = _pause.value.copy(available = true, rewindable = true)
     }
 
     /** The stream isn't one recorder [recording] can keep, or there's no room: it's played directly instead. */
@@ -145,7 +151,7 @@ public class LiveSession(
 
     private fun recover(failure: PlaybackFailure) {
         closeRecorder()
-        _pause.value = _pause.value.copy(paused = false)
+        _pause.value = _pause.value.copy(paused = false, rewindable = false)
         engine.fail(failure)
     }
 }
