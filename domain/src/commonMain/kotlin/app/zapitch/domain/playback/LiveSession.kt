@@ -15,7 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * Driven from one thread, the one [engine] is called on.
  */
 public class LiveSession(
-    private val livePause: LivePause,
+    /** Changed, it counts from the next stream opened. */
+    public var livePause: LivePause,
     private val engine: LiveEngine,
 ) {
     private var current: StreamLocation? = null

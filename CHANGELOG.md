@@ -34,6 +34,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Go back in live TV: 10 seconds at a time, or along the line, through the up to 30 minutes the TV keeps. The line shows
   what's kept, where you are and what's live. Left and right open it, and move once it's in focus.
+- On a Mac, pause live TV and go back in it: Space, ← and →, the buttons, or along the line, and L returns to live. Up
+  to 30 minutes are kept while you watch. Playback > Pause Live TV keeps them only from when you pause, or never.
+  Some channels, sent as HLS, can't be paused.
 - With a live channel's controls open, down reaches your favorites, or the channels watched lately, with what's on each.
   Up and down still change channel while you watch, and the channel keys always do.
 - A live channel's controls say more about the programme, and show the time.

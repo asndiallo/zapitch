@@ -111,6 +111,7 @@ In the player:
 | <kbd>F</kbd>, <kbd>M</kbd> | Full screen, mute |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Live TV: previous or next channel |
 | <kbd>⌫</kbd> | Live TV: the last channel watched |
-| <kbd>Space</kbd> | Movies and shows: play or pause |
-| <kbd>←</kbd> <kbd>→</kbd> | Movies and shows: 10 seconds back or forward |
+| <kbd>Space</kbd> | Play or pause |
+| <kbd>←</kbd> <kbd>→</kbd> | 10 seconds back or forward |
+| <kbd>L</kbd> | Live TV: back to live |
 | <kbd>⌘→</kbd> | Shows: next episode |

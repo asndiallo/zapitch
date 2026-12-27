@@ -61,6 +61,10 @@ only classes that name concrete implementations.
   segments are where seeking lands, so the reader never searches a stream that has no end. Going back moves within them
   (`KeptLive`), so it opens no connection. At most 30 minutes are kept,
   less when space is short, and all of it is deleted on the next channel, on leaving, or when the app next starts.
+- **The Mac keeps live TV the same way**, with the TV's `TsSegmenter` and limits: `LiveRecorder` holds the connection,
+  `KeptStream` the segments, and mpv reads them through `KeptFiles`. mpv's own cache on disk isn't used, as its file
+  only grows. A channel that isn't one MPEG-TS stream, such as HLS, plays straight from the provider and can't be
+  paused. `LivePlayback` decides for the Mac what's kept and when; an iPhone or iPad app would share it.
 - **The keyboard is detached unless a field is being edited**, because some TV keyboards keep swallowing arrow keys.
 - **QR sign-in stays on the local network.** The TV listens on one private address, only while the code is shown, for
   one submission and at most five minutes. The form is encrypted with a key that exists only in the QR code, which

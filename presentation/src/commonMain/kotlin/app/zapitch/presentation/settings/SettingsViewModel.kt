@@ -24,9 +24,11 @@ public class SettingsViewModel(
         store.update(current.copy(buffering = Buffering.entries.after(current.buffering)))
     }
 
-    public fun nextLivePause() {
-        val current = playback.value
-        store.update(current.copy(livePause = LivePause.entries.after(current.livePause)))
+    public fun nextLivePause(): Unit = chooseLivePause(LivePause.entries.after(playback.value.livePause))
+
+    /** For a menu that lists them all, as on a Mac. */
+    public fun chooseLivePause(livePause: LivePause) {
+        store.update(playback.value.copy(livePause = livePause))
     }
 
     public fun nextFormat() {

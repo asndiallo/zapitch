@@ -2,6 +2,7 @@ package app.zapitch.core.player
 
 import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.StreamLocation
+import app.zapitch.domain.playback.KeptLive
 import app.zapitch.domain.playback.LivePauseState
 import app.zapitch.domain.playback.LiveSession
 import app.zapitch.domain.playback.PlaybackFailure
@@ -14,43 +15,101 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 /**
- * Live TV in a [StreamPlayer]: plays each stream [streams] asks for, asks for it again with [requestStream] when
+ * Live TV in a [LiveStreamPlayer]: plays each stream [streams] asks for, asks for it again with [requestStream] when
  * [recovery] says a failure is worth it, and tells [onFailed] of one that isn't, so another quality can be tried.
- * What to do with a stream is [LiveSession]'s to say; nothing is kept to be paused. A refusal that
- * may be the provider still counting our last stream is left to [LagRetries].
+ * What to do with a stream, and whether to keep it so it can be paused, is [LiveSession]'s to say. A refusal that may
+ * be the provider still counting our last stream is left to [LagRetries].
  *
  * Lives on [scope]'s thread, which is the one [player] reports on.
  */
 public class LivePlayback(
-    private val player: StreamPlayer,
+    private val player: LiveStreamPlayer,
     streams: Flow<StreamRequest?>,
+    livePause: Flow<LivePause>,
     private val requestStream: () -> Unit,
     private val onFailed: (PlaybackFailure) -> Unit,
     private val scope: CoroutineScope,
     time: TimeSource = TimeSource.Monotonic,
     private val recovery: PlaybackRecovery = PlaybackRecovery(),
-) : StreamEvents {
+) : StreamEvents,
+    RecorderEvents {
     private val session = LiveSession(LivePause.Off, Engine())
     private var lastOpened: Int? = null
     private var reconnect: Job? = null
 
     private val lag = LagRetries(scope, time)
-    private val following = scope.launch { streams.collect(::follow) }
+    private val _kept = MutableStateFlow<KeptLive?>(null)
+    private var moving: Job? = null
+
+    private val following =
+        scope.launch {
+            // A stream seen again, as when only the setting changed, is asked for again, so the change counts at once.
+            combine(streams, livePause, ::Pair).collect { (stream, pause) ->
+                session.livePause = pause
+                follow(stream)
+            }
+        }
+    private val ticking =
+        scope.launch {
+            session.pause
+                .map { it.rewindable }
+                .distinctUntilChanged()
+                .collectLatest(::keepPlace)
+        }
 
     public val status: StateFlow<PlaybackStatus> = recovery.status
 
-    /** Whether it can be paused now, and whether it is: never, until live TV is kept to be paused. */
+    /** Whether it can be paused now, whether it is, and whether it can be gone back in. */
     public val pauseState: StateFlow<LivePauseState> = session.pause
 
-    /** As the screen would, for the system's controls. Does nothing while it can't be paused. */
+    /** Where it is in what's kept, or where it's being moved to. Null when nothing is kept. */
+    public val kept: StateFlow<KeptLive?> = _kept.asStateFlow()
+
+    /** Does nothing while it can't be paused. */
     public fun pause(): Unit = session.pause()
 
-    public fun resume(): Unit = session.resume()
+    public fun resume() {
+        // Paused for longer than is kept, it carries on from the oldest there is.
+        player.kept?.let { if (moving == null && it.positionMillis < it.oldestMillis) session.seekTo(it.oldestMillis) }
+        session.resume()
+    }
+
+    /** Several presses become one jump. */
+    public fun skip(forward: Boolean) {
+        val now = _kept.value ?: return
+        seekTo(now.skip(now.positionMillis, repeats = 0, forward))
+    }
+
+    public fun seekTo(positionMillis: Long) {
+        val now = _kept.value ?: return
+        val target = positionMillis.coerceIn(now.oldestMillis, maxOf(now.oldestMillis, now.newestMillis))
+        _kept.value = now.copy(positionMillis = target)
+        moving?.cancel()
+        moving =
+            scope.launch {
+                delay(SETTLE)
+                moving = null
+                session.seekTo(target)
+            }
+    }
+
+    /** Back to what's on now. */
+    public fun goLive() {
+        cancelMove()
+        session.goLive()
+    }
 
     override fun ready(): Unit = recovery.ready()
 
@@ -71,9 +130,23 @@ public class LivePlayback(
         if (!lag.takes(failure)) session.failed(failure, unknownContainer = false)
     }
 
+    override fun keptReady(recording: Long): Unit = session.keptReady(recording)
+
+    override fun notRecordable(recording: Long): Unit = session.notRecordable(recording)
+
+    override fun recordingFailed(
+        recording: Long,
+        httpStatus: Int?,
+    ) {
+        val failure = PlaybackFailure.of(httpStatus)
+        if (!lag.takes(failure)) session.recordingFailed(recording, failure)
+    }
+
     /** Frees the provider connection for good. */
     public fun close() {
         following.cancel()
+        ticking.cancel()
+        cancelMove()
         session.stop()
     }
 
@@ -98,12 +171,29 @@ public class LivePlayback(
         }
     }
 
+    /** Reads where it is while it's kept, for a line that moves. */
+    private suspend fun keepPlace(rewindable: Boolean) {
+        cancelMove()
+        _kept.value = null
+        while (rewindable) {
+            if (moving == null) {
+                _kept.value = player.kept?.let { it.copy(positionMillis = maxOf(it.positionMillis, it.oldestMillis)) }
+            }
+            delay(TICK)
+        }
+    }
+
+    private fun cancelMove() {
+        moving?.cancel()
+        moving = null
+    }
+
     private fun cancelReconnect() {
         reconnect?.cancel()
         reconnect = null
     }
 
-    /** What [session] asks of the player. Never asked to keep a stream, since it's made with live pause off. */
+    /** What [session] asks of the player. */
     private inner class Engine : LiveEngine {
         override fun playDirectly(
             location: StreamLocation,
@@ -116,22 +206,29 @@ public class LivePlayback(
         override fun record(
             location: StreamLocation,
             recording: Long,
-        ) = session.notRecordable(recording)
+        ) {
+            // It has no place yet in the channel it now keeps.
+            cancelMove()
+            lag.open { player.record(location, recording) }
+        }
 
         override fun playKept(
             recording: Long,
             playWhenReady: Boolean,
-        ) = Unit
+        ) {
+            if (playWhenReady) player.resume() else player.pause()
+            player.playKept(fromMillis = null)
+        }
 
-        override fun closeRecorder() = Unit
+        override fun closeRecorder() = player.closeRecorder()
 
         override fun play() = player.resume()
 
         override fun pause() = player.pause()
 
-        override fun seekTo(positionMillis: Long) = Unit
+        override fun seekTo(positionMillis: Long) = player.playKept(positionMillis)
 
-        override fun seekToLive() = Unit
+        override fun seekToLive() = player.playKept(fromMillis = null)
 
         override fun stop() {
             lag.forget()
@@ -156,5 +253,11 @@ public class LivePlayback(
                     }
             }
         }
+    }
+
+    private companion object {
+        /** What a clock showing seconds needs. */
+        val TICK = 500.milliseconds
+        val SETTLE = 400.milliseconds
     }
 }

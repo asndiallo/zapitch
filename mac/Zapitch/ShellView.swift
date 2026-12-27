@@ -44,7 +44,11 @@ struct ShellView: View {
         Observing(settings.model.playback) { playback in
             content.focusedSceneValue(
                 \.whileBrowsing,
-                Binding(get: { playback.whileBrowsing }, set: { settings.model.chooseWhileBrowsing(kept: $0) }))
+                Binding(get: { playback.whileBrowsing }, set: { settings.model.chooseWhileBrowsing(kept: $0) })
+            )
+            .focusedSceneValue(
+                \.livePause,
+                Binding(get: { playback.livePause }, set: { settings.model.chooseLivePause(livePause: $0) }))
         }
         .onChange(of: profile.sources) { follow() }
         // It plays on only beside the lists of Live TV.

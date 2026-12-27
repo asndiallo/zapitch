@@ -3,10 +3,22 @@ import Libmpv
 import ZapitchCore
 
 /// One libmpv player, drawing into [layer], so at most one provider connection is open. It tells [playback] what
-/// happens to the stream. Used from the main thread; mpv's own threads only wake it, and read films through [files].
+/// happens to the stream, and [recording] what happens to the live channel being kept, which it then plays instead of
+/// the provider's. Used from the main thread; mpv's own threads only wake it, and read through [files] or [keptFiles].
 @MainActor
-final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
-    enum Content { case live, titles }
+final class MpvPlayer: NSObject, @MainActor TitlePlayer, @MainActor LiveStreamPlayer, ObservableObject {
+    enum Content {
+        /// With a place to keep each channel.
+        case live(keep: () -> KeptStream)
+        case titles
+    }
+
+    private enum Next {
+        case stream(StreamLocation, startAtMillis: Int64)
+        case record(StreamLocation, recording: Int64)
+        /// From what's live when nil.
+        case kept(fromMillis: Int64?)
+    }
 
     let layer = MetalLayer()
     private(set) lazy var view = VideoView.LayerView(videoLayer: layer) { [weak self] in self?.resized() }
@@ -14,6 +26,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     /// False from opening a stream until its first picture, so the last channel's isn't shown meanwhile.
     @Published private(set) var showsPicture = false
     weak var playback: (any StreamEvents)?
+    weak var recording: (any RecorderEvents)?
     private(set) var tracks = Tracks()
     var onTracks: (() -> Void)?
 
@@ -26,11 +39,28 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     /// it otherwise.
     private var httpStatus: Int?
 
-    /// From asking mpv to load a stream until it says the stream has ended, which it does once the connection is closed.
-    private var loaded = false
+    /// How many streams mpv was asked to load and hasn't said have ended, which it does once the connection is closed.
+    /// More than one only while it goes from one place in what's kept to another.
+    private var loads = 0
+
+    /// From asking mpv to load a stream until it starts on it. Replaced before that, it would never say it ended.
+    private var starting = false
+
+    /// mpv was asked to stop, and to load nothing since.
+    private var stopping = false
 
     /// What to open once the stream that's loaded has let go of its connection.
-    private var waiting: (location: StreamLocation, startAtMillis: Int64)?
+    private var next: Next?
+
+    private let keep: (() -> KeptStream)?
+    private var recorder: LiveRecorder?
+    private let keptFiles = KeptFiles()
+
+    /// What's loaded is what [recorder] keeps, or kept, and where in it mpv started. Nil for the provider's stream.
+    private var keptFrom: Int64?
+
+    /// This stream plays, or has. Until then mpv's clock is the last one's.
+    private var clockIsCurrent = false
 
     /// Where films are read from, or nil for live TV, which mpv reads itself.
     private let files: TitleFiles?
@@ -45,7 +75,17 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     private var nudged = false
 
     init(_ content: Content) {
-        files = content == .titles ? TitleFiles() : nil
+        let options: KeyValuePairs<String, String>
+        switch content {
+        case .live(let keep):
+            self.keep = keep
+            files = nil
+            options = Self.liveOptions
+        case .titles:
+            keep = nil
+            files = TitleFiles()
+            options = Self.titleOptions
+        }
         super.init()
         layer.backgroundColor = NSColor.black.cgColor
         layer.framebufferOnly = true
@@ -54,7 +94,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         // Drawn with Metal through MoltenVK, decoded by the Mac's hardware where it can. mpv takes the layer's address.
         var target = Int64(Int(bitPattern: Unmanaged.passUnretained(layer).toOpaque()))
         mpv_set_option(mpv, "wid", MPV_FORMAT_INT64, &target)
-        for options in [Self.options, content == .titles ? Self.titleOptions : Self.liveOptions] {
+        for options in [Self.options, options] {
             for (name, value) in options { mpv_set_option_string(mpv, name, value) }
         }
         mpv_request_log_messages(mpv, "warn")
@@ -65,6 +105,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         }
         defaultUserAgent = string("user-agent") ?? ""
         files?.serve(mpv)
+        if keep != nil { keptFiles.serve(mpv) }
         mpv_observe_property(mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG)
         mpv_observe_property(mpv, 0, "track-list", MPV_FORMAT_NONE)
         waker.player = self
@@ -80,6 +121,9 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
         self.mpv = nil
         // mpv waits for what it's reading, so that ends first.
         files?.cancel()
+        keptFiles.read(from: nil)
+        recorder?.close()
+        recorder = nil
         mpv_terminate_destroy(mpv)
     }
 
@@ -103,13 +147,7 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
             Task { [weak self] in self?.playback?.failed(httpStatus: nil, notVideo: false) }
             return
         }
-        if loaded {
-            waiting = (location, startAtMillis)
-            files?.cancel()
-            command("stop")
-        } else {
-            load(location, startAtMillis)
-        }
+        letGo(for: .stream(location, startAtMillis: startAtMillis))
     }
 
     func resume() {
@@ -123,25 +161,117 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     }
 
     func stop() {
-        waiting = nil
+        next = nil
         showsPicture = false
+        letGo()
+    }
+
+    // MARK: LiveStreamPlayer
+
+    var kept: KeptLive? {
+        guard let kept = recorder?.kept, let from = keptFrom, let oldest = kept.oldestMillis?.int64Value else {
+            return nil
+        }
+        let along = clockIsCurrent ? max(positionMillis, 0) : 0
+        return KeptLive(oldestMillis: oldest, positionMillis: from + along, newestMillis: kept.newestMillis)
+    }
+
+    func record(location: StreamLocation, recording: Int64) { letGo(for: .record(location, recording: recording)) }
+
+    func playKept(fromMillis: KotlinLong?) {
+        let kept = Next.kept(fromMillis: fromMillis?.int64Value)
+        if loads > 0, keptFrom != nil {
+            // Straight from one place to another, so the picture stays until the next. There's no connection to end.
+            next = kept
+            if !starting { proceed() }
+        } else {
+            letGo(for: kept)
+        }
+    }
+
+    func closeRecorder() {
+        guard let recorder else { return }
+        self.recorder = nil
+        recorder.close()
+        playback?.letGo()
+    }
+
+    private func startRecorder(_ location: StreamLocation, _ number: Int64) {
+        guard let keep, let url = URL(string: location.url) else {
+            recording?.notRecordable(recording: number)
+            return
+        }
+        closeRecorder()
+        keptFrom = nil
+        let request = URLRequest(
+            stream: url, userAgent: location.headers.userAgent ?? defaultUserAgent, referrer: location.headers.referrer)
+        let recorder = LiveRecorder(keep(), request: request) { [weak self] news in
+            switch news {
+            case .ready: self?.recording?.keptReady(recording: number)
+            case .notRecordable: self?.recording?.notRecordable(recording: number)
+            case .failed(let status):
+                self?.recording?.recordingFailed(
+                    recording: number, httpStatus: status.map { KotlinInt(int: Int32($0)) })
+            }
+        }
+        self.recorder = recorder
+        playback?.opening()
+        recorder.start()
+    }
+
+    private func loadKept(_ fromMillis: Int64?) {
+        guard let reader = recorder?.kept.reader(millis: fromMillis.map { KotlinLong(longLong: $0) }) else { return }
+        keptFrom = reader.startMillis
+        keptFiles.read(from: reader)
+        load(KeptFiles.address, startAtMillis: 0)
+    }
+
+    // MARK: One stream after the other
+
+    /// Has mpv let go of what's loaded, and opens [next] once its connection is closed.
+    private func letGo(for next: Next) {
+        self.next = next
+        if loads > 0 { letGo() } else { proceed() }
+    }
+
+    private func letGo() {
         files?.cancel()
+        keptFiles.read(from: nil)
+        stopping = true
         command("stop")
     }
 
+    private func proceed() {
+        guard let next else { return }
+        self.next = nil
+        switch next {
+        case .stream(let location, let startAtMillis): load(location, startAtMillis)
+        case .record(let location, let recording): startRecorder(location, recording)
+        case .kept(let fromMillis): loadKept(fromMillis)
+        }
+    }
+
     private func load(_ location: StreamLocation, _ startAtMillis: Int64) {
-        httpStatus = nil
-        loaded = true
-        // The last video's shape isn't this one's.
-        nudged = false
-        setAspect()
+        keptFrom = nil
         playback?.opening()
         set("user-agent", location.headers.userAgent ?? defaultUserAgent)
         set("referrer", location.headers.referrer ?? "")
+        let address = files?.address(for: location, userAgent: location.headers.userAgent ?? defaultUserAgent)
+        load(address ?? location.url, startAtMillis: startAtMillis)
+    }
+
+    private func load(_ address: String, startAtMillis: Int64) {
+        httpStatus = nil
+        clockIsCurrent = false
+        loads += 1
+        starting = true
+        stopping = false
+        // The last video's shape isn't this one's.
+        nudged = false
+        setAspect()
         set("pause", paused ? "yes" : "no")
         set("start", startAtMillis > 0 ? Self.seconds(startAtMillis) : "none")
-        let address = files?.address(for: location, userAgent: location.headers.userAgent ?? defaultUserAgent)
-        command("loadfile", address ?? location.url, "replace")
+        command("loadfile", address, "replace")
     }
 
     /// The video's place changed size. MPVKit's Metal context reads the size only when mpv sets up the video, which a
@@ -235,7 +365,21 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     private func readEvents() {
         while let mpv, let event = mpv_wait_event(mpv, 0)?.pointee, event.event_id != MPV_EVENT_NONE {
             switch event.event_id {
+            case MPV_EVENT_START_FILE:
+                starting = false
+                // Moved again meanwhile.
+                if case .kept = next, keptFrom != nil { proceed() }
+            case MPV_EVENT_IDLE:
+                // Nothing is loaded, also when one it never started on was stopped, which it doesn't say.
+                if stopping, loads > 0 {
+                    loads = 0
+                    starting = false
+                    proceed()
+                }
             case MPV_EVENT_PLAYBACK_RESTART:
+                // Of the stream before this one, if this one hasn't started.
+                if starting { break }
+                clockIsCurrent = true
                 // An error logged while it opened was overcome.
                 httpStatus = nil
                 showsPicture = true
@@ -246,13 +390,17 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
             case MPV_EVENT_SEEK:
                 if files != nil { playback?.buffering() }
             case MPV_EVENT_END_FILE:
-                loaded = false
+                loads = max(loads - 1, 0)
+                // Replaced by another place in what's kept.
+                if loads > 0 { break }
                 // A refusal of the next stream may be the provider still counting this one.
-                playback?.letGo()
-                if let next = waiting {
+                if keptFrom == nil { playback?.letGo() }
+                if next != nil {
                     // What ended was let go of for this one.
-                    waiting = nil
-                    load(next.location, next.startAtMillis)
+                    proceed()
+                } else if keptFrom != nil, recorder == nil {
+                    // It ended with its recorder, which has said why.
+                    break
                 } else if let ended = event.data?.assumingMemoryBound(to: mpv_event_end_file.self).pointee {
                     endFile(ended)
                 }
@@ -388,8 +536,8 @@ final class MpvPlayer: NSObject, @MainActor TitlePlayer, ObservableObject {
     ]
 
     private static let liveOptions: KeyValuePairs<String, String> = [
-        // Live TV isn't rewound yet, so nothing behind what plays is kept, and a few seconds ahead are enough, where
-        // mpv's default would keep up to 150 MB of a stream with no end.
+        // Going back reads what a [LiveRecorder] keeps, so nothing behind what plays is, and a few seconds ahead are
+        // enough, where mpv's default would keep up to 150 MB of a stream with no end.
         "demuxer-max-back-bytes": "0",
         "demuxer-max-bytes": "32MiB",
     ]
