@@ -8,7 +8,13 @@ import androidx.tv.material3.Text
 
 @Composable
 fun PlaceTitle(text: String) {
-    Text(text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineMedium)
+    Text(text, style = MaterialTheme.typography.headlineMedium)
+}
+
+/** The name of a row or of a part of a screen. */
+@Composable
+fun SectionTitle(text: String) {
+    Text(text, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
 }
 
 @Composable

@@ -138,7 +138,7 @@ private fun Item(
                     .fillMaxWidth()
                     .onFocusChanged { focused = it.isFocused }
                     .semantics { contentDescription = label },
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+            shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.large),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             // No boxes: only the focused item gets one, and only the open menu has focus.
             colors =

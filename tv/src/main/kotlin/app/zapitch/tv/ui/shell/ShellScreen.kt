@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import app.zapitch.domain.model.Profile
+import app.zapitch.tv.ui.theme.fadeIn
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -94,7 +95,7 @@ fun ShellScreen(
                     .focusGroup()
                     .padding(start = 12.dp, top = 27.dp, end = 48.dp),
             ) {
-                states.SaveableStateProvider(place) { content(place) }
+                states.SaveableStateProvider(place) { Box(Modifier.fadeIn()) { content(place) } }
             }
         }
         MenuShade(inSidebar)

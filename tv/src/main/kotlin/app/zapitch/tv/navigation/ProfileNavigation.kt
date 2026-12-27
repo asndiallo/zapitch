@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
@@ -36,6 +37,7 @@ import app.zapitch.tv.ui.groups.GroupsScreen
 import app.zapitch.tv.ui.profile.ProfileEditorScreen
 import app.zapitch.tv.ui.reminder.ReminderBanner
 import app.zapitch.tv.ui.sports.FixtureScreen
+import app.zapitch.tv.ui.theme.fadeIn
 
 @Composable
 fun ProfileNavigation(
@@ -103,6 +105,8 @@ private fun Reminders(
     }
 }
 
+private fun fadingIn() = NavEntryDecorator<Route> { entry -> Box(Modifier.fillMaxSize().fadeIn()) { entry.Content() } }
+
 @Composable
 private fun ProfileScreens(
     container: AppContainer,
@@ -121,8 +125,9 @@ private fun ProfileScreens(
             listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
+                remember { fadingIn() },
             ),
-        // No animation: overlapping screens would fight over remote focus.
+        // The next screen fades in once the last is gone: overlapping, they would fight over remote focus.
         transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
         popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
         predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },

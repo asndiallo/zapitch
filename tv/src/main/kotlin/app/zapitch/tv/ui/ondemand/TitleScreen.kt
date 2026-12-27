@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,17 +36,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.zapitch.domain.model.Episode
-import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleDetails
-import app.zapitch.domain.model.TitleKind
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.ondemand.PlayTarget
 import app.zapitch.presentation.ondemand.TitleUiState
@@ -132,7 +128,6 @@ private fun TitlePage(
             Text(
                 title.name,
                 Modifier.padding(horizontal = screenEdge).width(textWidth),
-                fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.displayMedium,
@@ -198,7 +193,7 @@ private fun Poster(url: String?) {
             Modifier
                 .width(210.dp)
                 .aspectRatio(POSTER_RATIO)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         contentScale = ContentScale.Crop,
     )
