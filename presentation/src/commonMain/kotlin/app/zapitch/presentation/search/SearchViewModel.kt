@@ -97,7 +97,8 @@ public class SearchViewModel(
     private val results: Flow<SearchUiState> =
         combine(
             found,
-            fixtures.onStart { emit(emptyList()) },
+            // Events take a moment to work out. Until then, the ones already shown stay, or none the first time.
+            fixtures.onStart { emit(state.value.events) },
             library.favorites(),
             reminders.reminders(),
         ) { found, all, favorites, set ->

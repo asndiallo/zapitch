@@ -86,10 +86,11 @@ public class ChannelBrowserViewModel(
                 if (category == null) {
                     flowOf(null to emptyList())
                 } else {
-                    // Nothing read yet, so the categories show while a large one's channels load.
+                    // Nothing read yet, so the categories show while a large one's channels load. Coming back to
+                    // channels already shown, they stay until read again: a row that leaves loses the remote's focus.
                     observeStations(ChannelQuery.InCategory(category))
                         .map<List<Station>, Pair<CategoryKey?, List<Station>>> { category to it }
-                        .onStart { emit(null to emptyList()) }
+                        .onStart { if (!shows(category)) emit(null to emptyList()) }
                 }
             }
 
@@ -115,6 +116,8 @@ public class ChannelBrowserViewModel(
     public fun toggle(station: Station) {
         viewModelScope.launch { toggleFavorite(station) }
     }
+
+    private fun shows(category: CategoryKey) = state.value.let { it.category == category && !it.loadingStations }
 
     private fun uiState(
         place: Place,
