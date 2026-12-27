@@ -24,6 +24,7 @@ public class GetTitleDetails(
         val details = provider.details(account, key.kind, key.id)
         // Lists of movies carry no genre, so this is how a movie gets one.
         details.genre?.takeIf { it.isNotBlank() }?.let { writer.setGenre(key, it) }
+        details.backdropUrl?.let { writer.setPicture(key, it) }
         lock.withLock {
             recent[key] = details
             if (recent.size > MAX_REMEMBERED) recent.remove(recent.keys.first())

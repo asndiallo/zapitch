@@ -353,7 +353,7 @@ private fun playLabel(target: PlayTarget): String {
 }
 
 @Composable
-private fun facts(
+internal fun facts(
     title: Title,
     details: TitleDetails?,
 ): String =

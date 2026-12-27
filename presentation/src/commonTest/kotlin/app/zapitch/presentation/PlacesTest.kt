@@ -20,14 +20,17 @@ import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Section
 import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.TimePrecision
+import app.zapitch.domain.model.TitleDetails
 import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.sports.FixtureBoard
+import app.zapitch.domain.usecase.GetTitleDetails
 import app.zapitch.domain.usecase.LoadTitles
 import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.presentation.browse.ChannelBrowserViewModel
 import app.zapitch.presentation.browse.ChannelSearchViewModel
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.UiError
+import app.zapitch.presentation.home.HomeLook
 import app.zapitch.presentation.home.HomeUiState
 import app.zapitch.presentation.home.HomeViewModel
 import app.zapitch.presentation.library.LibraryShelf
@@ -104,6 +107,7 @@ internal class PlacesTest : ViewModelTest() {
             world.guideNow,
             world.reminders,
             titles,
+            GetTitleDetails(titles, world.vault, titles),
         )
 
     private suspend fun addSource(refreshedAt: Long) {
@@ -113,6 +117,31 @@ internal class PlacesTest : ViewModelTest() {
             world.sources.all.value
                 .map { it.copy(refreshedAtEpochMillis = refreshedAt) }
     }
+
+    @Test
+    fun homeAsksOnlyAboutTheTitleSomeoneStoppedOnAndShowsItsPictureFirst() =
+        test {
+            world.vault.save(testSource, testAccount)
+            titles.details = TitleDetails("Plot", backdropUrl = "wide")
+            titles.answering = 1.seconds
+            val viewModel = home()
+            val seen = mutableListOf<HomeLook?>()
+            backgroundScope.launch { viewModel.look.collect { seen += it } }
+            runCurrent()
+            viewModel.look(testTitle(1).key)
+            advanceTimeBy(100)
+            viewModel.look(testTitle(2).key, "known")
+            advanceTimeBy(1_500)
+            val (first, second) = seen.filterNotNull()
+            assertEquals(listOf(testTitle(2).key), seen.mapNotNull { it?.key }.distinct())
+            assertEquals("known" to null, first.pictureUrl to first.details)
+            assertEquals("wide" to "Plot", second.pictureUrl to second.details?.plot)
+            assertEquals(1, titles.requested.count { it == "details" })
+            assertEquals(mapOf(testTitle(2).key to "wide"), titles.pictures.toMap())
+            viewModel.look(null)
+            runCurrent()
+            assertEquals(null, viewModel.look.value)
+        }
 
     @Test
     fun homeShowsYourTeamsFirstThenRecentAndFavorites() =

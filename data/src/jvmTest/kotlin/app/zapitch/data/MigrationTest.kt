@@ -445,6 +445,30 @@ class MigrationTest {
         }
 
     @Test
+    fun version19KeepsWhatWasWatchedAndLearnsPictures() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source(id, name, uid) VALUES (4, 'S', 's4')",
+                    "INSERT INTO profile(id, name, color, uid) VALUES (6, 'P', 'Sky', 'p6')",
+                    "INSERT INTO profileSource(profileId, sourceId) VALUES (6, 4)",
+                    "INSERT INTO watch VALUES (6, 4, 'Movie', 1, 0, 'Film', NULL, NULL, NULL, 40000, 100000, 3)",
+                    from = 19,
+                )
+            val store = SqlWatchStore(db, ProfileId(6), io)
+            assertEquals(listOf("Film" to null), store.continueWatching().first().map { it.name to it.backdropUrl })
+            db.titleQueries.setPicture(4, "Movie", 1, "wide")
+            assertEquals(
+                "wide",
+                store
+                    .continueWatching()
+                    .first()
+                    .single()
+                    .backdropUrl,
+            )
+        }
+
+    @Test
     fun version18TellsWhetherThereIsAProfileFromItsName() =
         runTest {
             val db =

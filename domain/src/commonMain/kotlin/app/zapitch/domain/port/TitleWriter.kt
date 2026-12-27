@@ -48,6 +48,12 @@ public interface TitleWriter {
         genre: String,
     )
 
+    /** Remembers a title's wide picture, learned from its details, for cards that show it later. */
+    public suspend fun setPicture(
+        key: TitleKey,
+        url: String,
+    )
+
     public suspend fun markComplete(
         source: SourceId,
         kind: TitleKind,

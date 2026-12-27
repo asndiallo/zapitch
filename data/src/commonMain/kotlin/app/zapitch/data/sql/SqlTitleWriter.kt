@@ -107,6 +107,13 @@ public class SqlTitleWriter(
             }
         }
 
+    override suspend fun setPicture(
+        key: TitleKey,
+        url: String,
+    ) {
+        withContext(ioDispatcher) { queries.setPicture(key.source.value, key.kind.name, key.id, url) }
+    }
+
     override suspend fun markComplete(
         source: SourceId,
         kind: TitleKind,

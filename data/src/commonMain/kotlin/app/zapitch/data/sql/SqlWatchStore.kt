@@ -3,7 +3,7 @@ package app.zapitch.data.sql
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
-import app.zapitch.data.db.Watch
+import app.zapitch.data.db.Watched
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.MyListOrder
@@ -151,7 +151,7 @@ public class SqlWatchStore(
         }
     }
 
-    private fun toItem(row: Watch) =
+    private fun toItem(row: Watched) =
         ContinueItem(
             playable =
                 PlayableKey(
@@ -163,6 +163,7 @@ public class SqlWatchStore(
             season = row.season?.toInt(),
             number = row.number?.toInt(),
             progress = Progress(row.position, row.duration),
+            backdropUrl = row.backdropUrl,
         )
 
     private companion object {

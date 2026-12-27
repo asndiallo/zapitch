@@ -34,4 +34,6 @@ public data class ContinueItem(
     val season: Int? = null,
     val number: Int? = null,
     val progress: Progress,
+    /** A wide picture, once its details have been read. */
+    val backdropUrl: String? = null,
 )

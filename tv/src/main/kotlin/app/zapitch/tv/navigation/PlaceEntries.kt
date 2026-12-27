@@ -82,9 +82,11 @@ internal fun HomeEntry(
                 services.guideNow,
                 services.reminders,
                 services.titles,
+                container.core.titleDetails,
             )
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val look by viewModel.look.collectAsStateWithLifecycle()
     HomePlace(
         state = state,
         onFixture = { onGo(Route.Fixture(it.id)) },
@@ -95,6 +97,8 @@ internal fun HomeEntry(
         onTitle = { onGo(Route.TitlePage(it.key)) },
         onBrowse = onBrowse,
         onFollow = onFollow,
+        look = look,
+        onLook = viewModel::look,
     )
 }
 

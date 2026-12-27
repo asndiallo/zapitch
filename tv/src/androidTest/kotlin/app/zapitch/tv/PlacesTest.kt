@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -175,7 +177,7 @@ class PlacesTest : RemoteTest() {
         compose.onNodeWithText("Browse Live TV").assertDoesNotExist()
         state = HomeUiState(loaded = true, recent = stations(4), refresh = Operation.Done)
         compose.onNodeWithContentDescription("Loading channels…").assertDoesNotExist()
-        press(listOf(right))
+        // By itself: nothing could have focus until now.
         assertFocused("Channel 1")
         press(listOf(ok))
         assertEquals(listOf("Channel 1"), events)
@@ -208,6 +210,45 @@ class PlacesTest : RemoteTest() {
         compose.onNodeWithText("20 min left").assertExists()
         press(listOf(down, ok))
         assertEquals(listOf("Kept film"), events)
+    }
+
+    @Test
+    fun homeSaysWhichTitleIsInFocusAndBringsItsRowToTheTop() {
+        val films = titles(2)
+        val half =
+            ContinueItem(
+                PlayableKey(films[0].key),
+                "Half watched",
+                posterUrl = null,
+                progress = Progress(600_000, 1_800_000),
+                backdropUrl = "wide",
+            )
+        val looks = mutableListOf<Pair<Long?, String?>>()
+        showIn(Place.Home) {
+            HomePlace(
+                HomeUiState(loaded = true, unfinished = listOf(half), recent = stations(3), newest = films),
+                onFixture = {},
+                onContinue = {},
+                onPlay = { _, _ -> },
+                onReminder = {},
+                onToggleFavorite = {},
+                onTitle = {},
+                onBrowse = {},
+                onFollow = {},
+                onLook = { key, picture -> looks += key?.id to picture },
+            )
+        }
+        assertFocused("Half watched")
+        press(listOf(down))
+        assertFocused("Channel 1")
+        press(listOf(down, right))
+        assertFocused("Title 2")
+        assertEquals(listOf(1L to "wide", null to null, 1L to null, 2L to null), looks)
+        compose.onNodeWithText("Recently added").assertIsDisplayed()
+        compose.onNodeWithText("Continue watching").assertIsNotDisplayed()
+        press(listOf(up, up))
+        assertFocused("Half watched")
+        compose.onNodeWithText("Continue watching").assertIsDisplayed()
     }
 
     @Test

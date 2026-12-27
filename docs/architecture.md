@@ -114,7 +114,9 @@ only classes that name concrete implementations.
 - **Focus entry is explicit.** The sidebar always opens at the current place, and settings panes at their top.
 - **Movies and shows load as they're opened.** A category loads when it's looked at and is kept for a day. Loading
   everything, for search, only happens when asked. Kinds of provider without any simply have no categories.
-- **A profile's place in a title is stored with what's needed to show it**, so Home doesn't ask the provider.
+- **A profile's place in a title is stored with what's needed to show it**, so Home's rows don't ask
+  the provider. Only the title someone stops on does, for the top of the screen, through the same remembered answers as
+  its page (`GetTitleDetails`). Those also give its wide picture, kept in `titlePicture` for its card.
 - **Focus never strays.** When the focused item disappears, the shell puts focus back into the place. Don't nest a
   focusable panel inside another focusable area, or Back first steps out of it.
 - **A guide is read as a stream and kept only for channels the user has.** It's written in short transactions under the

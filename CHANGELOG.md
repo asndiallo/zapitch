@@ -10,6 +10,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The TV app has a new typeface, with larger, wider titles, and clearer headings above rows.
 - Each screen fades in as it opens.
 
+### Home
+
+- The top of Home shows the card in focus: a movie or show over a picture from it, with what it's about, or a channel's
+  programme. The row you're in moves up under it.
+- What to continue shows as wide pictures. A title you watched before this update shows its poster until you stop on it
+  or open it.
+
 ### Live TV
 
 - Going back from a channel to Live TV keeps it playing beside the lists, on the same connection. OK on it opens it full

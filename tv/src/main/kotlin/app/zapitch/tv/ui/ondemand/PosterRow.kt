@@ -40,7 +40,7 @@ internal fun <T> PosterRow(
     }
 }
 
-private val posterWidth = 112.dp
+internal val posterWidth = 112.dp
 
 /** A titled row of movies and shows, each opening its page. */
 @Composable

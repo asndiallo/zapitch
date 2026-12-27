@@ -1,0 +1,104 @@
+package app.zapitch.tv.ui.home
+
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import app.zapitch.domain.model.TitleKey
+import app.zapitch.tv.ui.component.SectionTitle
+import app.zapitch.tv.ui.shell.rememberFocus
+import kotlin.math.roundToInt
+
+/** What the top of Home says about the card in focus. */
+internal data class Featured(
+    val name: String,
+    val facts: String,
+    val text: String? = null,
+    val progress: Float? = null,
+    val progressText: String? = null,
+)
+
+internal class HomeCard(
+    val id: String,
+    val about: Featured,
+    /** Set for a movie or a show, whose page has more to say. */
+    val title: TitleKey? = null,
+    /** Its wide picture, if already known. */
+    val pictureUrl: String? = null,
+    val draw: @Composable (Modifier) -> Unit,
+)
+
+internal class HomeRow(
+    val id: String,
+    val heading: String,
+    val cards: List<HomeCard>,
+) {
+    fun focusId(card: HomeCard) = "$id/${card.id}"
+}
+
+/**
+ * Rows of cards, the one in focus always at the top, with its heading. All of them are there, so focus finds the next
+ * one before it's in view.
+ */
+@Composable
+internal fun HomeRows(
+    rows: List<HomeRow>,
+    /** The row in focus. */
+    current: String?,
+    onFocus: (HomeRow, HomeCard) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tops = remember { mutableStateMapOf<String, Int>() }
+    val shift by animateIntAsState(current?.let(tops::get) ?: 0, label = "rows")
+    Box(modifier.clipToBounds()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .wrapContentHeight(Alignment.Top, unbounded = true)
+                .offset { IntOffset(0, -shift) },
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            rows.filter { it.cards.isNotEmpty() }.forEach { row ->
+                Column(
+                    Modifier.onPlaced { tops[row.id] = it.positionInParent().y.roundToInt() },
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SectionTitle(row.heading)
+                    LazyRow(
+                        Modifier.focusRestorer(),
+                        // Room for a focused card to grow.
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        items(row.cards, key = { it.id }) { card ->
+                            card.draw(
+                                Modifier
+                                    .rememberFocus(row.focusId(card))
+                                    .onFocusChanged { if (it.isFocused) onFocus(row, card) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
