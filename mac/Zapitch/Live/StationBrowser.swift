@@ -8,6 +8,8 @@ struct StationBrowser: View {
     let hasKeyboard: Bool
     let toggleFavorite: (Station) -> Void
     let play: (Station) -> Void
+    /// Someone stopped on it, with the arrow keys or the mouse.
+    let look: (Station) -> Void
 
     @State private var listed = ListedStations()
     @Environment(\.coveredBelow) private var coveredBelow
@@ -59,6 +61,9 @@ struct StationBrowser: View {
                     play(item.station)
                     return .handled
                 }
+                .onChange(of: chosen, initial: true) {
+                    if let item = all.first(where: { $0.id == chosen })?.item { look(item.station) }
+                }
                 .onAppear {
                     if let chosen { scroll.scrollTo(chosen, anchor: .center) }
                 }
@@ -75,6 +80,7 @@ struct StationBrowser: View {
             let station = item.station
             let name = GroupPrefix.shared.remove(name: station.name, group: state.group)
             content(item, name, listed.id == chosen) { play(station) }
+                .onPointerRest { look(station) }
                 .contextMenu {
                     Button("Play") { play(station) }
                     Button(item.favoriteAction) { toggleFavorite(station) }

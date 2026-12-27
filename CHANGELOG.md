@@ -26,8 +26,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - On a Mac, the channel plays on beside the lists too, or over their corner in a narrow window, with a click or ⌘] for full
   size and ⌘. to stop it. It stops once nobody has used the Mac, in any app, for as long as Playback > Keep Playing While
   Browsing says.
-- On the TV, stopping on a channel shows what's on now, what it's about and what comes next. The list shows how far along each
-  programme is, and the qualities have moved beside it.
+- Stopping on a channel shows what's on now, what it's about and what comes next. The list shows how far along each
+  programme is, and the qualities have moved beside it. On a Mac, resting the pointer on a channel does it too, in a window
+  wide enough.
 
 ### Players
 
