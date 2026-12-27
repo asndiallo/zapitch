@@ -11,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.zapitch.domain.catalog.GroupPrefix
 import app.zapitch.domain.model.ChannelKey
@@ -32,6 +34,9 @@ fun StationTiles(
     onToggleFavorite: (Station) -> Unit,
     modifier: Modifier = Modifier,
     group: String? = null,
+    onLook: (Station) -> Unit = {},
+    // Three across beside the categories on a 960 dp wide TV.
+    minWidth: Dp = 170.dp,
 ) {
     val grid = rememberLazyGridState()
     val memory = LocalFocusMemory.current
@@ -40,7 +45,7 @@ fun StationTiles(
     LaunchedEffect(listKey) { if (!memory.restoring) grid.scrollToItem(0) }
     val now = minuteClock()
     LazyVerticalGrid(
-        GridCells.Adaptive(MIN_CARD_WIDTH.dp),
+        GridCells.Adaptive(minWidth),
         modifier.fillMaxSize().focusRestorer(),
         state = grid,
         // Room for a focused card to grow.
@@ -52,12 +57,12 @@ fun StationTiles(
             val title = GroupPrefix.remove(item.station.name, group)
             TvCard(
                 stationCard(item, now, onPlay, onToggleFavorite, title),
-                Modifier.rememberFocus(stationRowId(item.station)),
+                Modifier
+                    .rememberFocus(
+                        stationRowId(item.station),
+                    ).onFocusChanged { if (it.isFocused) onLook(item.station) },
                 fill = true,
             )
         }
     }
 }
-
-// Three across beside the categories on a 960 dp wide TV.
-private const val MIN_CARD_WIDTH = 170

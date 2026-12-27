@@ -10,6 +10,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The TV app has a new typeface, with larger, wider titles, and clearer headings above rows.
 - Each screen fades in as it opens.
 
+### Live TV
+
+- Going back from a channel to Live TV keeps it playing beside the lists, on the same connection. OK on it opens it full
+  screen again, OK on another switches to that one, and there's a button to stop it. It stops by itself after 5 minutes
+  without a press. Settings > Playback > Keep watching while browsing makes that 15 or 30 minutes, or turns it off.
+- Stopping on a channel shows what's on now, what it's about and what comes next. The list shows how far along each
+  programme is, and the qualities have moved beside it.
+
 ### Players
 
 - Go back in live TV: 10 seconds at a time, or along the line, through the up to 30 minutes the TV keeps. The line shows

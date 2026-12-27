@@ -75,5 +75,7 @@ sealed interface Route {
     data class Player(
         val query: ChannelQuery,
         val channel: ChannelKey,
+        /** Leaving it can keep the channel playing beside the lists it was opened from. */
+        val fromLiveTv: Boolean = false,
     ) : Route
 }

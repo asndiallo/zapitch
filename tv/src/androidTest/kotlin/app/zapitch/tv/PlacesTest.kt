@@ -80,6 +80,7 @@ import app.zapitch.tv.ui.library.HistoryActions
 import app.zapitch.tv.ui.library.LibraryPlace
 import app.zapitch.tv.ui.library.MyListActions
 import app.zapitch.tv.ui.live.ChannelBrowser
+import app.zapitch.tv.ui.live.LiveCorner
 import app.zapitch.tv.ui.ondemand.TitleBrowser
 import app.zapitch.tv.ui.profile.ProfilesPane
 import app.zapitch.tv.ui.reminder.ReminderBanner
@@ -101,6 +102,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Date
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** Every place is fully usable with a remote. */
 @RunWith(AndroidJUnit4::class)
@@ -279,6 +283,51 @@ class PlacesTest : RemoteTest() {
         assertEquals(true, events.last().startsWith("Channel"))
         press(listOf(left))
         assertFocused("Kids")
+    }
+
+    /** Shows a channel playing beside Live TV's lists, and returns whether it still is. */
+    private fun showCorner(idle: Duration): () -> Boolean {
+        val categories = listOf(Category(CategoryKey(SourceId(1), "News"), "News", "US"))
+        val all = stations(3)
+        var playing by mutableStateOf(true)
+        showIn(Place.LiveTv) {
+            ChannelBrowser(
+                ChannelBrowserUiState(true, listOf("US"), "US", categories, categories.first().key, all),
+                lastPlayed = null,
+                onGroup = {},
+                onCategory = {},
+                onPlay = { _, _ -> },
+                onToggleFavorite = {},
+                corner =
+                    LiveCorner(all.first().station, { events += "full screen" }, { playing = false }, idle) {}
+                        .takeIf { playing },
+                onLook = { events += it.name },
+            )
+        }
+        press(listOf(down, right, down))
+        assertFocused("Channel 2")
+        return { playing }
+    }
+
+    @Test
+    fun aChannelBesideTheListsOpensFullScreenAndStopReturnsToTheChannelInFocus() {
+        val playing = showCorner(10.minutes)
+        assertEquals(listOf("Channel 1", "Channel 2"), events)
+        press(listOf(right, ok))
+        assertEquals("full screen", events.last())
+        press(listOf(down))
+        assertFocused("Stop")
+        press(listOf(ok))
+        assertEquals(false, playing())
+        assertFocused("Channel 2")
+    }
+
+    @Test
+    fun aChannelBesideTheListsStopsOnceNothingIsPressed() {
+        val playing = showCorner(3.seconds)
+        press(listOf(right))
+        compose.waitUntil(10_000) { !playing() }
+        assertFocused("Channel 2")
     }
 
     @Test
@@ -510,6 +559,7 @@ class PlacesTest : RemoteTest() {
                         PlaybackPane(
                             PlaybackSettings(),
                             { events += "start" },
+                            {},
                             {},
                             {},
                             {},

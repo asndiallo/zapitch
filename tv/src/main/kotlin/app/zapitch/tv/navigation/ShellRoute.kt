@@ -19,7 +19,7 @@ import app.zapitch.tv.ui.shell.ShellScreen
 import app.zapitch.tv.ui.update.UpdateCard
 
 @Composable
-fun ShellRoute(
+internal fun ShellRoute(
     container: AppContainer,
     services: ProfileServices,
     profile: Profile,
@@ -27,6 +27,7 @@ fun ShellRoute(
     canSwitch: Boolean,
     onSwitchProfile: () -> Unit,
     gate: LockGate,
+    visits: LiveVisits,
     onGo: (Route) -> Unit,
 ) {
     var place by rememberSaveable { mutableStateOf(Place.Home) }
@@ -42,16 +43,18 @@ fun ShellRoute(
         topic = target
         goTo(Place.Settings)
     }
-    // Nothing plays while this is in front.
-    LaunchedEffect(inFront, profile.sources) {
-        if (inFront) {
+    // Only Live TV has somewhere to show it.
+    LaunchedEffect(place) { if (place != Place.LiveTv) visits.stopCorner() }
+    val quiet = inFront && visits.corner == null
+    LaunchedEffect(quiet, profile.sources) {
+        if (quiet) {
             container.updates?.checkIfDue()
             container.core.loadArrivals(profile.sources)
         }
     }
     container.updates?.let { updates ->
         val update by updates.state.collectAsStateWithLifecycle()
-        if (inFront && update.offered) UpdateCard(update, updates::install, updates::later)
+        if (quiet && update.offered) UpdateCard(update, updates::install, updates::later)
     }
     ShellScreen(
         place = place,
@@ -86,7 +89,7 @@ fun ShellRoute(
             }
 
             Place.LiveTv -> {
-                LiveTvEntry(services, onGo)
+                LiveTvEntry(container, services, visits, onGo)
             }
 
             Place.Guide -> {

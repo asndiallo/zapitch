@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -37,6 +38,13 @@ private const val ID = "station"
 /** What a station's row is remembered by, to bring focus back to it. */
 fun stationRowId(station: Station): String = "$ID/${station.id}"
 
+/** For a list with a panel beside it, which says the rest: rows show how far through it is what's on. */
+class StationsBeside(
+    /** The [Station.id] of the one playing beside the list. */
+    val playing: String?,
+    val onLook: (Station) -> Unit,
+)
+
 /** [group] is a country the screen already shows. [listKey] says which list this is, so another one starts at its top. */
 @Composable
 fun StationList(
@@ -48,7 +56,9 @@ fun StationList(
     modifier: Modifier = Modifier,
     group: String? = null,
     move: StationMove? = null,
+    beside: StationsBeside? = null,
 ) {
+    val now = if (beside != null) minuteClock() else 0L
     val state = rememberLazyListState()
     val memory = LocalFocusMemory.current
     val returnIndex = rememberReturnIndex(stations, lastPlayed)
@@ -60,7 +70,7 @@ fun StationList(
         contentPadding = PaddingValues(bottom = 27.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        stationRows(stations, onPlay, onToggleFavorite, group, move)
+        stationRows(stations, onPlay, onToggleFavorite, group, move, beside, now)
     }
 }
 
@@ -88,9 +98,12 @@ fun LazyListScope.stationRows(
     onToggleFavorite: (Station) -> Unit,
     group: String? = null,
     move: StationMove? = null,
+    beside: StationsBeside? = null,
+    now: Long = 0L,
 ) {
     items(stations, key = { stationRowId(it.station) }) { item ->
         val favorite = if (item.favorite) stringResource(R.string.favorite_mark) else null
+        val playing = beside != null && beside.playing == item.station.id
         val picked = move != null && move.picked == item.station.id
         TvRow(
             title = GroupPrefix.remove(item.station.name, group),
@@ -100,16 +113,24 @@ fun LazyListScope.stationRows(
             modifier =
                 Modifier
                     .rememberFocus(stationRowId(item.station))
+                    .onFocusChanged { if (it.isFocused) beside?.onLook(item.station) }
                     .then(if (picked) Modifier.movedBy(item.station, move) else Modifier)
                     .then(if (move != null) Modifier.animateItem() else Modifier),
             selected = picked,
             detail =
                 listOfNotNull(
-                    qualitySummary(item.station),
+                    if (beside == null) qualitySummary(item.station) else null,
+                    if (playing) stringResource(R.string.playing) else null,
                     favorite,
                 ).joinToString("   ").ifEmpty { null },
             supporting = item.now?.title,
-            mark = item.station.recorded()?.let { R.drawable.ic_history },
+            progress = if (beside != null) item.now?.fraction(now) else null,
+            mark =
+                when {
+                    beside == null -> item.station.recorded()?.let { R.drawable.ic_history }
+                    playing -> R.drawable.ic_live
+                    else -> null
+                },
             onLongClick = { onToggleFavorite(item.station) }.takeIf { move == null },
             leading = {
                 Row(

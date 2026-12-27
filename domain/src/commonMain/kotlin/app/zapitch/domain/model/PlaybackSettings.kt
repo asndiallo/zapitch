@@ -12,6 +12,7 @@ public data class PlaybackSettings(
     val picture: PictureFit = PictureFit.Whole,
     /** Switches the TV to a refresh rate that suits the video. Off by default: the screen goes dark while it switches. */
     val matchFrameRate: Boolean = false,
+    val whileBrowsing: WhileBrowsing = WhileBrowsing.FiveMinutes,
 )
 
 /**
@@ -27,6 +28,19 @@ public enum class Buffering { Fast, Balanced, Stable }
  * When live TV is kept so it can be paused: always while watching, only once paused, which writes far less, or never.
  */
 public enum class LivePause { Always, WhenPaused, Off }
+
+/**
+ * How long a channel plays on beside the lists of Live TV without a press. It ends by itself because it holds the
+ * provider's one connection, and channels and guides are only downloaded once nothing plays.
+ */
+public enum class WhileBrowsing(
+    public val minutes: Int,
+) {
+    Off(0),
+    FiveMinutes(5),
+    FifteenMinutes(15),
+    ThirtyMinutes(30),
+}
 
 /** Guides are large, so someone may want to say when. */
 public enum class GuideDownload { Automatic, WhenAsked }

@@ -3,6 +3,7 @@ package app.zapitch.core
 import app.zapitch.domain.model.Buffering
 import app.zapitch.domain.model.LivePause
 import app.zapitch.domain.model.PlaybackSettings
+import app.zapitch.domain.model.WhileBrowsing
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -31,7 +32,12 @@ class StoredPlaybackSettingsTest {
     @Test
     fun aChangeIsKeptForTheNextStart() {
         val file = MemoryFile()
-        val changed = PlaybackSettings(livePause = LivePause.WhenPaused, autoplayNext = false)
+        val changed =
+            PlaybackSettings(
+                livePause = LivePause.WhenPaused,
+                autoplayNext = false,
+                whileBrowsing = WhileBrowsing.ThirtyMinutes,
+            )
         StoredPlaybackSettings(file).update(changed)
         assertEquals(changed, StoredPlaybackSettings(file).settings.value)
     }

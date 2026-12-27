@@ -495,6 +495,30 @@ internal class PlacesTest : ViewModelTest() {
         }
 
     @Test
+    fun onlyTheChannelStoppedOnIsLookedUpAndAnotherCategoryStartsAtItsFirst() =
+        test {
+            catalog.categories.value = listOf(category("10", "US"), category("11", "US"))
+            val viewModel = browser()
+            watch(viewModel.state)
+            val seen = mutableListOf<String?>()
+            backgroundScope.launch { viewModel.details.collect { details -> seen += details?.station?.id } }
+            runCurrent()
+            val stations =
+                viewModel.state.value.stations
+                    .map { it.station }
+            assertEquals(stations[0].id, seen.last())
+            viewModel.look(stations[1])
+            advanceTimeBy(100)
+            viewModel.look(stations[2])
+            advanceTimeBy(300)
+            assertEquals(listOf(stations[0].id, stations[2].id), seen.filterNotNull())
+            // It has no channels, so nothing of the category before stays.
+            viewModel.openCategory(category("11", "US"))
+            runCurrent()
+            assertEquals(null, seen.last())
+        }
+
+    @Test
     fun categoriesShowWhileTheirChannelsLoadAndSaySo() =
         test {
             catalog.categories.value = listOf(category("10", "US"), category("11", "US"))

@@ -207,6 +207,11 @@
     <string name="loading_guide">Loading the guide…</string>
     <string name="no_information">No information</string>
     <string name="next_programme">%1$s  %2$s</string>
+    <string name="while_browsing">Keep watching while browsing</string>
+    <string name="while_browsing_detail">Back shrinks a channel beside the lists of Live TV. It stops after this long without a press.</string>
+    <string name="playing">Playing</string>
+    <string name="full_screen">%1$s, full screen</string>
+    <string name="stop">Stop</string>
     <string name="guide_download">Guide download</string>
     <string name="automatic">Automatic</string>
     <string name="when_asked">When asked</string>

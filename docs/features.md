@@ -23,6 +23,9 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 ## Live TV
 
 - One row per channel, with its qualities together and automatic fallback when one fails.
+- A channel plays on beside the lists when you go back to them. Pick it again for the full screen, or another to switch.
+  It stops after 5, 15 or 30 minutes without a press, or doesn't stay at all: you choose in Settings.
+- What's on the channel in focus, now and next, without opening it.
 - Channels as a list, or as tiles with what's on and how far through it is. Each profile keeps its choice.
 - Channel up and down, automatic reconnect, and a choice of fast or stable start.
 - A channel list inside the player, with what's on each channel, so changing channel doesn't stop the picture.
