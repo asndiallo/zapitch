@@ -54,6 +54,7 @@ import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.model.VersionName
 import app.zapitch.presentation.browse.ChannelBrowserUiState
 import app.zapitch.presentation.common.Operation
+import app.zapitch.presentation.common.UiError
 import app.zapitch.presentation.groups.GroupSection
 import app.zapitch.presentation.guide.GuideCursor
 import app.zapitch.presentation.guide.GuideDay
@@ -240,11 +241,11 @@ class PlacesTest : RemoteTest() {
         }
         assertFocused("Half watched")
         press(listOf(down))
+        assertFocused("Title 1")
+        press(listOf(down))
         assertFocused("Channel 1")
-        press(listOf(down, right))
-        assertFocused("Title 2")
-        assertEquals(listOf(1L to "wide", null to null, 1L to null, 2L to null), looks)
-        compose.onNodeWithText("Recently added").assertIsDisplayed()
+        assertEquals(listOf(1L to "wide", 1L to null, null to null), looks)
+        compose.onNodeWithText("Channel 1").assertIsDisplayed()
         compose.onNodeWithText("Continue watching").assertIsNotDisplayed()
         press(listOf(up, up))
         assertFocused("Half watched")
@@ -252,7 +253,7 @@ class PlacesTest : RemoteTest() {
     }
 
     @Test
-    fun homeEndsWithWhatWasAddedLately() {
+    fun homeHasWhatWasAddedLatelyBeforeChannels() {
         val kept = Title(TitleKey(SourceId(1), TitleKind.Movie, 1), "Kept film", year = 2012)
         val added = Title(TitleKey(SourceId(1), TitleKind.Show, 2), "New show")
         showIn(Place.Home) {
@@ -269,9 +270,9 @@ class PlacesTest : RemoteTest() {
             )
         }
         assertFocused("Kept film")
-        press(listOf(down))
+        press(listOf(down, down))
         assertFocused("Channel 1")
-        press(listOf(down))
+        press(listOf(up))
         compose.onNodeWithText("Recently added").assertExists()
         assertFocused("New show")
         // The same film in two rows: each row keeps its own.
@@ -279,8 +280,52 @@ class PlacesTest : RemoteTest() {
         assertFocused("Kept film")
         press(listOf(ok))
         assertEquals(listOf("Kept film"), events)
-        press(listOf(up, up))
+        press(listOf(up))
         assertFocused("Kept film")
+    }
+
+    @Test
+    fun homeStaysStillWhileChannelsDownloadAndWhatIsOnTurnsUp() {
+        val films = titles(3)
+        val running =
+            HomeUiState(loaded = true, myList = films, recent = stations(3), refresh = Operation.Running)
+        var state by mutableStateOf(running)
+        showIn(Place.Home) {
+            HomePlace(
+                state,
+                onFixture = {},
+                onContinue = {},
+                onPlay = { _, _ -> },
+                onReminder = {},
+                onToggleFavorite = {},
+                onTitle = {},
+                onBrowse = {},
+                onFollow = {},
+            )
+        }
+        assertFocused("Title 1")
+        compose.onNodeWithText("Loading channels…").assertDoesNotExist()
+
+        fun top(text: String) =
+            compose
+                .onNodeWithText(text)
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        val before = top("My list")
+        state = running.copy(events = fixtures.take(2), refresh = Operation.Done)
+        compose.waitForIdle()
+        assertEquals(before, top("My list"))
+        state = state.copy(refresh = Operation.Failed(UiError.Unreachable))
+        compose.waitForIdle()
+        assertEquals(before, top("My list"))
+        // Nor when a row turns up above the one in focus.
+        press(listOf(down, down))
+        assertFocused("Channel 1")
+        val row = top("Watched recently")
+        state = state.copy(newest = films)
+        compose.waitForIdle()
+        assertFocused("Channel 1")
+        assertEquals(row, top("Watched recently"))
     }
 
     @Test

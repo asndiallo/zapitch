@@ -1,6 +1,7 @@
 package app.zapitch.tv.ui.featured
 
-import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,9 +12,11 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -26,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.tv.ui.component.SectionTitle
 import app.zapitch.tv.ui.shell.rememberFocus
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /** What the top of the screen says about the card in focus. */
@@ -70,33 +75,42 @@ internal fun CardRows(
     below: @Composable () -> Unit = {},
 ) {
     val tops = remember { mutableStateMapOf<String, Int>() }
-    val shift by animateIntAsState(current?.let(tops::get) ?: 0, label = "rows")
+    val shift = remember { Animatable(0, Int.VectorConverter) }
+    LaunchedEffect(current) {
+        val top = snapshotFlow { current?.let(tops::get) }.filterNotNull()
+        shift.animateTo(top.first())
+        // Rows that come or go above the one in focus don't move it.
+        top.collect { shift.snapTo(it) }
+    }
     Box(modifier.clipToBounds()) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .wrapContentHeight(Alignment.Top, unbounded = true)
-                .offset { IntOffset(0, -shift) },
+                .offset { IntOffset(0, -shift.value) },
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             rows.filter { it.cards.isNotEmpty() }.forEach { row ->
-                Column(
-                    Modifier.onPlaced { tops[row.id] = it.positionInParent().y.roundToInt() },
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    SectionTitle(row.heading)
-                    LazyRow(
-                        Modifier.focusRestorer(),
-                        // Room for a focused card to grow.
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                // Kept with its focus when a row turns up above it.
+                key(row.id) {
+                    Column(
+                        Modifier.onPlaced { tops[row.id] = it.positionInParent().y.roundToInt() },
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        items(row.cards, key = { it.id }) { card ->
-                            card.draw(
-                                Modifier
-                                    .rememberFocus(row.focusId(card))
-                                    .onFocusChanged { if (it.isFocused) onFocus(row, card) },
-                            )
+                        SectionTitle(row.heading)
+                        LazyRow(
+                            Modifier.focusRestorer(),
+                            // Room for a focused card to grow.
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            items(row.cards, key = { it.id }) { card ->
+                                card.draw(
+                                    Modifier
+                                        .rememberFocus(row.focusId(card))
+                                        .onFocusChanged { if (it.isFocused) onFocus(row, card) },
+                                )
+                            }
                         }
                     }
                 }

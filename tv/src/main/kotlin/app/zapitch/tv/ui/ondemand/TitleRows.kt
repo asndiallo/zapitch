@@ -75,7 +75,7 @@ fun TitleRows(
             } else {
                 { Controls(state, actions) }
             },
-        message = { if (state.loading is Operation.Failed) OperationMessage(state.loading, running = loading) },
+        notice = { if (state.loading is Operation.Failed) OperationMessage(state.loading, running = loading) },
         below = { if (state.hasMore || state.loading == Operation.Running) placeholders() },
     )
 }
