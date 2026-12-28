@@ -32,7 +32,6 @@ import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.PictureFit
 import app.zapitch.domain.playback.PlaybackSpeed
 import app.zapitch.domain.playback.PlaybackStatus
-import app.zapitch.domain.playback.SeekSteps
 import app.zapitch.presentation.ondemand.UpNext
 import app.zapitch.presentation.ondemand.WatchUiState
 import app.zapitch.tv.player.MorePanel
@@ -106,7 +105,7 @@ private fun WatchOverlay(
     var chosenSpeed by rememberSaveable { mutableFloatStateOf(PlaybackSpeed.NORMAL) }
     LaunchedEffect(player, chosenSpeed) { player.setSpeed(chosenSpeed) }
     var position by remember { mutableLongStateOf(0) }
-    var seekTarget by remember { mutableStateOf<Long?>(null) }
+    val seek = remember(player) { WatchSeek({ player.positionMillis }, { player.durationMillis }) }
     var visible by remember { mutableStateOf(true) }
     var choosingTracks by remember { mutableStateOf(false) }
     var choosingEpisodes by remember { mutableStateOf(false) }
@@ -135,13 +134,10 @@ private fun WatchOverlay(
         landings++
         visible = true
     }
-    val skip = { forward: Boolean, repeats: Int ->
-        seekTarget = SeekSteps.next(seekTarget ?: position, repeats, forward, player.durationMillis)
-    }
     val playPause = { if (failed) player.retry() else player.togglePause() }
     val actions =
         WatchActions(
-            onSkip = skip,
+            onSkip = seek::skip,
             onPlayPause = playPause,
             onRetry = player::retry,
             onNext = onNext,
@@ -160,12 +156,12 @@ private fun WatchOverlay(
         }
     }
     // Several presses become one jump.
-    LaunchedEffect(seekTarget) {
-        val target = seekTarget ?: return@LaunchedEffect
+    LaunchedEffect(seek.target) {
+        val target = seek.target ?: return@LaunchedEffect
         delay(SEEK_SETTLE)
         player.seekTo(target)
         position = target
-        seekTarget = null
+        seek.forget()
     }
     LaunchedEffect(state.episode?.id) { show(WatchControl.Play) }
     LaunchedEffect(offering) {
@@ -184,8 +180,8 @@ private fun WatchOverlay(
             else -> video.requestFocus()
         }
     }
-    LaunchedEffect(visible, keyPresses, canHide, choosing, seekTarget == null) {
-        if (!canHide || choosing || seekTarget != null) return@LaunchedEffect
+    LaunchedEffect(visible, keyPresses, canHide, choosing, seek.target == null) {
+        if (!canHide || choosing || seek.target != null) return@LaunchedEffect
         delay(CONTROLS)
         visible = false
     }
@@ -219,8 +215,8 @@ private fun WatchOverlay(
             if (key.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
             keyPresses++
             when (key.keyCode) {
-                KeyEvent.KEYCODE_MEDIA_REWIND -> skip(false, key.repeatCount)
-                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> skip(true, key.repeatCount)
+                KeyEvent.KEYCODE_MEDIA_REWIND -> seek.skip(false, key.repeatCount)
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> seek.skip(true, key.repeatCount)
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> if (key.repeatCount == 0) playPause()
                 KeyEvent.KEYCODE_MEDIA_NEXT -> if (key.repeatCount == 0 && state.next != null) onNext()
                 else -> return@onPreviewKeyEvent false
@@ -242,7 +238,7 @@ private fun WatchOverlay(
                     when (key.keyCode) {
                         KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                             if (press) {
-                                skip(key.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT, key.repeatCount)
+                                seek.skip(key.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT, key.repeatCount)
                                 show(WatchControl.Position)
                             }
                         }
@@ -259,7 +255,7 @@ private fun WatchOverlay(
                 }.focusable(),
         )
         PlaybackStatusMessage(status, state.error, Modifier.align(Alignment.Center))
-        val progress = WatchProgress(seekTarget ?: position, player.durationMillis, paused, failed, tracks, speed)
+        val progress = WatchProgress(seek.target ?: position, player.durationMillis, paused, failed, tracks, speed)
         // More opens over the picture alone, as on the live player.
         if (visible && !offering && !choosingEpisodes && !choosingMore) {
             WatchControls(state, progress, actions, controls, landing)

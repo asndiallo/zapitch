@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- On a TV, the first press of left or right in a movie, show or recording goes back or forward from where you are. With
+  the buttons hidden, it went from where they were last shown, which could be minutes or hours earlier.
+
 ## [0.14.0] - 2026-12-27
 
 A new look on your TV and your Mac, and live TV you can go back in and keep watching while you browse.
