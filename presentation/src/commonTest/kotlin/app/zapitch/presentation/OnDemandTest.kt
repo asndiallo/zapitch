@@ -2,13 +2,16 @@ package app.zapitch.presentation
 
 import androidx.lifecycle.viewModelScope
 import app.zapitch.domain.model.ContinueItem
+import app.zapitch.domain.model.Episode
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.ProviderException
+import app.zapitch.domain.model.Season
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleCategoryKey
 import app.zapitch.domain.model.TitleDetails
 import app.zapitch.domain.model.TitleKind
+import app.zapitch.domain.port.SavedTitleDetails
 import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.domain.usecase.GetTitleDetails
 import app.zapitch.domain.usecase.LoadTitles
@@ -114,7 +117,7 @@ internal class OnDemandTest : ViewModelTest() {
         return TitleViewModel(
             title.key,
             titles,
-            GetTitleDetails(titles, world.vault, titles),
+            GetTitleDetails(titles, world.vault, titles, titles, world.clock),
             FindSimilarTitles(titles),
             titles,
             world.clock,
@@ -223,12 +226,13 @@ internal class OnDemandTest : ViewModelTest() {
                     .map { it.key.id },
             )
 
+            titles.savedDetails.clear()
             titles.details = TitleDetails("Plot", genre = "Drama, Thriller")
             val viewModel =
                 TitleViewModel(
                     movie.key,
                     titles,
-                    GetTitleDetails(titles, world.vault, titles),
+                    GetTitleDetails(titles, world.vault, titles, titles, world.clock),
                     FindSimilarTitles(titles),
                     titles,
                     world.clock,
@@ -259,25 +263,121 @@ internal class OnDemandTest : ViewModelTest() {
             )
         }
 
+    @Test
+    fun aPageOpenedBeforeShowsAtOnceThenWhatChanged() =
+        test {
+            details(show)
+            advanceUntilIdle()
+            world.now += 2L * 60 * 60 * 1000
+            titles.answering = 3_000.milliseconds
+            val more = testSeasons + Season(3, listOf(Episode(31, 3, 1, "New", "mp4")))
+            val viewModel = details(show)
+            titles.details = TitleDetails("Plot", seasons = more)
+            watch(viewModel.state)
+            assertEquals(
+                testSeasons,
+                viewModel.state.value.details
+                    ?.seasons,
+            )
+            assertEquals(Operation.Done, viewModel.state.value.loading)
+            assertEquals(
+                11L,
+                viewModel.state.value.target
+                    ?.episode
+                    ?.id,
+            )
+            advanceTimeBy(3_100.milliseconds)
+            assertEquals(
+                more,
+                viewModel.state.value.details
+                    ?.seasons,
+            )
+            assertEquals(Operation.Done, viewModel.state.value.loading)
+        }
+
+    @Test
+    fun recentDetailsAreNotAskedForAgain() =
+        test {
+            details(show)
+            advanceUntilIdle()
+            world.now += 30L * 60 * 1000
+            val viewModel = details(show)
+            titles.details = TitleDetails("Other")
+            advanceUntilIdle()
+            assertEquals(
+                "Plot",
+                viewModel.state.value.details
+                    ?.plot,
+            )
+        }
+
+    @Test
+    fun whatWasSavedStaysWhenTheProviderFailsOrSaysNothing() =
+        test {
+            details(movie)
+            advanceUntilIdle()
+            listOf(ProviderException.Unreachable(), null).forEach { failure ->
+                world.now += 30L * 24 * 60 * 60 * 1000
+                titles.failure = failure
+                val viewModel = details(movie)
+                titles.details = TitleDetails()
+                advanceUntilIdle()
+                assertEquals(
+                    "Plot",
+                    viewModel.state.value.details
+                        ?.plot,
+                )
+                assertEquals(Operation.Done, viewModel.state.value.loading)
+            }
+            assertEquals("Plot", titles.savedDetails[movie.key]?.details?.plot)
+        }
+
+    @Test
+    fun anEpisodeNewerThanWhatWasSavedPlays() =
+        test {
+            details(show)
+            advanceUntilIdle()
+            val newest = Episode(31, 3, 1, "New", "mp4")
+            titles.titles.value = mapOf("A" to listOf(show, movie))
+            titles.details = TitleDetails("Plot", seasons = testSeasons + Season(3, listOf(newest)))
+            val viewModel = watching(PlayableKey(show.key, 31))
+            advanceUntilIdle()
+            assertEquals(newest, viewModel.state.value.episode)
+        }
+
+    @Test
+    fun thePlayerHasThePictureThatIsKnownWithoutAskingForIt() =
+        test {
+            assertNull(player(PlayableKey(movie.key)).state.value.pictureUrl)
+            titles.savedDetails[movie.key] = SavedTitleDetails(TitleDetails("Plot", backdropUrl = "wide"), world.now)
+            assertEquals("wide", player(PlayableKey(movie.key)).state.value.pictureUrl)
+        }
+
     private suspend fun TestScope.player(
         playable: PlayableKey,
         fromBeginning: Boolean = false,
         settings: FakeSettings = FakeSettings(),
     ): WatchViewModel {
         details(if (playable.title == show.key) show else movie)
-        return WatchViewModel(
-            playable,
-            fromBeginning,
-            titles,
-            GetTitleDetails(titles, world.vault, titles),
-            titles,
-            world.vault,
-            titles,
-            world.clock,
-            settings,
-            backgroundScope,
-        ).also { advanceUntilIdle() }
+        return watching(playable, fromBeginning, settings).also { advanceUntilIdle() }
     }
+
+    private fun TestScope.watching(
+        playable: PlayableKey,
+        fromBeginning: Boolean = false,
+        settings: FakeSettings = FakeSettings(),
+    ) = WatchViewModel(
+        playable,
+        fromBeginning,
+        titles,
+        GetTitleDetails(titles, world.vault, titles, titles, world.clock),
+        titles,
+        world.vault,
+        titles,
+        world.clock,
+        settings,
+        backgroundScope,
+    )
 
     @Test
     fun playsAMovieFromWhereItWasLeft() =

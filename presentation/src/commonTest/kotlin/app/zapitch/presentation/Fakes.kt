@@ -56,7 +56,9 @@ import app.zapitch.domain.port.PinStore
 import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileStore
 import app.zapitch.domain.port.ReminderStore
+import app.zapitch.domain.port.SavedTitleDetails
 import app.zapitch.domain.port.SourceStore
+import app.zapitch.domain.port.TitleDetailsStore
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.port.TitleWriter
 import app.zapitch.domain.port.UserLibrary
@@ -468,6 +470,7 @@ internal val testSeasons =
 internal class FakeTitles :
     TitleReader,
     TitleWriter,
+    TitleDetailsStore,
     WatchStore,
     OnDemandSource {
     val categories = MutableStateFlow(emptyList<TitleCategory>())
@@ -543,6 +546,18 @@ internal class FakeTitles :
         genre: String,
     ) {
         genres[key] = genre
+    }
+
+    val savedDetails = mutableMapOf<TitleKey, SavedTitleDetails>()
+
+    override suspend fun saved(key: TitleKey): SavedTitleDetails? = savedDetails[key]
+
+    override suspend fun save(
+        key: TitleKey,
+        details: TitleDetails,
+        atEpochMillis: Long,
+    ) {
+        savedDetails[key] = SavedTitleDetails(details, atEpochMillis)
     }
 
     val pictures = mutableMapOf<TitleKey, String>()

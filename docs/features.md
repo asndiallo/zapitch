@@ -71,6 +71,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - For Xtream: browse, search, resume, go on to the next episode, and choose audio and subtitles.
 - Full-screen pages with a still from the title, its director and cast, and episodes as pictures with how far you
   got. Without a still, the poster shows instead. More info shows a plot or cast too long for the page.
+- A page opened before opens at once, from what's saved on the device, and is then brought up to date. On a TV, a title's
+  picture shows while its video loads.
 - More like this on each page: titles sharing the most genres, then the best rated, or from the same category when
   the provider gives no genre. A film gets its genre once its page is opened; shows get theirs with their list.
 - My list, in Library: all, only movies or only shows, sorted by when you added them, name, year or rating. Each

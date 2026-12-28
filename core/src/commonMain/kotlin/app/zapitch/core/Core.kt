@@ -21,6 +21,7 @@ import app.zapitch.data.sql.SqlReminderStore
 import app.zapitch.data.sql.SqlSharedSources
 import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlSyncStore
+import app.zapitch.data.sql.SqlTitleDetailsStore
 import app.zapitch.data.sql.SqlTitleReader
 import app.zapitch.data.sql.SqlTitleWriter
 import app.zapitch.data.sql.SqlUserLibrary
@@ -113,7 +114,8 @@ public class Core(
     public val guideDownloads: GuideDownloads = GuideDownloads(refreshGuide, playbackSettings, scope)
     public val loadArrivals: LoadArrivals =
         LoadArrivals(refreshSources, refreshGuide, channelDownloads, guideDownloads)
-    public val titleDetails: GetTitleDetails = GetTitleDetails(providers, vault, titleWriter)
+    public val titleDetails: GetTitleDetails =
+        GetTitleDetails(providers, vault, titleWriter, SqlTitleDetailsStore(db, io), clock)
     public val editSource: EditSource = EditSource(providers, sources, vault, refreshSource)
     public val catchUp: CatchUp =
         CatchUp(providers, SqlProgrammeReader(db, io), SqlRecordingAddresses(db, io), vault, playbackSettings, clock)
