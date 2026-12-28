@@ -1,4 +1,4 @@
-package app.zapitch.tv.ui.home
+package app.zapitch.tv.ui.featured
 
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +28,7 @@ import app.zapitch.tv.ui.component.SectionTitle
 import app.zapitch.tv.ui.shell.rememberFocus
 import kotlin.math.roundToInt
 
-/** What the top of Home says about the card in focus. */
+/** What the top of the screen says about the card in focus. */
 internal data class Featured(
     val name: String,
     val facts: String,
@@ -37,7 +37,7 @@ internal data class Featured(
     val progressText: String? = null,
 )
 
-internal class HomeCard(
+internal class RowCard(
     val id: String,
     val about: Featured,
     /** Set for a movie or a show, whose page has more to say. */
@@ -47,12 +47,12 @@ internal class HomeCard(
     val draw: @Composable (Modifier) -> Unit,
 )
 
-internal class HomeRow(
+internal class CardRow(
     val id: String,
     val heading: String,
-    val cards: List<HomeCard>,
+    val cards: List<RowCard>,
 ) {
-    fun focusId(card: HomeCard) = "$id/${card.id}"
+    fun focusId(card: RowCard) = "$id/${card.id}"
 }
 
 /**
@@ -60,12 +60,14 @@ internal class HomeRow(
  * one before it's in view.
  */
 @Composable
-internal fun HomeRows(
-    rows: List<HomeRow>,
+internal fun CardRows(
+    rows: List<CardRow>,
     /** The row in focus. */
     current: String?,
-    onFocus: (HomeRow, HomeCard) -> Unit,
+    onFocus: (CardRow, RowCard) -> Unit,
     modifier: Modifier = Modifier,
+    /** What holds the place of rows still to come. */
+    below: @Composable () -> Unit = {},
 ) {
     val tops = remember { mutableStateMapOf<String, Int>() }
     val shift by animateIntAsState(current?.let(tops::get) ?: 0, label = "rows")
@@ -99,6 +101,7 @@ internal fun HomeRows(
                     }
                 }
             }
+            below()
         }
     }
 }

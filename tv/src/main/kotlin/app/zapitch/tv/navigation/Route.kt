@@ -9,6 +9,7 @@ import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.TitleCategory
 import app.zapitch.domain.model.TitleKey
+import app.zapitch.domain.model.TitleKind
 
 sealed interface Route {
     /** Where what it shows comes from, if that's one source: without it, there's nothing left to show. */
@@ -44,10 +45,12 @@ sealed interface Route {
         override val source get() = key.source
     }
 
+    /** A null [category] looks in all of them. */
     data class TitleSearch(
-        val category: TitleCategory,
+        val kind: TitleKind,
+        val category: TitleCategory?,
     ) : Route {
-        override val source get() = category.key.source
+        override val source get() = category?.key?.source
     }
 
     data class Watch(

@@ -42,7 +42,8 @@ private const val COLUMNS = 7
 @Composable
 fun TitleSearchScreen(
     kind: TitleKind,
-    category: String,
+    /** The category it was opened from, if it was one. */
+    category: String?,
     state: TitleSearchUiState,
     onSearch: (String) -> Unit,
     onScope: (TitleSearchScope) -> Unit,
@@ -79,7 +80,7 @@ fun TitleSearchScreen(
 @Composable
 private fun Scopes(
     kind: TitleKind,
-    category: String,
+    category: String?,
     state: TitleSearchUiState,
     onScope: (TitleSearchScope) -> Unit,
     onDownload: () -> Unit,
@@ -89,9 +90,9 @@ private fun Scopes(
         Box(Modifier.weight(1f)) {
             Segments(
                 id = "scope",
-                options = TitleSearchScope.entries,
+                options = if (category == null) listOf(TitleSearchScope.All) else TitleSearchScope.entries,
                 selected = state.scope,
-                label = { if (it == TitleSearchScope.All) all else category },
+                label = { category?.takeIf { _ -> it == TitleSearchScope.Category } ?: all },
                 onSelect = onScope,
             )
         }

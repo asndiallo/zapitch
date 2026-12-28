@@ -8,11 +8,9 @@ import app.zapitch.domain.model.ContinueItem
 import app.zapitch.domain.model.Fixture
 import app.zapitch.domain.model.FixtureWindow
 import app.zapitch.domain.model.Follows
-import app.zapitch.domain.model.ProviderException
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Station
 import app.zapitch.domain.model.Title
-import app.zapitch.domain.model.TitleDetails
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.FollowStore
@@ -30,8 +28,8 @@ import app.zapitch.presentation.common.marked
 import app.zapitch.presentation.common.minuteTicks
 import app.zapitch.presentation.common.runOperation
 import app.zapitch.presentation.guide.GuideNow
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
+import app.zapitch.presentation.ondemand.TitleLook
+import app.zapitch.presentation.ondemand.TitleLooks
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,7 +37,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 public data class HomeUiState(
@@ -67,14 +64,6 @@ public data class HomeUiState(
         get() = !loaded || (isEmpty && refresh == Operation.Running)
 }
 
-/** More about the title in focus, for the top of the screen. */
-public data class HomeLook(
-    val key: TitleKey,
-    val title: Title? = null,
-    val details: TitleDetails? = null,
-    val pictureUrl: String? = null,
-)
-
 /** What someone most likely came for. */
 public class HomeViewModel(
     observeStations: ObserveStations,
@@ -89,14 +78,9 @@ public class HomeViewModel(
     refreshChannels: suspend () -> Unit,
     guide: GuideNow,
     reminders: ReminderStore,
-    private val titles: TitleReader,
-    private val getDetails: GetTitleDetails,
+    titles: TitleReader,
+    getDetails: GetTitleDetails,
 ) : ViewModel() {
-    private data class Looking(
-        val key: TitleKey,
-        val pictureUrl: String?,
-    )
-
     private val refresh = MutableStateFlow<Operation>(Operation.Idle)
 
     private val events: Flow<List<Fixture>> =
@@ -134,33 +118,15 @@ public class HomeViewModel(
             HomeUiState(),
         )
 
-    private val looking = MutableStateFlow<Looking?>(null)
+    private val looks = TitleLooks(titles, getDetails, viewModelScope)
 
-    /** The title someone stopped on. Its picture comes first when it's known, and what only the provider says after. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    public val look: StateFlow<HomeLook?> =
-        looking
-            .transformLatest { wanted ->
-                if (wanted == null) return@transformLatest emit(null)
-                // Moving along a row passes many titles, and each one's details are a request to the provider.
-                delay(SETTLE_MILLIS)
-                val known = HomeLook(wanted.key, titles.find(wanted.key), pictureUrl = wanted.pictureUrl)
-                emit(known)
-                try {
-                    val details = getDetails(wanted.key)
-                    emit(known.copy(details = details, pictureUrl = details.backdropUrl ?: wanted.pictureUrl))
-                } catch (_: ProviderException) {
-                    // The rows say enough without it, and opening the title says what's wrong.
-                }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MILLIS), null)
+    public val look: StateFlow<TitleLook?> = looks.look
 
     /** [key] is null for what isn't a title. [pictureUrl] is its wide picture, if a row has it. */
     public fun look(
         key: TitleKey?,
         pictureUrl: String? = null,
-    ) {
-        looking.value = key?.let { Looking(it, pictureUrl) }
-    }
+    ): Unit = looks.look(key, pictureUrl)
 
     init {
         viewModelScope.launch { runOperation({ refresh.value = it }, refreshChannels) }
@@ -189,6 +155,5 @@ public class HomeViewModel(
     private companion object {
         const val MAX_CARDS = 20
         const val KEEP_MILLIS = 5_000L
-        const val SETTLE_MILLIS = 400L
     }
 }

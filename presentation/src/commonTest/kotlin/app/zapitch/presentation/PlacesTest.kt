@@ -30,12 +30,12 @@ import app.zapitch.presentation.browse.ChannelBrowserViewModel
 import app.zapitch.presentation.browse.ChannelSearchViewModel
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.UiError
-import app.zapitch.presentation.home.HomeLook
 import app.zapitch.presentation.home.HomeUiState
 import app.zapitch.presentation.home.HomeViewModel
 import app.zapitch.presentation.library.LibraryShelf
 import app.zapitch.presentation.library.LibraryViewModel
 import app.zapitch.presentation.ondemand.TitleDownloads
+import app.zapitch.presentation.ondemand.TitleLook
 import app.zapitch.presentation.search.ProgrammeFinder
 import app.zapitch.presentation.search.SearchUiState
 import app.zapitch.presentation.search.SearchViewModel
@@ -125,7 +125,7 @@ internal class PlacesTest : ViewModelTest() {
             titles.details = TitleDetails("Plot", backdropUrl = "wide")
             titles.answering = 1.seconds
             val viewModel = home()
-            val seen = mutableListOf<HomeLook?>()
+            val seen = mutableListOf<TitleLook?>()
             backgroundScope.launch { viewModel.look.collect { seen += it } }
             runCurrent()
             viewModel.look(testTitle(1).key)

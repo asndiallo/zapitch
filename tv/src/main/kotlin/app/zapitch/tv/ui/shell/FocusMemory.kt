@@ -35,6 +35,12 @@ class FocusMemory(
         if (restoring) lastId = id
     }
 
+    /** The part of the screen that comes next has [id], and it should take focus. */
+    fun returnTo(id: String) {
+        lastId = id
+        restoring = true
+    }
+
     fun finishRestoring() {
         restoring = false
     }

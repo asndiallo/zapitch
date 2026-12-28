@@ -13,6 +13,12 @@ public interface TitleReader {
 
     public fun titles(category: TitleCategoryKey): Flow<List<Title>>
 
+    /** The first [max] of [titles], as they are now. */
+    public suspend fun first(
+        category: TitleCategoryKey,
+        max: Int,
+    ): List<Title>
+
     public fun search(
         text: String,
         kinds: Set<TitleKind>,
@@ -37,4 +43,11 @@ public interface TitleReader {
 
     /** Movies and shows together, newest first, of those downloaded so far. */
     public fun newest(max: Int): Flow<List<Title>>
+
+    /** The newest of one language, country or service, of those downloaded so far. */
+    public suspend fun newestIn(
+        kind: TitleKind,
+        group: String,
+        max: Int,
+    ): List<Title>
 }

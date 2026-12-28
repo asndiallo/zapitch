@@ -35,6 +35,16 @@ public class SqlTitleReader(
     override fun titles(category: TitleCategoryKey): Flow<List<Title>> =
         queries.titlesInCategory(category.source.value, category.kind.name, category.id, ::titleOf).asList()
 
+    override suspend fun first(
+        category: TitleCategoryKey,
+        max: Int,
+    ): List<Title> =
+        withContext(ioDispatcher) {
+            queries
+                .firstInCategory(category.source.value, category.kind.name, category.id, max.toLong(), ::titleOf)
+                .executeAsList()
+        }
+
     override fun search(
         text: String,
         kinds: Set<TitleKind>,
@@ -100,6 +110,15 @@ public class SqlTitleReader(
 
     override fun newest(max: Int): Flow<List<Title>> =
         queries.newestTitles(profile.value, max.toLong(), ::titleOf).asList()
+
+    override suspend fun newestIn(
+        kind: TitleKind,
+        group: String,
+        max: Int,
+    ): List<Title> =
+        withContext(ioDispatcher) {
+            queries.newestInGroup(kind.name, profile.value, group, max.toLong(), ::titleOf).executeAsList()
+        }
 
     private fun <T : Any> Query<T>.asList(): Flow<List<T>> = asFlow().mapToList(ioDispatcher)
 

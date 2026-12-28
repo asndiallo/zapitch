@@ -478,6 +478,12 @@ internal class FakeTitles :
     var failure: ProviderException? = null
     var details = TitleDetails("Plot")
 
+    /** The provider's categories, and their groups. */
+    var provided = listOf("A" to "EN", "B" to "EN", "C" to "FR")
+
+    /** How long the provider takes to list a category. */
+    var listing: Duration = Duration.ZERO
+
     /** How long the provider takes to give [details]. */
     var answering: Duration = Duration.ZERO
     val watched = MutableStateFlow(emptyList<ContinueItem>())
@@ -486,6 +492,20 @@ internal class FakeTitles :
     val datedAfter = mutableListOf<Long>()
 
     override fun newest(max: Int): Flow<List<Title>> = newest.map { it.take(max) }
+
+    /** What was added lately, by group. */
+    val newestIn = mutableMapOf<String, List<Title>>()
+
+    override suspend fun newestIn(
+        kind: TitleKind,
+        group: String,
+        max: Int,
+    ): List<Title> = newestIn[group].orEmpty().take(max)
+
+    override suspend fun first(
+        category: TitleCategoryKey,
+        max: Int,
+    ): List<Title> = titles.value[category.id].orEmpty().take(max)
 
     override fun categories(kind: TitleKind): Flow<List<TitleCategory>> = categories
 
@@ -583,7 +603,7 @@ internal class FakeTitles :
     ): List<CatalogCategory> {
         requested += "categories"
         failure?.let { throw it }
-        return listOf("A" to "EN", "B" to "EN", "C" to "FR").map { (id, group) -> CatalogCategory(id, id, group) }
+        return provided.map { (id, group) -> CatalogCategory(id, id, group) }
     }
 
     override suspend fun titles(
@@ -593,6 +613,7 @@ internal class FakeTitles :
         onBatch: (List<CatalogTitle>) -> Unit,
     ) {
         requested += categoryId ?: "everything"
+        delay(listing)
         failure?.let { throw it }
         onBatch(listOf(CatalogTitle(1, listOfNotNull(categoryId), "x")))
     }

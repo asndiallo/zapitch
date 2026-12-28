@@ -66,6 +66,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 
 ## Movies and shows
 
+- On a TV, rows to look along: what was added lately, then the provider's first categories in the language, country or
+  service you choose, with the title in focus shown large. Every category is a button away.
 - For Xtream: browse, search, resume, go on to the next episode, and choose audio and subtitles.
 - Full-screen pages with a still from the title, its director and cast, and episodes as pictures with how far you
   got. Without a still, the poster shows instead. More info shows a plot or cast too long for the page.

@@ -262,6 +262,36 @@ class SqlTitlesTest {
         }
 
     @Test
+    fun aRowHasTheFirstOfACategoryAndTheNewestOfItsGroupOnly() =
+        runTest {
+            val source = sources.create("S")
+            val other = sources.create("Not this profile's")
+            listOf(source, other).forEach {
+                writer.replaceCategories(
+                    it,
+                    movie,
+                    categories + CatalogCategory("F", "FR| F", "FR"),
+                    atEpochMillis = 5,
+                )
+            }
+            writer.replaceTitles(
+                key(source, "A"),
+                listOf(title(1, "First"), title(2, "Second").copy(addedAtMillis = 200), title(3, "Third")),
+                9,
+                datedAfterMillis = 0,
+            )
+            // In two categories of the group, but once in its row.
+            writer.replaceTitles(key(source, "B"), listOf(title(2, "Second").copy(addedAtMillis = 200)), 9, 0)
+            writer.replaceTitles(key(source, "F"), listOf(title(4, "French").copy(addedAtMillis = 900)), 9, 0)
+            writer.replaceTitles(key(other, "A"), listOf(title(5, "Elsewhere").copy(addedAtMillis = 950)), 9, 0)
+            val reader = reader(profile(source))
+            assertEquals(listOf("First", "Second"), reader.first(key(source, "A"), 2).map { it.name })
+            assertEquals(listOf("Second"), reader.newestIn(movie, "EN", 10).map { it.name })
+            assertEquals(listOf("French"), reader.newestIn(movie, "FR", 10).map { it.name })
+            assertEquals(emptyList(), reader.newestIn(show, "EN", 10))
+        }
+
+    @Test
     fun datesOlderThanAskedAreLeftOut() =
         runTest {
             val source = source()
