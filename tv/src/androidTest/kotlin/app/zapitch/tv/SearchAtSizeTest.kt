@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
+import app.zapitch.core.CopyText
 import app.zapitch.data.db.ZapitchDatabase
 import app.zapitch.data.provider.Providers
 import app.zapitch.data.sql.SqlCatalogReader
@@ -70,7 +71,7 @@ class SearchAtSizeTest {
         val db = ZapitchDatabase(driver)
         runBlocking {
             val sources = fill(db, checkNotNull(playlist))
-            val profile = SqlProfileStore(db, io).create("P", ProfileColor.Sky, sources.toSet())
+            val profile = SqlProfileStore(db, io, CopyText.OfProfile).create("P", ProfileColor.Sky, sources.toSet())
             chooseGroups(
                 db,
                 profile,

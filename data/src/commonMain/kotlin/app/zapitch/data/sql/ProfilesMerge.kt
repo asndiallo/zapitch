@@ -15,6 +15,7 @@ internal class ProfilesMerge(
     private val db: ZapitchDatabase,
     private val theirs: DeviceChanges,
     private val sources: Map<SourceId, SourceId>,
+    private val text: ProfileText,
 ) {
     private val notes = SyncNotes(db)
     private val profiles = MyProfiles(db)
@@ -102,7 +103,7 @@ internal class ProfilesMerge(
                 .mapNotNull(theirs::get)
                 .maxOrNull() ?: return false
         if (at <= notes.timeOf(PROFILE, mine.names.id.value)) return false
-        db.deleteProfile(mine.id)
+        db.removeProfile(mine.id, text)
         notes.settleRemoval(PROFILE, mine.names, at)
         return true
     }

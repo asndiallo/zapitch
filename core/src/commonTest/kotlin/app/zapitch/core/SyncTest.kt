@@ -497,6 +497,127 @@ class SyncTest {
             assertEquals(setOf("Harbor of one.example"), tv.stars())
         }
 
+    /** What it had: its favorites, history, list, PIN and countries. */
+    private suspend fun TestDevice.fill() {
+        add("one.example")
+        star("Harbor")
+        val me = profile("Me").id
+        val film =
+            Title(TitleKey(sources().first().id, TitleKind.Movie, 5), "Glass Meadow", null, 2001, 7.5, "HD", "mkv")
+        val services = core.servicesFor(me)
+        services.watch.setInMyList(film, true, 5)
+        services.watch.record(
+            ContinueItem(PlayableKey(film.key), film.name, null, progress = Progress(600_000, 6_000_000)),
+            9,
+        )
+        core.changePin(me, PinChange.Set("1234"), kids = false)
+        core.profiles.create("Kid", ProfileColor.Coral, emptySet())
+    }
+
+    @Test
+    fun aRemovedProfileIsBroughtBackWholeOnEveryDevice() =
+        runTest {
+            tv.fill()
+            sync()
+            val before = tv.content()
+            tv.core.profiles.remove(tv.profile("Me").id)
+            sync()
+            assertEquals(listOf("Kid"), mac.profiles().map { it.name })
+
+            // Either device can do it: the one that only heard of it kept it too.
+            val kept =
+                mac.core.removedProfiles
+                    .all()
+                    .first()
+                    .single()
+            assertEquals("Me", kept.name)
+            assertTrue(mac.core.removedProfiles.bringBack(kept.id))
+            sync()
+
+            assertEquals(before, mac.content())
+            assertSame(tv, mac)
+            assertEquals(PinCheck.Correct, tv.core.checkPin(tv.profile("Me").id, "1234"))
+            assertEquals(
+                emptyList(),
+                listOf(tv, mac).flatMap {
+                    it.core.removedProfiles
+                        .all()
+                        .first()
+                },
+            )
+        }
+
+    @Test
+    fun oneBroughtBackElsewhereIsNotReplacedByWhatWasKept() =
+        runTest {
+            tv.fill()
+            sync()
+            tv.core.profiles.remove(tv.profile("Me").id)
+            sync()
+            val id =
+                tv.core.removedProfiles
+                    .all()
+                    .first()
+                    .single()
+                    .id
+            mac.core.removedProfiles.bringBack(id)
+            mac.star("Harbor", starred = false)
+            sync()
+            // As if it was pressed before the list caught up.
+            assertTrue(tv.core.removedProfiles.bringBack(id))
+            assertEquals(emptySet(), tv.stars())
+        }
+
+    @Test
+    fun aProfileComesBackWithoutASourceThatIsGone() =
+        runTest {
+            tv.fill()
+            tv.add("two.example", tv.profile("Me"))
+            tv.core.profiles.remove(tv.profile("Me").id)
+            tv.core.removeSource(tv.sources().first { it.name == "one.example" }.id)
+            val removed = tv.core.removedProfiles
+            removed.bringBack(
+                removed
+                    .all()
+                    .first()
+                    .single()
+                    .id,
+            )
+            assertEquals(tv.sources().map { it.id }.toSet(), tv.profile("Me").sources)
+            assertEquals(emptySet(), tv.stars())
+        }
+
+    @Test
+    fun aLongHistoryIsReadBackInPiecesAndAnOldRemovalIsForgotten() =
+        runTest {
+            tv.fill()
+            val me = tv.profile("Me")
+            val source = tv.sources().first().id
+            tv.act(
+                "WITH RECURSIVE n(i) AS (SELECT 100 UNION ALL SELECT i + 1 FROM n WHERE i < 1599) " +
+                    "INSERT INTO watch SELECT ${me.id.value}, ${source.value}, 'Movie', i, 0, 'Zoë ' || i || " +
+                    "hex(zeroblob(200)), NULL, NULL, NULL, 40000, 100000, i FROM n",
+            )
+            val before = tv.content()
+            tv.core.profiles.remove(me.id)
+            val removed = tv.core.removedProfiles
+            val kept = removed.all().first().single()
+            removed.bringBack(kept.id)
+            assertEquals(before, tv.content())
+
+            tv.core.profiles.remove(tv.profile("Me").id)
+            val at =
+                removed
+                    .all()
+                    .first()
+                    .single()
+                    .removedAtEpochMillis
+            removed.forgetBefore(at)
+            assertEquals(1, removed.all().first().size)
+            removed.forgetBefore(at + 1)
+            assertEquals(emptyList(), removed.all().first())
+        }
+
     @Test
     fun aLockedProfileStaysLockedWhenTwoBecomeOne() =
         runTest {

@@ -309,8 +309,23 @@
     <string name="color">Color</string>
     <string name="save">Save</string>
     <string name="remove">Remove</string>
-    <string name="remove_profile_confirm">Press again to erase its favorites and history</string>
-    <string name="remove_profile_confirm_everywhere">Press again to erase it on all your devices</string>
+    <string name="remove_profile">Remove profile</string>
+    <string name="keep_profile">Keep profile</string>
+    <string name="remove_profile_question">Remove %1$s?</string>
+    <plurals name="remove_profile_detail">
+        <item quantity="one">Its favorites, list and history go with it. You can bring it back for %1$d day, in Settings under Profiles.</item>
+        <item quantity="other">Its favorites, list and history go with it. You can bring it back for %1$d days, in Settings under Profiles.</item>
+    </plurals>
+    <plurals name="remove_profile_detail_everywhere">
+        <item quantity="one">It goes from all your devices, with its favorites, list and history. You can bring it back for %1$d day, in Settings under Profiles.</item>
+        <item quantity="other">It goes from all your devices, with its favorites, list and history. You can bring it back for %1$d days, in Settings under Profiles.</item>
+    </plurals>
+    <string name="removed_profiles">Removed</string>
+    <string name="bring_back">Bring back %1$s</string>
+    <plurals name="bring_back_days">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
     <string name="pin_for">PIN for %1$s</string>
     <plurals name="pin_tries_left">
         <item quantity="one">Wrong PIN. One more try before a wait.</item>

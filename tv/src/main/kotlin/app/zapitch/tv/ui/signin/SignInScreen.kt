@@ -22,6 +22,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
@@ -47,6 +48,9 @@ fun SignInScreen(
     onNewCode: () -> Unit,
     onRestore: (() -> Unit)? = null,
     onPair: (() -> Unit)? = null,
+    /** The name of a profile that can be brought back. */
+    removed: String? = null,
+    onBringBack: () -> Unit = {},
 ) {
     var method by rememberSaveable { mutableStateOf(SignInMethod.Xtream) }
     // Not saveable: these are logins, and saved state can be written to disk unencrypted.
@@ -79,6 +83,8 @@ fun SignInScreen(
                     )
                 }
             }
+            // Not while signing in, or both would add their sources and profiles.
+            val idle = operation != Operation.Running
             // Down from a field goes to the nearest button, which would be the second one.
             Row(
                 Modifier.focusProperties { onEnter = { signIn.requestFocus() } }.focusGroup(),
@@ -88,13 +94,17 @@ fun SignInScreen(
                     onClick = submit,
                     modifier = Modifier.focusRequester(signIn),
                 ) { Text(stringResource(R.string.sign_in)) }
-                // Not while signing in, or both would add their sources and profiles.
-                val idle = operation != Operation.Running
                 onPair?.let {
                     OutlinedButton(onClick = it, enabled = idle) { Text(stringResource(R.string.pair_start)) }
                 }
                 onRestore?.let {
                     OutlinedButton(onClick = it, enabled = idle) { Text(stringResource(R.string.backup_restore)) }
+                }
+            }
+            // On a line of its own, as it holds a name.
+            removed?.let {
+                OutlinedButton(onClick = onBringBack, enabled = idle) {
+                    Text(stringResource(R.string.bring_back, it), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             OperationMessage(operation, running = stringResource(R.string.signing_in))

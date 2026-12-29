@@ -38,6 +38,7 @@ import app.zapitch.domain.model.ProfileId
 import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.Season
+import app.zapitch.domain.model.SharedId
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.Station
@@ -64,6 +65,7 @@ import app.zapitch.presentation.player.ChannelStrip
 import app.zapitch.presentation.player.PlayerUiState
 import app.zapitch.presentation.profile.NewPinStep
 import app.zapitch.presentation.profile.ProfileEditorUiState
+import app.zapitch.presentation.profile.RemovedChoice
 import app.zapitch.presentation.profile.SourceChoice
 import app.zapitch.presentation.sleep.SleepChoice
 import app.zapitch.presentation.sleep.SleepState
@@ -94,6 +96,7 @@ import app.zapitch.tv.ui.ondemand.TitleScreen
 import app.zapitch.tv.ui.ondemand.TitleSearchScreen
 import app.zapitch.tv.ui.profile.ProfileEditorScreen
 import app.zapitch.tv.ui.profile.ProfilePickerScreen
+import app.zapitch.tv.ui.profile.ProfilesPane
 import app.zapitch.tv.ui.signin.SignInScreen
 import app.zapitch.tv.ui.source.SourceEditorScreen
 import app.zapitch.tv.ui.sports.FixtureScreen
@@ -179,6 +182,8 @@ class ScreensTest : RemoteTest() {
                 onCancelPin = { events += "cancel pin" },
                 onSave = { events += "save" },
                 onRemove = { events += "remove" },
+                onKeep = { events += "keep" },
+                onConfirmRemove = { events += "really remove" },
             )
         }
     }
@@ -198,6 +203,47 @@ class ScreensTest : RemoteTest() {
         showEditor(editing)
         press(List(6) { listOf(down, ok) }.flatten())
         assertEquals(listOf("color", "kids", "pin", "source", "save", "remove"), events)
+    }
+
+    @Test
+    fun removingAProfileStartsOnKeepingIt() {
+        showEditor(editing.copy(name = "Renamed", profile = Profile(ProfileId(1), "Me", ProfileColor.Sky, emptySet())))
+        press(List(6) { down })
+        editorState = editorState.copy(removeRequested = true)
+        compose.waitForIdle()
+        compose.onNodeWithText("Remove Me?").assertExists()
+        assertFocused("Keep profile")
+        press(listOf(ok))
+        pressBackInWindow()
+        press(listOf(right, ok))
+        assertEquals(listOf("keep", "keep", "really remove"), events)
+        editorState = editorState.copy(removeRequested = false)
+        compose.waitForIdle()
+        assertFocused("Remove profile")
+    }
+
+    @Test
+    fun aRemovedProfileIsBroughtBackFromTheListOfProfiles() {
+        val me = Profile(ProfileId(1), "Me", ProfileColor.Sky, emptySet())
+        val kid = RemovedChoice(SharedId("k"), "Kid", ProfileColor.Coral, daysLeft = 1)
+        show { ProfilesPane(listOf(me), {}, {}, listOf(kid)) { events += it.name } }
+        compose.onNodeWithText("1 day left").assertExists()
+        // The first press enters the list, which has no focus of its own to start with.
+        press(List(3) { down })
+        assertFocused("Bring back Kid")
+        press(listOf(ok))
+        assertEquals(listOf("Kid"), events)
+    }
+
+    @Test
+    fun theLastProfileRemovedIsBroughtBackFromSigningIn() {
+        show {
+            SignInScreen(Operation.Idle, PairingState.Off, { _, _ -> }, {}, removed = "Me") { events += "back" }
+        }
+        press(List(5) { down } + ok)
+        assertEquals(listOf("back"), events)
+        press(listOf(up))
+        assertFocused("Sign in")
     }
 
     @Test

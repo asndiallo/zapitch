@@ -1,5 +1,6 @@
 package app.zapitch.core
 
+import app.zapitch.data.sql.ProfileText
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.CopiedFavorite
@@ -47,6 +48,18 @@ public object CopyText {
                 copy.leftOut,
             ),
         )
+
+    /** One profile on its own, for this device: its sources are by the device's numbers. */
+    public object OfProfile : ProfileText {
+        override fun write(profile: CopiedProfile): String = json.encodeToString(ProfileDto(profile))
+
+        override fun read(text: String): CopiedProfile? =
+            try {
+                json.decodeFromString<ProfileDto>(text).toProfile()
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+    }
 
     /** Null when [text] is damaged or of a format this version doesn't know. */
     public fun copy(text: String): DeviceCopy? =

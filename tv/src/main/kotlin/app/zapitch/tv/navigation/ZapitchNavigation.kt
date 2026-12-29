@@ -39,10 +39,12 @@ fun ZapitchNavigation(container: AppContainer) {
                 PairEntry(container, onLeave = { pairing = false })
                 return
             }
-            LaunchedEffect(Unit) { justSignedIn = true }
             SignInRoute(
                 container,
                 profile = null,
+                // Not for a profile that's brought back, here or from another device: it has its countries.
+                onSubmit = { justSignedIn = true },
+                onBringBack = { justSignedIn = false },
                 onPair = {
                     pairing = true
                     justSignedIn = false

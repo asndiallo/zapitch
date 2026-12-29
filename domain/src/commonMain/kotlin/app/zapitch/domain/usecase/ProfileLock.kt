@@ -15,6 +15,8 @@ public object ProfileLock {
 
             is LockedAction.OpenSettings -> action.profile.takeIf { it.kids && it.hasPin }
 
+            is LockedAction.Remove -> action.profile.takeIf { it.hasPin }
+
             // Whoever is watching as a profile already got past its PIN.
             is LockedAction.Edit -> action.profile.takeIf { it.hasPin && it.id != action.from }
         }

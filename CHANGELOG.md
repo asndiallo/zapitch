@@ -35,6 +35,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   follows the profile in use, and profiles with a PIN stay out of it. It can be turned off in Settings, under Playback.
   TVs with the newer Google TV home screen don't show it: Google keeps that row for its partners.
 
+### Profiles
+
+- Removing a profile on a TV asks in a window of its own, which starts on Keep profile, and asks for the profile's PIN if
+  it has one. Pressing the same button twice used to erase it.
+- A removed profile can be brought back for 30 days, with its favorites, list, history and PIN: on a TV in Settings, under
+  Profiles, and on a Mac in the File menu. Each synced device keeps it, and bringing it back on one brings it back on all.
+
 ### Fixed
 
 - On a TV, the first press of left or right in a movie, show or recording goes back or forward from where you are. With

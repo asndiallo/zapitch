@@ -14,6 +14,7 @@ import app.zapitch.domain.model.Profile
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.groups.GroupsViewModel
 import app.zapitch.presentation.lock.LockGate
+import app.zapitch.presentation.profile.RemovedProfilesViewModel
 import app.zapitch.presentation.source.SourceEditorViewModel
 import app.zapitch.presentation.source.SourcesViewModel
 import app.zapitch.presentation.sports.FollowsViewModel
@@ -63,12 +64,20 @@ private fun Profiles(
     onGo: (Route) -> Unit,
 ) {
     val profiles by remember { container.core.profiles.profiles() }.collectAsStateWithLifecycle(emptyList())
+    val removed = container.removedProfiles()
+    val choices by removed.choices.collectAsStateWithLifecycle()
     ProfilesPane(
         profiles = profiles,
         onEdit = { edited -> gate.run(LockedAction.Edit(edited, watching.id)) { onGo(Route.EditProfile(edited.id)) } },
         onAdd = { onGo(Route.EditProfile(null)) },
+        removed = choices,
+        onBringBack = { removed.bringBack(it.id) },
     )
 }
+
+@Composable
+internal fun AppContainer.removedProfiles() =
+    viewModel(key = "removed-profiles") { RemovedProfilesViewModel(core.removedProfiles, core.clock) }
 
 @Composable
 private fun Sources(

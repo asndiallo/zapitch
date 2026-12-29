@@ -1,4 +1,5 @@
 import SwiftUI
+import ZapitchCore
 
 /// What the File menu can do with the profiles here.
 struct ProfileActions {
@@ -16,6 +17,7 @@ extension FocusedValues {
 
 struct ProfileCommands: Commands {
     @ObservedObject var syncing: Syncing
+    @ObservedObject var removed: RemovedProfiles
     @FocusedValue(\.profileActions) private var actions
 
     var body: some Commands {
@@ -31,6 +33,20 @@ struct ProfileCommands: Commands {
                 .disabled(actions?.makeBackup == nil)
             Button("Restore a Backup…") { actions?.restore() }
                 .disabled(actions == nil)
+            if !removed.choices.isEmpty {
+                Menu("Bring Back a Profile") {
+                    ForEach(removed.choices, id: \.key) { choice in
+                        Button("\(choice.name), ^[\(Int(choice.daysLeft)) day](inflect: true) left") {
+                            removed.asked.send(choice)
+                        }
+                    }
+                }
+            }
         }
     }
+}
+
+extension RemovedChoice {
+    /// For SwiftUI, which can't compare the shared id Kotlin gives.
+    fileprivate var key: String { "\(id)" }
 }

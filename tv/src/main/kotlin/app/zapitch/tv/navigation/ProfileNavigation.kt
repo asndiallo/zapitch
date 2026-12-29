@@ -23,6 +23,7 @@ import androidx.navigation3.ui.NavDisplay
 import app.zapitch.core.Core
 import app.zapitch.core.ProfileServices
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.LockedAction
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.Reminder
@@ -242,6 +243,12 @@ private fun ProfileScreens(
                             onCancelPin = viewModel::cancelPin,
                             onSave = viewModel::save,
                             onRemove = viewModel::requestRemove,
+                            onKeep = viewModel::cancelRemove,
+                            onConfirmRemove = {
+                                // The PIN's own screen takes the question's place.
+                                viewModel.cancelRemove()
+                                state.profile?.let { gate.run(LockedAction.Remove(it), viewModel::remove) }
+                            },
                         )
                     }
                 }

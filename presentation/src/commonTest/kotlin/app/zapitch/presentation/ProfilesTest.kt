@@ -14,6 +14,7 @@ import app.zapitch.presentation.source.SourcesViewModel
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -171,15 +172,21 @@ internal class ProfilesTest : ViewModelTest() {
         }
 
     @Test
-    fun removingAProfileNeedsTwoPresses() =
+    fun removingAProfileAsksFirstAndCanBeCalledOff() =
         test {
             signIn()
             val editor = editor(0)
             advanceUntilIdle()
             editor.requestRemove()
             advanceUntilIdle()
-            assertEquals(1, world.profiles.all.value.size)
+            assertTrue(editor.state.value.removeRequested)
+            // Pressing it again only asks again.
             editor.requestRemove()
+            editor.cancelRemove()
+            advanceUntilIdle()
+            assertFalse(editor.state.value.removeRequested)
+            assertEquals(1, world.profiles.all.value.size)
+            editor.remove()
             advanceUntilIdle()
             assertEquals(0, world.profiles.all.value.size)
         }

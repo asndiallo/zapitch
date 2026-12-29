@@ -43,7 +43,7 @@ class SqlSimilarTitlesTest {
         titles: List<CatalogTitle>,
     ) {
         source = SqlSourceStore(db, io).create("S")
-        profile = SqlProfileStore(db, io).create("P", ProfileColor.Sky, setOf(source))
+        profile = SqlProfileStore(db, io, NameOnlyText).create("P", ProfileColor.Sky, setOf(source))
         val listed = categories.map { CatalogCategory(it, it, it.substringBefore('|')) }
         writer.replaceCategories(source, kind, listed, atEpochMillis = 5)
         writer.addTitles(source, kind, titles)

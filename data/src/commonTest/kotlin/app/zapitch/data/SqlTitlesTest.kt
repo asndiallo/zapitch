@@ -33,7 +33,7 @@ class SqlTitlesTest {
     private val db = ZapitchDatabase(driver)
     private val io = Dispatchers.Unconfined
     private val sources = SqlSourceStore(db, io)
-    private val profiles = SqlProfileStore(db, io)
+    private val profiles = SqlProfileStore(db, io, NameOnlyText)
     private val writer = SqlTitleWriter(db, io)
     private val movie = TitleKind.Movie
     private val show = TitleKind.Show

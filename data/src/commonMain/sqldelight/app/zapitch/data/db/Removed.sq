@@ -1,0 +1,34 @@
+-- Profiles that were removed, whole, so one can be brought back for a while.
+CREATE TABLE removedProfile (
+  uid TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  color TEXT NOT NULL,
+  -- In epoch milliseconds.
+  removedAt INTEGER NOT NULL,
+  -- JSON, since it's only ever read whole. Last, so lists don't read it.
+  profile TEXT NOT NULL
+);
+
+keep:
+INSERT OR REPLACE INTO removedProfile(uid, name, color, removedAt, profile)
+VALUES (:uid, :name, :color, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), :profile);
+
+-- One brought back on another device is here again, perhaps under a new name.
+removed:
+SELECT uid, name, color, removedAt FROM removedProfile
+WHERE uid NOT IN (SELECT uid FROM profile)
+  AND NOT EXISTS (
+    SELECT 1 FROM formerUid JOIN profile ON profile.uid = formerUid.became WHERE formerUid.uid = removedProfile.uid
+  )
+ORDER BY removedAt DESC;
+
+-- In pieces: Android reads a row through a window of 2 MB, which a long history can pass. A
+-- character takes up to three bytes. Without the cast, SQLDelight takes the number for text.
+piece:
+SELECT substr(profile, 1 + CAST(:after AS INTEGER), 200000) FROM removedProfile WHERE uid = :uid;
+
+forget:
+DELETE FROM removedProfile WHERE uid = ?;
+
+forgetBefore:
+DELETE FROM removedProfile WHERE removedAt < ?;
