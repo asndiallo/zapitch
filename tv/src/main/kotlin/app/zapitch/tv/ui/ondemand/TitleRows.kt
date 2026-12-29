@@ -23,6 +23,7 @@ import app.zapitch.tv.ui.component.Segments
 import app.zapitch.tv.ui.component.SoftText
 import app.zapitch.tv.ui.featured.CardRow
 import app.zapitch.tv.ui.featured.FeaturedPlace
+import app.zapitch.tv.ui.featured.suggestionRows
 import app.zapitch.tv.ui.shell.rememberFocus
 
 private const val COLUMNS = 7
@@ -42,7 +43,7 @@ class TitleRowsActions(
     val onLook: (TitleKey?) -> Unit,
 )
 
-/** Movies, or shows, in rows to look along: what's new, then the provider's first categories. */
+/** Movies, or shows, in rows to look along: what's new, what's like the last ones watched, then the provider's first categories. */
 @Composable
 fun TitleRows(
     kind: TitleKind,
@@ -93,7 +94,7 @@ private fun cardRows(
             stringResource(R.string.recently_added),
             state.newest.map { titleCard(it, actions.onOpen) },
         )
-    return listOf(newest) +
+    return listOf(newest) + suggestionRows(state.suggestions, actions.onOpen) +
         state.rows.map { row ->
             val name = GroupPrefix.remove(row.category.name, state.group)
             val posters = row.titles.map { titleCard(it, actions.onOpen) }

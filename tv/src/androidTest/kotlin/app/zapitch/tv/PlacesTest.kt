@@ -46,6 +46,7 @@ import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Source
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Sport
+import app.zapitch.domain.model.Suggestion
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleCategory
 import app.zapitch.domain.model.TitleCategoryKey
@@ -282,6 +283,39 @@ class PlacesTest : RemoteTest() {
         assertEquals(listOf("Kept film"), events)
         press(listOf(up))
         assertFocused("Kept film")
+    }
+
+    @Test
+    fun homeSuggestsUnderWhatWasAddedAndStaysStillWhenItDoes() {
+        val films = titles(3)
+        val before = HomeUiState(loaded = true, newest = films, recent = stations(3))
+        var state by mutableStateOf(before)
+        showIn(Place.Home) {
+            HomePlace(
+                state,
+                onFixture = {},
+                onContinue = {},
+                onPlay = { _, _ -> },
+                onReminder = {},
+                onToggleFavorite = {},
+                onTitle = { events += it.name },
+                onBrowse = {},
+                onFollow = {},
+            )
+        }
+        press(listOf(down))
+        assertFocused("Channel 1")
+        val like = (11L..13).map { Title(TitleKey(SourceId(1), TitleKind.Movie, it), "Like $it") }
+        state = before.copy(suggestions = listOf(Suggestion(films[0].key, "Night Train", like)))
+        compose.waitForIdle()
+        assertFocused("Channel 1")
+        press(listOf(up))
+        compose.onNodeWithText("Because you watched Night Train").assertIsDisplayed()
+        assertFocused("Like 11")
+        press(listOf(right, ok))
+        assertEquals(listOf("Like 12"), events)
+        press(listOf(up))
+        assertFocused("Title 1")
     }
 
     @Test

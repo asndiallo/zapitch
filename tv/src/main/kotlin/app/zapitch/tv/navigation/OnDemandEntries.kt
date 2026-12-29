@@ -13,13 +13,15 @@ import app.zapitch.core.ProfileServices
 import app.zapitch.domain.catalog.GroupPrefix
 import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.Profile
+import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleCategory
+import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
-import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.presentation.ondemand.TitleBrowserViewModel
 import app.zapitch.presentation.ondemand.TitleRowsViewModel
 import app.zapitch.presentation.ondemand.TitleSearchViewModel
 import app.zapitch.presentation.ondemand.TitleViewModel
+import app.zapitch.presentation.ondemand.WatchNextViewModel
 import app.zapitch.presentation.ondemand.WatchViewModel
 import app.zapitch.tv.R
 import app.zapitch.tv.di.AppContainer
@@ -30,6 +32,7 @@ import app.zapitch.tv.ui.ondemand.TitleRows
 import app.zapitch.tv.ui.ondemand.TitleRowsActions
 import app.zapitch.tv.ui.ondemand.TitleScreen
 import app.zapitch.tv.ui.ondemand.TitleSearchScreen
+import app.zapitch.tv.ui.ondemand.WatchNextScreen
 
 @Composable
 internal fun TitlePlaceEntry(
@@ -72,6 +75,7 @@ private fun TitleRowsEntry(
                 container.core.loadTitles,
                 container.core.titleDetails,
                 container.core.clock,
+                services.suggest,
             )
         }
     LaunchedEffect(viewModel) { viewModel.open() }
@@ -165,7 +169,7 @@ internal fun TitleEntry(
                 route.key,
                 services.titles,
                 container.core.titleDetails,
-                FindSimilarTitles(services.titles),
+                services.findSimilar,
                 services.watch,
                 container.core.clock,
             )
@@ -190,6 +194,8 @@ internal fun WatchEntry(
     container: AppContainer,
     services: ProfileServices,
     onExit: () -> Unit,
+    /** Another title was chosen after this one, which it takes the place of. */
+    onTitle: (Title) -> Unit,
 ) {
     val viewModel =
         viewModel {
@@ -207,6 +213,11 @@ internal fun WatchEntry(
             )
         }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Leaving the player's screen closes its stream. With episodes left, the show's page is where to go on.
+    if (state.finished && state.next == null) {
+        WatchNextEntry(route.playable.title, container, services, onTitle, onExit)
+        return
+    }
     WatchScreen(
         state = state,
         onProgress = viewModel::onProgress,
@@ -218,4 +229,24 @@ internal fun WatchEntry(
         sleep = container.sleep(),
         onEpisode = viewModel::play,
     )
+}
+
+@Composable
+private fun WatchNextEntry(
+    ended: TitleKey,
+    container: AppContainer,
+    services: ProfileServices,
+    onTitle: (Title) -> Unit,
+    onClose: () -> Unit,
+) {
+    val viewModel =
+        viewModel { WatchNextViewModel(ended, services.titles, container.core.titleDetails, services.suggest) }
+    val titles by viewModel.titles.collectAsStateWithLifecycle()
+    val look by viewModel.look.collectAsStateWithLifecycle()
+    val found = titles ?: return
+    if (found.isEmpty()) {
+        LaunchedEffect(Unit) { onClose() }
+    } else {
+        WatchNextScreen(found, look, viewModel::look, onTitle, onClose)
+    }
 }

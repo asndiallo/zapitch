@@ -10,6 +10,7 @@ import app.zapitch.domain.model.FixtureWindow
 import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.Station
+import app.zapitch.domain.model.Suggestion
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.port.Clock
@@ -21,6 +22,7 @@ import app.zapitch.domain.port.WatchStore
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.usecase.GetTitleDetails
 import app.zapitch.domain.usecase.ObserveStations
+import app.zapitch.domain.usecase.SuggestTitles
 import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.StationItem
@@ -53,11 +55,13 @@ public data class HomeUiState(
     val myList: List<Title> = emptyList(),
     /** Movies and shows the provider added lately, newest first, of those downloaded so far. */
     val newest: List<Title> = emptyList(),
+    /** Because of what was watched lately. */
+    val suggestions: List<Suggestion> = emptyList(),
 ) {
     val isEmpty: Boolean
         get() =
             events.isEmpty() && unfinished.isEmpty() && recent.isEmpty() && favorites.isEmpty() &&
-                reminders.isEmpty() && myList.isEmpty() && newest.isEmpty()
+                reminders.isEmpty() && myList.isEmpty() && newest.isEmpty() && suggestions.isEmpty()
 
     /** Nothing read yet, or nothing to show while the channels download: more is coming, not a welcome. */
     val waiting: Boolean
@@ -80,6 +84,7 @@ public class HomeViewModel(
     reminders: ReminderStore,
     titles: TitleReader,
     getDetails: GetTitleDetails,
+    suggest: SuggestTitles,
 ) : ViewModel() {
     private val refresh = MutableStateFlow<Operation>(Operation.Idle)
 
@@ -95,7 +100,13 @@ public class HomeViewModel(
             ::stationsFor,
         )
 
-    public val state: StateFlow<HomeUiState> =
+    /**
+     * Kept, and worked out as soon as something was watched, while its player covers Home. So they're there on the way
+     * back, and don't change under someone.
+     */
+    private val suggestions = suggest.fromHistory().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val others: Flow<HomeUiState> =
         combine(
             events,
             guide.fill(
@@ -111,7 +122,10 @@ public class HomeViewModel(
             combine(reminders.reminders(), minuteTicks(clock)) { all, now -> all.filter { it.endMillis > now } },
         ) { events, (recent, favorites), (unfinished, kept, newest), refresh, reminded ->
             HomeUiState(loaded = true, events, unfinished, recent, favorites, refresh, reminded, kept, newest)
-        }.stateIn(
+        }
+
+    public val state: StateFlow<HomeUiState> =
+        combine(others, suggestions) { others, suggestions -> others.copy(suggestions = suggestions) }.stateIn(
             viewModelScope,
             // An old Home would flash by, and take focus to things about to vanish.
             SharingStarted.WhileSubscribed(KEEP_MILLIS, replayExpirationMillis = 0),

@@ -298,20 +298,47 @@ genresOf:
 SELECT genreSet.genres FROM title JOIN genreSet ON genreSet.id = title.genreSet
 WHERE title.sourceId = ? AND title.kind = ? AND title.id = ?;
 
--- Up to three of a title's genres; a pattern of '' matches none. Those sharing most come first, then the best rated.
-sameGenre:
-SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM title
-JOIN genreSet ON genreSet.id = title.genreSet
-JOIN visibleTitle
-  ON visibleTitle.sourceId = title.sourceId AND visibleTitle.kind = title.kind
-  AND visibleTitle.id = title.id AND visibleTitle.profileId = :profileId
-WHERE title.kind = :kind AND (title.sourceId != :sourceId OR title.id != :id)
-  AND (genreSet.genres LIKE :first ESCAPE '\' OR genreSet.genres LIKE :second ESCAPE '\'
-    OR genreSet.genres LIKE :third ESCAPE '\')
-ORDER BY (genreSet.genres LIKE :first ESCAPE '\') + (genreSet.genres LIKE :second ESCAPE '\')
-    + (genreSet.genres LIKE :third ESCAPE '\') DESC,
-  title.rating IS NULL, title.rating DESC
-LIMIT :max;
+genreSets:
+SELECT id, genres FROM genreSet;
+
+-- The categories of a title that a profile sees.
+categoriesOfTitle:
+SELECT visibleTitleCategory.name, visibleTitleCategory.groupName FROM titleInCategory
+JOIN visibleTitleCategory
+  ON visibleTitleCategory.sourceId = titleInCategory.sourceId AND visibleTitleCategory.kind = titleInCategory.kind
+  AND visibleTitleCategory.id = titleInCategory.categoryId AND visibleTitleCategory.profileId = :profileId
+WHERE titleInCategory.sourceId = :sourceId AND titleInCategory.kind = :kind AND titleInCategory.titleId = :id
+ORDER BY visibleTitleCategory.position;
+
+categoriesInGroup:
+SELECT id, name FROM titleCategory WHERE sourceId = ? AND kind = ? AND groupName = ? ORDER BY position;
+
+-- Only numbers, as a category can have thousands.
+membersOfCategory:
+SELECT title.id, title.year, title.genreSet FROM titleInCategory
+JOIN title
+  ON title.sourceId = titleInCategory.sourceId AND title.kind = titleInCategory.kind AND title.id = titleInCategory.titleId
+WHERE titleInCategory.sourceId = ? AND titleInCategory.kind = ? AND titleInCategory.categoryId = ?;
+
+-- How many titles have the same name, by titleByName alone.
+copiesOfTitles:
+SELECT title.id, (
+  SELECT count(*) FROM title AS other WHERE length(other.name) = length(title.name) AND other.name = title.name
+) FROM title WHERE title.sourceId = :sourceId AND title.kind = :kind AND title.id IN :ids;
+
+-- Names are matched on titleByName, so only those that match are read.
+namedInGroup:
+SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension
+FROM title INDEXED BY titleByName
+WHERE title.name LIKE :pattern ESCAPE '\' AND title.sourceId = :sourceId AND title.kind = :kind AND EXISTS (
+    SELECT 1 FROM titleInCategory
+    JOIN titleCategory
+      ON titleCategory.sourceId = titleInCategory.sourceId AND titleCategory.kind = titleInCategory.kind
+      AND titleCategory.id = titleInCategory.categoryId
+    WHERE titleInCategory.sourceId = title.sourceId AND titleInCategory.kind = title.kind
+      AND titleInCategory.titleId = title.id AND titleCategory.groupName = :groupName
+  )
+ORDER BY title.year IS NULL, title.year, length(title.name), title.name;
 
 sameCategory:
 SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM titleInCategory AS mine

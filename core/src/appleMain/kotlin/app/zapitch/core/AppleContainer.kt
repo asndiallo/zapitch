@@ -17,7 +17,6 @@ import app.zapitch.domain.model.TitleCategoryKey
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.Clock
-import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.presentation.app.AppViewModel
 import app.zapitch.presentation.backup.BackupContent
 import app.zapitch.presentation.backup.RestoreViewModel
@@ -145,6 +144,7 @@ public class AppleContainer {
                 services.reminders,
                 services.titles,
                 core.titleDetails,
+                services.suggest,
             )
         }
     }
@@ -280,7 +280,7 @@ public class AppleContainer {
                 key,
                 services.titles,
                 core.titleDetails,
-                FindSimilarTitles(services.titles),
+                services.findSimilar,
                 services.watch,
                 core.clock,
             )

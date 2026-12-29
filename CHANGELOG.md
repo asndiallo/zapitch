@@ -9,6 +9,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - On a TV, Movies and Shows open on rows of posters: what was added lately, then your provider's first categories. The
   top of the screen shows the title in focus over a picture from it, with what it's about.
+- Rows of titles like the last ones you watched, on Home and in Movies and Shows: others of the series first, then
+  well-known ones of the same sort. They come from the lists already on your device, in the same language or service,
+  without what you've watched.
+- On a TV, when a movie or a show's last episode ends, titles to watch next are offered. Nothing starts by itself, and
+  Back returns to its page.
+- More like this on a title's page is chosen the same way. It used to put unknown titles with a rating of 10 first, and
+  showed few or odd titles for a movie.
 - A row ends in See all, which opens its whole category. The list of every category is a button at the top right, beside
   Search, which looks in all movies or shows. Back returns to the rows.
 - A movie or show you've opened before opens at once, with its episodes, even after the app was closed. Anything new,

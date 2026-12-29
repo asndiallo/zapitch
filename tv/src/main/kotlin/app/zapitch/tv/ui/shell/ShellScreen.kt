@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import app.zapitch.domain.model.Profile
@@ -37,14 +38,14 @@ private const val FOCUS_TRIES = 40
 private const val RESTORE_TRIES = 20
 private val FOCUS_RETRY = 50.milliseconds
 
-private val placeStart = 12.dp
+internal val placeStart = 12.dp
 private val placeTop = 27.dp
 private val placeEnd = 48.dp
 
-/** Lets a picture behind a place reach the screen's edges. */
-internal fun Modifier.overPlaceMargins(): Modifier =
+/** Lets a picture behind a place reach the screen's edges, the left one [margin] away. */
+internal fun Modifier.overPlaceMargins(margin: Dp = placeStart): Modifier =
     layout { measurable, constraints ->
-        val start = placeStart.roundToPx()
+        val start = margin.roundToPx()
         val top = placeTop.roundToPx()
         val size =
             Constraints.fixed(constraints.maxWidth + start + placeEnd.roundToPx(), constraints.maxHeight + top)

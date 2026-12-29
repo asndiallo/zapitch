@@ -36,6 +36,7 @@ import app.zapitch.tv.ui.featured.CardRow
 import app.zapitch.tv.ui.featured.Featured
 import app.zapitch.tv.ui.featured.FeaturedPlace
 import app.zapitch.tv.ui.featured.RowCard
+import app.zapitch.tv.ui.featured.suggestionRows
 import app.zapitch.tv.ui.ondemand.WideCard
 import app.zapitch.tv.ui.ondemand.episodeCode
 import app.zapitch.tv.ui.ondemand.facts
@@ -102,20 +103,22 @@ private fun homeRows(
         ),
         CardRow("mylist", stringResource(R.string.my_list), state.myList.map { titleCard(it, onTitle) }),
         CardRow("newest", stringResource(R.string.recently_added), state.newest.map { titleCard(it, onTitle) }),
-        // Worked out a moment after the rest, so it comes under what's there from the start.
-        CardRow(
-            "events",
-            stringResource(R.string.on_now_for_you),
-            state.events.map { plain(fixtureCard(it, onFixture)) },
-        ),
-        CardRow(
-            "reminders",
-            stringResource(R.string.reminders),
-            state.reminders.map { plain(reminderCard(it, onReminder)) },
-        ),
-        CardRow("recent", stringResource(R.string.recent), stations(state.recent, ChannelQuery.Recent)),
-        CardRow("favorites", stringResource(R.string.favorites), stations(state.favorites, ChannelQuery.Favorites)),
-    )
+    ) + suggestionRows(state.suggestions, onTitle) +
+        listOf(
+            // Worked out a moment after the rest, so it comes under what's there from the start.
+            CardRow(
+                "events",
+                stringResource(R.string.on_now_for_you),
+                state.events.map { plain(fixtureCard(it, onFixture)) },
+            ),
+            CardRow(
+                "reminders",
+                stringResource(R.string.reminders),
+                state.reminders.map { plain(reminderCard(it, onReminder)) },
+            ),
+            CardRow("recent", stringResource(R.string.recent), stations(state.recent, ChannelQuery.Recent)),
+            CardRow("favorites", stringResource(R.string.favorites), stations(state.favorites, ChannelQuery.Favorites)),
+        )
 }
 
 /** A card that already says all there is. */

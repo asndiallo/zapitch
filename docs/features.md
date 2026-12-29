@@ -73,8 +73,12 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
   got. Without a still, the poster shows instead. More info shows a plot or cast too long for the page.
 - A page opened before opens at once, from what's saved on the device, and is then brought up to date. On a TV, a title's
   picture shows while its video loads.
-- More like this on each page: titles sharing the most genres, then the best rated, or from the same category when
-  the provider gives no genre. A film gets its genre once its page is opened; shows get theirs with their list.
+- More like this on each page: others of its series, then titles about the same things in the same language, country or
+  service, those in many of the provider's lists and from about the same time first. A film gets its genre once its page
+  is opened, and until then its category's name says what it's about; shows get theirs with their list. When there are
+  few, others of its category follow.
+- Because you watched, on Home and, on a TV, in Movies and Shows: rows like the last ones watched, without anything
+  watched already. On a TV, the same kind of titles are offered when a movie or a show's last episode ends.
 - My list, in Library: all, only movies or only shows, sorted by when you added them, name, year or rating. Each
   profile keeps its order.
 
@@ -86,9 +90,9 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 
 - A slim menu of places: Search, Home, Live TV, Guide, Sports, Movies, Shows, Library and Settings. Icons only while
   browsing; Left opens it with names.
-- Home: what to continue with the time left, your list, what the provider added in the last 90 days, your teams' matches
+- Home: what to continue with the time left, your list, what the provider added in the last 90 days, titles like the last ones you watched, your teams' matches
   on now, reminders, and recent and favorite channels with how far through their programme is. The top says more about
-  the card in focus, over a picture from the movie or show. On a Mac, what was added comes last, and there are no matches
+  the card in focus, over a picture from the movie or show. On a Mac, what was added and what's suggested come last, and there are no matches
   or reminders.
 - Updates: a new release is offered on Home, checked, and installed once you confirm. It can be turned off in About.
 - Search, favorites and recently watched.

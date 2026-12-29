@@ -120,6 +120,11 @@ only classes that name concrete implementations.
 - **Movies and shows load as they're opened.** A category loads when it's looked at and is kept for a day. Loading
   everything, for search, only happens when asked. The rows of Movies and Shows (`TitleRowsViewModel`) load one category
   at a time, two rows ahead of the one in focus. A row never changes once shown, and none appears above another. Kinds of provider without any simply have no categories.
+- **Suggestions come from what's stored** (`SuggestTitles`, `FindSimilarTitles`), never from the provider. Lists of movies
+  carry no genre and ratings can't be trusted, so `Themes` reads genres and category names in many languages, `TitleName`
+  tells a series and copies of one title by name, and `Likeness` favors titles in many of a provider's lists. SQLite
+  hands over numbers only, for one group; names and posters are read for the few that win. Home works them out when
+  something else was watched, while the player covers it, so its rows don't change under anyone.
 - **A profile's place in a title is stored with what's needed to show it**, so Home's rows don't ask
   the provider. Only the title someone stops on does, for the top of the screen, through the same remembered answers as
   its page (`GetTitleDetails`). Those also give its wide picture, kept in `titlePicture` for its card.

@@ -57,6 +57,7 @@ import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileStore
 import app.zapitch.domain.port.ReminderStore
 import app.zapitch.domain.port.SavedTitleDetails
+import app.zapitch.domain.port.SimilarTitles
 import app.zapitch.domain.port.SourceStore
 import app.zapitch.domain.port.TitleDetailsStore
 import app.zapitch.domain.port.TitleReader
@@ -66,11 +67,13 @@ import app.zapitch.domain.port.WatchStore
 import app.zapitch.domain.usecase.AddSource
 import app.zapitch.domain.usecase.ChangePin
 import app.zapitch.domain.usecase.CheckPin
+import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.domain.usecase.ObserveStations
 import app.zapitch.domain.usecase.RecoverPin
 import app.zapitch.domain.usecase.RefreshSource
 import app.zapitch.domain.usecase.RefreshSources
 import app.zapitch.domain.usecase.RemoveSource
+import app.zapitch.domain.usecase.SuggestTitles
 import app.zapitch.presentation.guide.GuideNow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -469,6 +472,7 @@ internal val testSeasons =
 /** Movies and shows, from the provider to the profile. */
 internal class FakeTitles :
     TitleReader,
+    SimilarTitles,
     TitleWriter,
     TitleDetailsStore,
     WatchStore,
@@ -526,15 +530,23 @@ internal class FakeTitles :
 
     override fun isComplete(kind: TitleKind): Flow<Boolean> = complete
 
-    /** Genres given by details, and what each similar-titles query answers. */
+    /** Genres given by details, and what's found like a title once it has one. */
     val genres = mutableMapOf<TitleKey, String>()
-    var sameGenre = emptyList<Title>()
+    var sameThemes = emptyList<Title>()
+    var sameSeries = emptyList<Title>()
     var sameCategory = emptyList<Title>()
+    var group: String? = "EN"
+    val findSimilar = FindSimilarTitles(this, this)
+    val suggest = SuggestTitles(this, this, this, findSimilar, Dispatchers.Unconfined)
 
-    override suspend fun sameGenre(
+    override suspend fun groupOf(key: TitleKey): String? = group
+
+    override suspend fun sameSeries(title: Title): List<Title> = sameSeries
+
+    override suspend fun sameThemes(
         key: TitleKey,
         max: Int,
-    ): List<Title> = if (key in genres) sameGenre.take(max) else emptyList()
+    ): List<Title> = if (key in genres) sameThemes.take(max) else emptyList()
 
     override suspend fun sameCategory(
         key: TitleKey,

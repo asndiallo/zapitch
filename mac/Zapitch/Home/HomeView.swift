@@ -1,7 +1,7 @@
 import SwiftUI
 import ZapitchCore
 
-/// What someone most likely came for, in the TV's order: what to go on with, then channels, then what's new.
+/// What someone most likely came for, what to go on with, then channels, what's new, and what's like the last ones watched.
 struct HomeView: View {
     let model: HomeViewModel
     @ObservedObject var place: HomePlace
@@ -9,10 +9,12 @@ struct HomeView: View {
     let playTitle: (Watching) -> Void
     let browse: () -> Void
 
-    enum Row: CaseIterable { case unfinished, myList, recent, favorites, newest }
+    enum Row: CaseIterable { case unfinished, myList, recent, favorites, newest, suggested, alsoSuggested }
     @FocusState private var row: Row?
     @State private var myList = ListedTitles()
     @State private var newest = ListedTitles()
+    @State private var suggested = ListedTitles()
+    @State private var alsoSuggested = ListedTitles()
 
     private static let tileWidth: CGFloat = 220
 
@@ -84,7 +86,13 @@ struct HomeView: View {
         case .recent: place.recent.map(HomeCard.recent)
         case .favorites: place.favorite.map(HomeCard.favorite)
         case .newest: place.newest.map(HomeCard.newest)
+        case .suggested, .alsoSuggested: suggestedCard(in: row, place.suggested[row])
         }
+    }
+
+    private func suggestedCard(in row: Row, _ id: TitleId?) -> HomeCard? {
+        guard let id, let suggestion = model.state.value.suggestion(row) else { return nil }
+        return .suggested(because: TitleId(suggestion.because), id)
     }
 
     private var welcome: some View {
@@ -114,6 +122,9 @@ struct HomeView: View {
         case .recent: place.recent = place.recent.among(state.recent.map(\.station.id))
         case .favorites: place.favorite = place.favorite.among(state.favorites.map(\.station.id))
         case .newest: place.newest = place.newest.among(state.newest.map { TitleId($0.key) })
+        case .suggested, .alsoSuggested:
+            let titles = state.suggestion(row)?.titles ?? []
+            place.suggested[row] = place.suggested[row].among(titles.map { TitleId($0.key) })
         }
         self.row = row
     }
@@ -122,7 +133,7 @@ struct HomeView: View {
     private func stayInFavorites(_ state: HomeUiState) {
         guard place.last == .favorites, row == .favorites || row == nil else { return }
         // Else the row above, so the page stays about where it was.
-        let above = state.rows.last { $0 != .newest }
+        let above = state.rows.last { ![.newest, .suggested, .alsoSuggested].contains($0) }
         if let next = above ?? state.rows.first { enter(next, state) }
     }
 
@@ -156,6 +167,17 @@ struct HomeView: View {
             stations("Favorites", .favorites, state.favorites, ChannelQueryFavorites.shared, $place.favorite, state)
         case .newest:
             titles("Recently added", .newest, newest.of(state) { state.newest }, $place.newest, state)
+        case .suggested: suggestions(row, suggested, state)
+        case .alsoSuggested: suggestions(row, alsoSuggested, state)
+        }
+    }
+
+    @ViewBuilder
+    private func suggestions(_ row: Row, _ listed: ListedTitles, _ state: HomeUiState) -> some View {
+        if let suggestion = state.suggestion(row) {
+            titles(
+                "Because you watched \(suggestion.name)", row, listed.of(state) { suggestion.titles },
+                $place.suggested[row], state)
         }
     }
 
@@ -196,7 +218,14 @@ struct HomeView: View {
                 name: listed.title.name, address: listed.title.posterUrl, detail: listed.summary,
                 marked: row == here && listed.id == chosen.wrappedValue
             ) { open(listed) }
-            .onPointerRest { place.shown = here == .myList ? .myList(listed.id) : .newest(listed.id) }
+            .onPointerRest {
+                place.shown =
+                    switch here {
+                    case .myList: .myList(listed.id)
+                    case .suggested, .alsoSuggested: suggestedCard(in: here, listed.id)
+                    default: .newest(listed.id)
+                    }
+            }
         }
         .focused($row, equals: here)
     }
@@ -265,6 +294,8 @@ final class HomePlace: TitlePath {
     @Published var recent: String?
     @Published var favorite: String?
     @Published var newest: TitleId?
+    /// By row, of those that suggest something.
+    @Published var suggested: [HomeView.Row: TitleId] = [:]
     var last: HomeView.Row?
     /// The card the top says more about.
     @Published var shown: HomeCard?
@@ -281,7 +312,17 @@ extension HomeUiState {
             case .recent: !recent.isEmpty
             case .favorites: !favorites.isEmpty
             case .newest: !newest.isEmpty
+            case .suggested, .alsoSuggested: suggestion(row) != nil
             }
+        }
+    }
+
+    /// What [row] suggests, if it's one that does and there's enough to.
+    fileprivate func suggestion(_ row: HomeView.Row) -> Suggestion? {
+        switch row {
+        case .suggested: suggestions.first
+        case .alsoSuggested: suggestions.dropFirst().first
+        default: nil
         }
     }
 }

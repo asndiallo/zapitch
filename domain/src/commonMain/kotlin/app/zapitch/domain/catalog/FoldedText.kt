@@ -1,12 +1,12 @@
-package app.zapitch.data.sql
+package app.zapitch.domain.catalog
 
 /**
  * Text as it's searched: lower case, and Latin letters without their accents, so "pokemon" finds "Pokémon" and "ete"
  * finds "ÉTÉ". SQLite's LIKE ignores case only in ASCII and keeps accents. A loop over characters rather than a regular
  * expression, since it runs for every programme of a guide.
  */
-internal object FoldedText {
-    fun of(text: String): String {
+public object FoldedText {
+    public fun of(text: String): String {
         val folded = StringBuilder(text.length)
         for (char in text) {
             val lower = char.lowercaseChar()

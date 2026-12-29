@@ -1,6 +1,6 @@
-package app.zapitch.data
+package app.zapitch.domain
 
-import app.zapitch.data.sql.FoldedText
+import app.zapitch.domain.catalog.FoldedText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

@@ -30,6 +30,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -41,6 +42,7 @@ import app.zapitch.tv.ui.ondemand.facts
 import app.zapitch.tv.ui.ondemand.rememberBackdrop
 import app.zapitch.tv.ui.shell.LocalFocusMemory
 import app.zapitch.tv.ui.shell.overPlaceMargins
+import app.zapitch.tv.ui.shell.placeStart
 
 /** How much of the screen the card in focus gets, above the rows. */
 private val featuredHeight = 226.dp
@@ -65,6 +67,8 @@ internal fun FeaturedPlace(
     notice: @Composable () -> Unit = {},
     /** What holds the place of rows still to come. */
     below: @Composable () -> Unit = {},
+    /** From the left edge of the screen, which its picture reaches. */
+    margin: Dp = placeStart,
 ) {
     val shown = rows.filter { it.cards.isNotEmpty() }
     var focusedRow by rememberSaveable { mutableStateOf<String?>(null) }
@@ -106,7 +110,7 @@ internal fun FeaturedPlace(
                 }
             }.focusGroup(),
     ) {
-        Box(Modifier.fillMaxSize().overPlaceMargins()) {
+        Box(Modifier.fillMaxSize().overPlaceMargins(margin)) {
             known?.pictureUrl?.let { TitleBackdrop(rememberBackdrop(it, detailsKnown = true)) }
         }
         Column(Modifier.fillMaxSize()) {
