@@ -18,6 +18,7 @@ import app.zapitch.domain.model.Station
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.logoUrl
+import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.StationItem
 import app.zapitch.presentation.home.HomeUiState
 import app.zapitch.presentation.ondemand.TitleLook
@@ -60,14 +61,20 @@ fun HomePlace(
     val loading = stringResource(R.string.loading_channels)
     if (state.waiting || state.isEmpty) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            OperationMessage(state.refresh, running = loading)
+            Trouble(state.refresh)
             if (state.waiting) PlaceholderCardRows(loading) else Welcome(onBrowse, onFollow)
         }
         return
     }
     val rows =
         homeRows(state, onFixture, onContinue, onPlay, onReminder, onToggleFavorite, onTitle)
-    FeaturedPlace(rows, look, onLook, message = { OperationMessage(state.refresh, running = loading) })
+    FeaturedPlace(rows, look, onLook, notice = { Trouble(state.refresh) })
+}
+
+/** Channels download without a word, as nothing here waits for them. Only trouble is worth saying. */
+@Composable
+private fun Trouble(refresh: Operation) {
+    if (refresh is Operation.Failed) OperationMessage(refresh, running = "")
 }
 
 @Composable
@@ -89,16 +96,18 @@ private fun homeRows(
     }
     return listOf(
         CardRow(
-            "events",
-            stringResource(R.string.on_now_for_you),
-            state.events.map { plain(fixtureCard(it, onFixture)) },
-        ),
-        CardRow(
             "continue",
             stringResource(R.string.continue_watching),
             state.unfinished.map { continueCard(it, onContinue) },
         ),
         CardRow("mylist", stringResource(R.string.my_list), state.myList.map { titleCard(it, onTitle) }),
+        CardRow("newest", stringResource(R.string.recently_added), state.newest.map { titleCard(it, onTitle) }),
+        // Worked out a moment after the rest, so it comes under what's there from the start.
+        CardRow(
+            "events",
+            stringResource(R.string.on_now_for_you),
+            state.events.map { plain(fixtureCard(it, onFixture)) },
+        ),
         CardRow(
             "reminders",
             stringResource(R.string.reminders),
@@ -106,8 +115,6 @@ private fun homeRows(
         ),
         CardRow("recent", stringResource(R.string.recent), stations(state.recent, ChannelQuery.Recent)),
         CardRow("favorites", stringResource(R.string.favorites), stations(state.favorites, ChannelQuery.Favorites)),
-        // Last, so what someone came back for comes first.
-        CardRow("newest", stringResource(R.string.recently_added), state.newest.map { titleCard(it, onTitle) }),
     )
 }
 

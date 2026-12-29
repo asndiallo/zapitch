@@ -12,6 +12,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A row ends in See all, which opens its whole category. The list of every category is a button at the top right, beside
   Search, which looks in all movies or shows. Back returns to the rows.
 
+### Home
+
+- On a TV, movies and shows come first: what to continue, your list, then what was added lately. What's on now for you,
+  reminders and channels follow.
+- Channels are brought up to date without a word, and nothing on Home moves when they arrive.
+
 ### Fixed
 
 - On a TV, the first press of left or right in a movie, show or recording goes back or forward from where you are. With

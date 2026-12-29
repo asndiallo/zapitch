@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,7 +61,8 @@ internal fun FeaturedPlace(
     onRow: (CardRow) -> Unit = {},
     /** Buttons at the top right, one press up from the first row. */
     controls: (@Composable RowScope.() -> Unit)? = null,
-    message: @Composable () -> Unit = {},
+    /** Over the foot of the card in focus, so it comes and goes without moving the rows. */
+    notice: @Composable () -> Unit = {},
     /** What holds the place of rows still to come. */
     below: @Composable () -> Unit = {},
 ) {
@@ -108,8 +110,10 @@ internal fun FeaturedPlace(
             known?.pictureUrl?.let { TitleBackdrop(rememberBackdrop(it, detailsKnown = true)) }
         }
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.height(featuredHeight).width(featuredWidth)) { card?.let { FeaturedCard(it.about, known) } }
-            message()
+            Box(Modifier.height(featuredHeight).width(featuredWidth)) {
+                card?.let { FeaturedCard(it.about, known) }
+                Box(Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp)) { notice() }
+            }
             CardRows(
                 shown,
                 row?.id,
