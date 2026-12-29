@@ -47,6 +47,8 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
 | Updates from its releases, checked before they install | ✓ | ✓ |
 | Logins, profiles, favorites and history kept the same on your TV and your Mac | ✓ | ✓ |
 | An encrypted backup of everything, restored on any TV or Mac | ✓ | ✓ |
+| Backups that make themselves, into a folder you choose | | ✓ |
+| A removed profile brought back, for 30 days | ✓ | ✓ |
 | Sign in from your phone with a QR code | ✓ | |
 | Pause live TV and go back in it | ✓ | ✓ |
 | Films and shows faster or slower | ✓ | ✓ |
@@ -191,8 +193,9 @@ the same version of Zapitch. If yours keeps devices from finding each other, as 
 To keep several TVs the same, pair each with the Mac: they get each other's changes through it.
 
 > [!WARNING]
-> A profile or a source you remove on one is erased from the others too. Only a [backup](#back-up-and-restore) brings it
-> back. To keep it on the others, stop syncing first.
+> A profile or a source you remove on one goes from the others too. To keep it on the others, stop syncing first. You can
+> bring a profile back for 30 days, in **Settings → Profiles** on a TV or **File → Bring Back a Profile** on a Mac. For a
+> source, only a [backup](#back-up-and-restore) does.
 
 ## Back up and restore
 
@@ -204,11 +207,15 @@ a Mac, and the other way round.
 | **Make one** | **Settings → Other devices → Make a backup**. Write down the recovery code, then scan the QR code to save the file with your phone | **File → Make a Backup…**. Write down the recovery code, then save the file |
 | **Restore it** | **Restore a backup**, in the same place, or beside **Sign in** on a new TV. Your phone sends the file | **File → Restore a Backup…**, or beside **Sign in** on a new Mac |
 
+A Mac can also back up by itself while Zapitch is open, with **File → Automatic Backups…**: every hour, day or week, into
+a folder you choose, such as one in iCloud Drive. What your synced TV has is in them too.
+
 You choose which profiles to bring back, and the others stay as they are. On a new device, restore instead of signing in
 first, or you'll have two profiles.
 
 > [!IMPORTANT]
-> Nothing opens a backup without its recovery code, and the code is shown only once.
+> Nothing opens a backup without its recovery code. The code of one you make yourself is shown only once. Automatic ones
+> share a code, which you can see again on that Mac: write it down, as you'd need it without the Mac.
 
 ## Privacy
 
@@ -220,7 +227,8 @@ Zapitch has no analytics.
 | **The update check** | Sends nothing about you. On the TV, **Settings → About** turns it off |
 | **Your login, on the TV** | Encrypted with a key in the device's keystore, and left out of Android's own backups |
 | **Your login, on a Mac** | In the Keychain. While the app updates itself, in a file only your user can read, until the app next opens |
-| **A backup** | Holds your logins, encrypted with its recovery code, which is nowhere but on your screen |
+| **A backup** | Holds your logins, encrypted with its recovery code. The code is nowhere but on your screen, or for automatic backups, in the Mac's Keychain |
+| **A removed profile** | Kept on each device for 30 days, so you can bring it back, then erased |
 | **Syncing your TV and your Mac** | Goes straight from one to the other, encrypted, and only once you've said on both that they show the same number. The TV answers only while Zapitch is open on it |
 
 > [!CAUTION]
