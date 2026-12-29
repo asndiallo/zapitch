@@ -41,6 +41,7 @@ import app.zapitch.tv.ui.ondemand.WideCard
 import app.zapitch.tv.ui.ondemand.episodeCode
 import app.zapitch.tv.ui.ondemand.facts
 import app.zapitch.tv.ui.ondemand.focusId
+import app.zapitch.tv.ui.ondemand.minutesLeft
 import app.zapitch.tv.ui.ondemand.titleCard
 import app.zapitch.tv.ui.sports.label
 
@@ -170,11 +171,8 @@ private fun continueDetail(item: ContinueItem): String {
     val season = item.season
     val number = item.number
     if (season != null && number != null) return episodeCode(season, number)
-    val left = ((item.progress.durationMillis - item.progress.positionMillis) / MILLIS_PER_MINUTE).toInt()
-    return if (left > 0) pluralStringResource(R.plurals.minutes_left, left, left) else ""
+    return minutesLeft(item.progress.durationMillis - item.progress.positionMillis).orEmpty()
 }
-
-private const val MILLIS_PER_MINUTE = 60_000L
 
 @Composable
 private fun Welcome(

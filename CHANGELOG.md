@@ -14,6 +14,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   without what you've watched.
 - On a TV, when a movie or a show's last episode ends, titles to watch next are offered. Nothing starts by itself, and
   Back returns to its page.
+- On a TV, a movie or episode left paused shows its name, what it's about, how long is left and when it ends, over the
+  dimmed picture. Any key brings the buttons back. The TV's screensaver can start by then, and playing goes on from the
+  same place afterwards.
 - More like this on a title's page is chosen the same way. It used to put unknown titles with a rating of 10 first, and
   showed few or odd titles for a movie.
 - A row ends in See all, which opens its whole category. The list of every category is a button at the top right, beside

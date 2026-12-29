@@ -88,8 +88,10 @@ fun WatchScreen(
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        VideoSurface(player?.player, videoOptions)
         val status = player?.status?.collectAsStateWithLifecycle()?.value
+        val paused = player?.paused?.collectAsStateWithLifecycle()?.value == true
+        // Left paused, the same picture would stay on for hours, which some screens keep a trace of.
+        VideoSurface(player?.player, videoOptions, awake = !paused)
         var started by remember(state.episode?.id) { mutableStateOf(false) }
         if (status == PlaybackStatus.Playing) LaunchedEffect(state.episode?.id) { started = true }
         StartingPicture(state.pictureUrl, visible = !started)
@@ -155,6 +157,8 @@ private fun WatchOverlay(
             UpNext.isDue(position, player.durationMillis)
     val countdown = offeredAt.takeIf { offering && state.autoplay }?.let { UpNext.countdownLeft(it, position) }
     val canHide = status == PlaybackStatus.Playing && !paused && !failed
+    // Paused, the buttons give way too, to what's being watched.
+    val canRest = canHide || (paused && !failed)
     val show = { control: WatchControl ->
         landing = control
         landings++
@@ -206,8 +210,8 @@ private fun WatchOverlay(
             else -> video.requestFocus()
         }
     }
-    LaunchedEffect(visible, keyPresses, canHide, choosing, seek.target == null) {
-        if (!canHide || choosing || seek.target != null) return@LaunchedEffect
+    LaunchedEffect(visible, keyPresses, canRest, choosing, seek.target == null) {
+        if (!canRest || choosing || seek.target != null) return@LaunchedEffect
         delay(CONTROLS)
         visible = false
     }
@@ -281,6 +285,9 @@ private fun WatchOverlay(
                 }.focusable(),
         )
         PlaybackStatusMessage(status, state.error, Modifier.align(Alignment.Center))
+        if (paused && !failed && !visible && !choosing && !offering) {
+            PauseScreen(state, position, player.durationMillis, speed)
+        }
         val progress = WatchProgress(seek.target ?: position, player.durationMillis, paused, failed, tracks, speed)
         // More opens over the picture alone, as on the live player.
         if (visible && !offering && !choosingEpisodes && !choosingMore) {
