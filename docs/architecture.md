@@ -74,6 +74,10 @@ only classes that name concrete implementations.
   Kotlin and once in Swift, since Kotlin/Native has no AES-GCM; `scripts/check-backup-format.sh` checks that they make
   the same file. The code is 100 random bits, new for each backup, so it needs no slow hash. It's only ever on the
   screen: the TV encrypts before serving, so a phone or the network never sees what opens the file.
+- **Automatic backups share one code**, kept in the Keychain and handed to the next version with the logins: nobody would
+  write down a new one every hour. `BackupShelf` names the files and says which old ones go. It knows its own by the
+  device in their name, so other devices can use the same folder, and a file made by hand is never deleted. Old files go
+  only once the new one was read back.
 - **Restoring adds.** It finds profiles and sources by their shared id or a former one, replaces only the profiles
   chosen, and never replaces a login or a PIN that's here, which may be newer than the backup's. A profile is never
   replaced by one whose source the backup lacks, as its favorites there would be lost, and another person's locked one

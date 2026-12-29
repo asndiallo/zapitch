@@ -18,6 +18,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
   through the Mac. Teams, sports and reminders wait there for the Mac's own Sports and Guide.
 - The latest change to each thing wins. A profile or source removed on one goes from the others, after a warning, and
   closes there if it's playing. Removing a device from the list stops the syncing and erases nothing.
+- Automatic backups on a Mac while Zapitch is open, every hour, day or week, only when something changed, into a folder
+  you choose, iCloud Drive included. The menu says so if they stop working.
 - Back up everything to an encrypted file, which only its recovery code opens, and restore it on any TV or Mac, also as
   the first thing on a new one. The TV's goes to your phone, and comes back from it. Pick which profiles to restore; the
   others stay as they are.

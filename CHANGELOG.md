@@ -42,8 +42,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A removed profile can be brought back for 30 days, with its favorites, list, history and PIN: on a TV in Settings, under
   Profiles, and on a Mac in the File menu. Each synced device keeps it, and bringing it back on one brings it back on all.
 
+### Backups
+
+- A Mac can back up by itself, every hour, day or week, into a folder you choose, such as one in iCloud Drive. It's in
+  the File menu. What a synced TV has is in them too.
+- They're encrypted like the ones you make yourself, but all open with one recovery code, which you can see again on that
+  Mac. Older ones thin out: all of the last two days, then one a day for 60 days, then one a month.
+
 ### Fixed
 
+- On a Mac, a backup's file name has your own date. In the evening it could have the next day's.
 - On a TV, the first press of left or right in a movie, show or recording goes back or forward from where you are. With
   the buttons hidden, it went from where they were last shown, which could be minutes or hours earlier.
 - On a TV, coming back from a profile or a source in Settings returns to it, not to the list of topics.

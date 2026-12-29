@@ -5,6 +5,7 @@ import ZapitchCore
 /// Opens a backup with its code, then puts back the profiles the person chooses.
 struct RestoreView: View {
     let container: AppleContainer
+    let backups: AutomaticBackups
     let close: () -> Void
     @StateObject private var restore: Held<RestoreViewModel>
     @State private var file: URL?
@@ -18,8 +19,11 @@ struct RestoreView: View {
         let profile: Profile
     }
 
-    init(container: AppleContainer, watching: Profile?, close: @escaping () -> Void) {
+    init(
+        container: AppleContainer, backups: AutomaticBackups, watching: Profile?, close: @escaping () -> Void
+    ) {
         self.container = container
+        self.backups = backups
         self.close = close
         _restore = StateObject(wrappedValue: Held(container.restore(watching: watching)))
     }
@@ -146,9 +150,16 @@ struct RestoreView: View {
 
     private func choose() {
         let panel = NSOpenPanel()
-        guard panel.runModal() == .OK else { return }
-        file = panel.url
+        panel.directoryURL = backups.folder
+        guard panel.runModal() == .OK, let chosen = panel.url else { return }
+        file = chosen
         problem = nil
+        // One this Mac made by itself: its code is here, so there's none to type.
+        if let known = backups.code, let sealed = try? Data(contentsOf: chosen, options: .mappedIfSafe),
+            (try? BackupFile.open(sealed, code: known)) != nil
+        {
+            code = RecoveryCode.shared.shown(code: known)
+        }
     }
 
     private func open() {

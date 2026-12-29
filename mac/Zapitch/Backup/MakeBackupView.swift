@@ -66,7 +66,7 @@ struct MakeBackupView: View {
 
     private func save(_ file: Data) {
         let panel = NSSavePanel()
-        let day = Date.now.formatted(.iso8601.year().month().day())
+        let day = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
         panel.nameFieldStringValue = "Zapitch \(day).zapitch"
         guard panel.runModal() == .OK, let place = panel.url else { return }
         do {

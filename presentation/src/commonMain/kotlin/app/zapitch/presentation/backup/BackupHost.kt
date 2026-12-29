@@ -7,6 +7,8 @@ public class BackupUnavailableException : Exception("backup unavailable")
 public class BackupContent(
     public val text: String,
     public val leftOut: List<String>,
+    /** Whether there's no profile in it, so nothing to keep. */
+    public val isEmpty: Boolean = false,
 ) {
     override fun toString(): String = "BackupContent(redacted)"
 }
