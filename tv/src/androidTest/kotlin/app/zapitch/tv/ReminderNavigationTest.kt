@@ -7,6 +7,7 @@ import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
 import app.zapitch.tv.navigation.Route
+import app.zapitch.tv.navigation.goOnWith
 import app.zapitch.tv.navigation.leaveAllBut
 import app.zapitch.tv.navigation.stopPlaying
 import app.zapitch.tv.navigation.watch
@@ -31,6 +32,16 @@ class ReminderNavigationTest {
         val stack = mutableListOf<Route>(Route.Shell, Route.Groups)
         stack.watch(player(1))
         assertEquals(listOf(Route.Shell, Route.Groups, player(1)), stack)
+    }
+
+    @Test
+    fun aTitleFromTheHomeScreenTakesThePlaceOfWhatPlaysUnlessItsTheSame() {
+        val film = PlayableKey(TitleKey(SourceId(1), TitleKind.Movie, 1))
+        val stack = mutableListOf<Route>(Route.Shell, player(1))
+        stack.goOnWith(film)
+        assertEquals(listOf(Route.Shell, Route.Watch(film)), stack)
+        stack.goOnWith(film)
+        assertEquals(listOf(Route.Shell, Route.Watch(film)), stack)
     }
 
     @Test

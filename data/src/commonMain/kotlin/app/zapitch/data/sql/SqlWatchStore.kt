@@ -164,6 +164,7 @@ public class SqlWatchStore(
             number = row.number?.toInt(),
             progress = Progress(row.position, row.duration),
             backdropUrl = row.backdropUrl,
+            watchedAtEpochMillis = row.watchedAt,
         )
 
     private companion object {

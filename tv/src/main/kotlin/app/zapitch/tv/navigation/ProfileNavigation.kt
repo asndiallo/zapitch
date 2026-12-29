@@ -23,6 +23,7 @@ import androidx.navigation3.ui.NavDisplay
 import app.zapitch.core.Core
 import app.zapitch.core.ProfileServices
 import app.zapitch.domain.model.ChannelQuery
+import app.zapitch.domain.model.PlayableKey
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.Reminder
 import app.zapitch.domain.model.SourceId
@@ -66,6 +67,16 @@ fun ProfileNavigation(
 
     // Another device can remove a source while this one plays it, and its login must not be used after that.
     LaunchedEffect(profile.sources) { backStack.leaveAllBut(profile.sources) }
+
+    val asked by container.askedToWatch.link.collectAsStateWithLifecycle()
+    LaunchedEffect(asked) {
+        val link = asked?.takeIf { it.profile == profile.id } ?: return@LaunchedEffect
+        container.askedToWatch.done()
+        if (link.playable.title.source in profile.sources) {
+            visits.stopCorner()
+            backStack.goOnWith(link.playable)
+        }
+    }
 
     // Whatever opens from Live TV takes the connection, or the place, of the channel beside it.
     LaunchedEffect(backStack.lastOrNull()) { if (backStack.lastOrNull() != Route.Shell) visits.stopCorner() }
@@ -111,6 +122,13 @@ private fun Core.livePlayer(
 internal fun MutableList<Route>.watch(player: Route.Player) {
     if (lastOrNull() is Route.Player) removeAt(lastIndex)
     add(player)
+}
+
+/** In place of whatever plays. What's being watched already stays as it is, at its place. */
+internal fun MutableList<Route>.goOnWith(playable: PlayableKey) {
+    if ((lastOrNull() as? Route.Watch)?.playable == playable) return
+    stopPlaying()
+    add(Route.Watch(playable))
 }
 
 /** Closes what came from any other source. */

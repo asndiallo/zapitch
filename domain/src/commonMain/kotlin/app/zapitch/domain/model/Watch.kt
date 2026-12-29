@@ -36,4 +36,6 @@ public data class ContinueItem(
     val progress: Progress,
     /** A wide picture, once its details have been read. */
     val backdropUrl: String? = null,
+    /** Zero for one that wasn't read from what's stored. */
+    val watchedAtEpochMillis: Long = 0,
 )

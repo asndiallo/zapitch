@@ -688,6 +688,8 @@ class PlacesTest : RemoteTest() {
                             {},
                             {},
                             true,
+                            {},
+                            true,
                         )
                     }
 
@@ -717,6 +719,37 @@ class PlacesTest : RemoteTest() {
             assertFocused(compose.activity.getString(SettingsTopic.entries[index].label))
             press(List(index) { up })
         }
+    }
+
+    @Test
+    fun everyPlaybackSettingIsReachedOnAScreenTooShortForThemAll() {
+        val nothing = {}
+        showIn(Place.Settings) {
+            SettingsPlace(SettingsTopic.Playback, {}) {
+                PlaybackPane(
+                    PlaybackSettings(),
+                    nothing,
+                    nothing,
+                    nothing,
+                    nothing,
+                    nothing,
+                    nothing,
+                    nothing,
+                    nothing,
+                    nothing,
+                    canMatchFrameRate = true,
+                    onHomeScreenRow = { events += "row" },
+                    hasHomeScreenRow = true,
+                )
+            }
+        }
+        press(listOf(right) + List(9) { down })
+        assertFocused("Continue watching on the TV's home screen")
+        compose.onNodeWithText("Continue watching on the TV's home screen").assertIsDisplayed()
+        press(listOf(ok))
+        assertEquals(listOf("row"), events)
+        press(listOf(left))
+        assertFocused("Playback")
     }
 
     @Test

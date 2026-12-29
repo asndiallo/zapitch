@@ -96,6 +96,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
   on now, reminders, and recent and favorite channels with how far through their programme is. The top says more about
   the card in focus, over a picture from the movie or show. On a Mac, what was added and what's suggested come last, and there are no matches
   or reminders.
+- On an Android TV, what to continue is also in the Play Next row of the TV's own home screen, for the profile in use
+  unless it has a PIN. It can be turned off. The newer Google TV home screen shows only Google's partners there.
 - Updates: a new release is offered on Home, checked, and installed once you confirm. It can be turned off in About.
 - Search, favorites and recently watched.
 

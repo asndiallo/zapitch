@@ -13,6 +13,8 @@ public data class PlaybackSettings(
     /** Switches the TV to a refresh rate that suits the video. Off by default: the screen goes dark while it switches. */
     val matchFrameRate: Boolean = false,
     val whileBrowsing: WhileBrowsing = WhileBrowsing.FiveMinutes,
+    /** Shows what to go on with on the TV's own home screen. */
+    val homeScreenRow: Boolean = true,
 )
 
 /**

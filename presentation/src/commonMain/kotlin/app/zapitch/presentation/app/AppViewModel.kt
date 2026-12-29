@@ -2,6 +2,7 @@ package app.zapitch.presentation.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.zapitch.domain.model.HomeScreenLink
 import app.zapitch.domain.model.LockedAction
 import app.zapitch.domain.model.Profile
 import app.zapitch.domain.model.ProfileId
@@ -38,6 +39,7 @@ public sealed interface AppState {
 public class AppViewModel(
     profiles: ProfileStore,
     private val active: ActiveProfile,
+    private val asked: AskedToWatch = AskedToWatch(),
 ) : ViewModel() {
     private val picked = MutableStateFlow<ProfileId?>(null)
 
@@ -56,6 +58,25 @@ public class AppViewModel(
                 }
             }
         }
+        viewModelScope.launch { state.combine(asked.link, ::Pair).collect { (state, link) -> follow(state, link) } }
+    }
+
+    /**
+     * Enters the profile the home screen's entry belongs to, if someone still has to be chosen. It never takes over from
+     * another profile: a kids one is left only with its PIN.
+     */
+    private fun follow(
+        state: AppState,
+        link: HomeScreenLink?,
+    ) {
+        if (link == null || state == AppState.Loading) return
+        val picking = state is AppState.PickProfile && state.profiles.any { it.id == link.profile }
+        val entering = (state as? AppState.Unlock)?.profile ?: (state as? AppState.Watching)?.profile
+        if (picking) {
+            select(link.profile)
+        } else if (entering?.id != link.profile) {
+            asked.done()
+        }
     }
 
     /** Starts watching at once, or asks for the profile's PIN first. */
@@ -70,6 +91,7 @@ public class AppViewModel(
     }
 
     public fun cancelUnlock() {
+        asked.done()
         picked.value = null
     }
 

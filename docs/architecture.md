@@ -128,6 +128,10 @@ only classes that name concrete implementations.
 - **A profile's place in a title is stored with what's needed to show it**, so Home's rows don't ask
   the provider. Only the title someone stops on does, for the top of the screen, through the same remembered answers as
   its page (`GetTitleDetails`). Those also give its wide picture, kept in `titlePicture` for its card.
+- **The TV's home screen is told what to continue when the app is left** (`UpdateHomeScreen`), the only time it can be
+  seen, so nothing is written there while something plays. Anyone in the room sees it, before any PIN, so a profile
+  that needs one to enter shows nothing. It gets small copies of the pictures, not their addresses, which can be the
+  provider's, and entries name a title by the app's own numbers.
 - **Details are saved, then brought up to date.** What a provider said about a title is one JSON text in `titleDetails`,
   read whole and never by a list. It's used however old, and its page asks again when it's more than an hour old for a
   show, or a week for a movie. Those saved longest ago go once it all passes 8 MB.

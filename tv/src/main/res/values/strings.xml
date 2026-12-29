@@ -269,6 +269,8 @@
     <string name="quality_unstated">Standard</string>
     <string name="group_qualities">Group qualities of a channel</string>
     <string name="autoplay_next">Next episode on its own</string>
+    <string name="home_screen_row">Continue watching on the TV\'s home screen</string>
+    <string name="home_screen_row_detail">In the Play Next row, on TVs that have one. Profiles with a PIN stay out of it</string>
     <string name="back_to_channel">Back to %1$s</string>
     <string name="on">On</string>
     <string name="off">Off</string>

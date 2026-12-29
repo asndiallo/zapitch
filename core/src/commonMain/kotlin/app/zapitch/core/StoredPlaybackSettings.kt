@@ -32,6 +32,7 @@ public class StoredPlaybackSettings(
                     GROUP_QUALITIES to settings.groupQualities,
                     AUTOPLAY_NEXT to settings.autoplayNext,
                     MATCH_FRAME_RATE to settings.matchFrameRate,
+                    HOME_SCREEN_ROW to settings.homeScreenRow,
                 ),
         )
         _settings.value = settings
@@ -49,6 +50,7 @@ public class StoredPlaybackSettings(
             picture = enumOr(PICTURE, defaults.picture),
             matchFrameRate = file.boolean(MATCH_FRAME_RATE) ?: defaults.matchFrameRate,
             whileBrowsing = enumOr(WHILE_BROWSING, defaults.whileBrowsing),
+            homeScreenRow = file.boolean(HOME_SCREEN_ROW) ?: defaults.homeScreenRow,
         )
     }
 
@@ -70,5 +72,6 @@ public class StoredPlaybackSettings(
         const val PICTURE = "picture"
         const val WHILE_BROWSING = "while-browsing"
         const val MATCH_FRAME_RATE = "match-frame-rate"
+        const val HOME_SCREEN_ROW = "home-screen-row"
     }
 }

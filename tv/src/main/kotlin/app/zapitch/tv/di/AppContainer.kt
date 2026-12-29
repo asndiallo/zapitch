@@ -10,6 +10,7 @@ import app.zapitch.data.update.ReleaseDownload
 import app.zapitch.domain.model.VersionName
 import app.zapitch.domain.port.Clock
 import app.zapitch.domain.usecase.CheckForUpdate
+import app.zapitch.domain.usecase.UpdateHomeScreen
 import app.zapitch.pairing.BackupPage
 import app.zapitch.pairing.LanBackupHost
 import app.zapitch.pairing.LanPairHost
@@ -18,6 +19,7 @@ import app.zapitch.pairing.LanRestoreHost
 import app.zapitch.pairing.LanSyncHost
 import app.zapitch.pairing.PairingPage
 import app.zapitch.pairing.RestorePage
+import app.zapitch.presentation.app.AskedToWatch
 import app.zapitch.presentation.backup.BackupHost
 import app.zapitch.presentation.pairing.PairingHost
 import app.zapitch.presentation.pairing.SignInSubmission
@@ -25,6 +27,8 @@ import app.zapitch.presentation.sync.PairHost
 import app.zapitch.presentation.sync.SyncHost
 import app.zapitch.presentation.update.AppUpdates
 import app.zapitch.tv.R
+import app.zapitch.tv.homescreen.HomeScreenPictures
+import app.zapitch.tv.homescreen.WatchNextRow
 import app.zapitch.tv.platform.AppVersion
 import app.zapitch.tv.platform.KeystoreAccountVault
 import app.zapitch.tv.platform.KeystoreGuideAddresses
@@ -41,6 +45,9 @@ import app.zapitch.tv.ui.signin.label
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /**
@@ -67,6 +74,24 @@ class AppContainer(
                 clock = Clock(System::currentTimeMillis),
             ),
         )
+
+    val askedToWatch = AskedToWatch()
+    private val homeScreen = WatchNextRow(context, HomeScreenPictures(context), io)
+    val hasHomeScreenRow: Boolean by lazy { homeScreen.exists }
+    private val updateHomeScreen =
+        UpdateHomeScreen(homeScreen, core.profiles, core.playbackSettings) { core.servicesFor(it).watch }
+
+    private var showing: Job? = null
+
+    /** Outlives the screen that was left. One at a time, or two could each add the same title. */
+    fun showOnHomeScreen() {
+        val before = showing
+        showing =
+            core.scope.launch {
+                before?.cancelAndJoin()
+                updateHomeScreen(core.activeProfile.id.value)
+            }
+    }
 
     val version: AppVersion =
         context.packageManager.getPackageInfo(context.packageName, 0).let {
