@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-28
+
+Movies and shows come first on your TV, a removed profile can be brought back, and a Mac backs up by itself.
+
 ### Movies and shows
 
 - On a TV, Movies and Shows open on rows of posters: what was added lately, then your provider's first categories. The
