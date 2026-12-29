@@ -3,6 +3,7 @@ package app.zapitch.data.sql
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.zapitch.data.db.ZapitchDatabase
+import app.zapitch.domain.catalog.FoldedText
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.GuideKey
 import app.zapitch.domain.model.ProfileId
