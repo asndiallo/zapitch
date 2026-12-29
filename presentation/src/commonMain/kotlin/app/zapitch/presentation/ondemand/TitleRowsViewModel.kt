@@ -3,6 +3,7 @@ package app.zapitch.presentation.ondemand
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.model.Suggestion
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleCategory
 import app.zapitch.domain.model.TitleKey
@@ -11,9 +12,11 @@ import app.zapitch.domain.port.Clock
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.usecase.GetTitleDetails
 import app.zapitch.domain.usecase.LoadTitles
+import app.zapitch.domain.usecase.SuggestTitles
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.runOperation
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,16 +42,18 @@ public data class TitleRowsUiState(
     val group: String? = null,
     /** What the provider added lately in this group, newest first, of what's downloaded so far. */
     val newest: List<Title> = emptyList(),
+    /** Because of what was watched lately in this group. */
+    val suggestions: List<Suggestion> = emptyList(),
     val rows: List<TitleRow> = emptyList(),
     /** More rows follow as someone moves down. */
     val hasMore: Boolean = false,
     val loading: Operation = Operation.Running,
 ) {
-    val isEmpty: Boolean get() = newest.isEmpty() && rows.isEmpty()
+    val isEmpty: Boolean get() = newest.isEmpty() && suggestions.isEmpty() && rows.isEmpty()
 }
 
 /**
- * Rows to find something in: what's new, then the provider's first categories, in its order. A category loads as
+ * Rows to find something in: what's new, what's like the last ones watched, then the provider's first categories, in its order. A category loads as
  * someone comes near its row, and a row stays as it is once shown, so nothing moves under them.
  */
 public class TitleRowsViewModel(
@@ -58,6 +63,7 @@ public class TitleRowsViewModel(
     private val loadTitles: LoadTitles,
     getDetails: GetTitleDetails,
     private val clock: Clock,
+    private val suggest: SuggestTitles,
 ) : ViewModel() {
     private data class Place(
         val groups: List<String>,
@@ -129,8 +135,9 @@ public class TitleRowsViewModel(
         coroutineScope {
             reached.value = 0
             shown.value = TitleRowsUiState(place.groups, group)
-            // Above the other rows, so it's settled before any of them shows.
+            // Above the other rows, so they're settled before any of them shows.
             var newest: List<Title>? = null
+            val suggestions = async { suggest.fromHistory(kind, group) }
             // With little downloaded so far, what's new is mostly what the first categories bring, so it waits for them.
             val sparse = reader.newestIn(kind, group, MAX_TITLES).size < MAX_TITLES
             val rows = ArrayList<TitleRow>()
@@ -157,6 +164,7 @@ public class TitleRowsViewModel(
                             groups = place.groups,
                             group = group,
                             newest = it,
+                            suggestions = suggestions.await(),
                             rows = rows.toList(),
                             hasMore = !last && failed == null,
                             loading = failed ?: Operation.Done,

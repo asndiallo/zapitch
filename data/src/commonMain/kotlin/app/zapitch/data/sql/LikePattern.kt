@@ -10,8 +10,9 @@ internal object LikePattern {
 
     fun words(text: String): List<String> = text.trim().split(whitespace).filter { it.isNotEmpty() }
 
-    /** Matches text holding [genre], as [GenreText] keeps it. */
-    fun genre(genre: String): String = "%${GenreText.SEPARATOR}${literal(genre)}${GenreText.SEPARATOR}%"
+    /** Matches names starting with [text], whatever its words are joined by: "Night-Train" and "Night Train". */
+    fun startingWith(text: String): String =
+        text.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("", postfix = "%")
 
     private fun literal(text: String): String = special.replace(text) { "\\" + it.value }
 }

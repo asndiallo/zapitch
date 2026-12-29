@@ -19,6 +19,7 @@ import app.zapitch.data.sql.SqlProgrammeReader
 import app.zapitch.data.sql.SqlRecordingAddresses
 import app.zapitch.data.sql.SqlReminderStore
 import app.zapitch.data.sql.SqlSharedSources
+import app.zapitch.data.sql.SqlSimilarTitles
 import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlSyncStore
 import app.zapitch.data.sql.SqlTitleDetailsStore
@@ -43,6 +44,7 @@ import app.zapitch.domain.usecase.CatchUp
 import app.zapitch.domain.usecase.ChangePin
 import app.zapitch.domain.usecase.CheckPin
 import app.zapitch.domain.usecase.EditSource
+import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.domain.usecase.GatherChanges
 import app.zapitch.domain.usecase.GatherCopy
 import app.zapitch.domain.usecase.GetTitleDetails
@@ -57,6 +59,7 @@ import app.zapitch.domain.usecase.RefreshSource
 import app.zapitch.domain.usecase.RefreshSources
 import app.zapitch.domain.usecase.RemoveSource
 import app.zapitch.domain.usecase.RestoreProfiles
+import app.zapitch.domain.usecase.SuggestTitles
 import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.presentation.app.ActiveProfile
 import app.zapitch.presentation.backup.BackupContent
@@ -155,14 +158,20 @@ public class Core(
         val catalog = SqlCatalogReader(db, profile, io)
         val library = SqlUserLibrary(db, profile, io)
         val guide = SqlGuideReader(db, profile, io)
+        val titles = SqlTitleReader(db, profile, io)
+        val watch = SqlWatchStore(db, profile, io)
+        val similar = SqlSimilarTitles(db, profile, io)
+        val findSimilar = FindSimilarTitles(titles, similar)
         return ProfileServices(
             catalog = catalog,
             library = library,
             groups = SqlGroupSelection(db, profile, io),
             observeStations = ObserveStations(catalog, library, playbackSettings),
             toggleFavorite = ToggleFavorite(library),
-            titles = SqlTitleReader(db, profile, io),
-            watch = SqlWatchStore(db, profile, io),
+            titles = titles,
+            watch = watch,
+            findSimilar = findSimilar,
+            suggest = SuggestTitles(watch, titles, similar, findSimilar, Dispatchers.Default),
             guide = guide,
             guideNow = GuideNow(guide, clock),
             follows = SqlFollowStore(db, profile, io),

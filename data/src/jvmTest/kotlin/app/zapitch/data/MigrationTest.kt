@@ -10,6 +10,7 @@ import app.zapitch.data.sql.SqlGuideWriter
 import app.zapitch.data.sql.SqlPinStore
 import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlReminderStore
+import app.zapitch.data.sql.SqlSimilarTitles
 import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlTitleDetailsStore
 import app.zapitch.data.sql.SqlTitleReader
@@ -552,8 +553,9 @@ class MigrationTest {
             val reader = SqlTitleReader(db, ProfileId(6), io)
             val one = TitleKey(SourceId(4), TitleKind.Movie, 1)
             assertEquals(2, reader.search("night", setOf(TitleKind.Movie)).first().size)
-            assertEquals(emptyList(), reader.sameGenre(one, max = 10))
-            assertEquals(listOf(2L), reader.sameCategory(one, max = 10).map { it.key.id })
+            val similar = SqlSimilarTitles(db, ProfileId(6), io)
+            assertEquals(emptyList(), similar.sameThemes(one, max = 10))
+            assertEquals(listOf(2L), similar.sameCategory(one, max = 10).map { it.key.id })
         }
 
     @Test

@@ -83,6 +83,7 @@ internal fun HomeEntry(
                 services.reminders,
                 services.titles,
                 container.core.titleDetails,
+                services.suggest,
             )
         }
     val state by viewModel.state.collectAsStateWithLifecycle()

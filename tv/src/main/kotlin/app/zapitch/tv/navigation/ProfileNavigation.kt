@@ -247,7 +247,12 @@ private fun ProfileScreens(
                 entry<Route.TitleSearch> { route ->
                     TitleSearchEntry(route, container, services, profile, onGo = { backStack.add(it) })
                 }
-                entry<Route.Watch> { route -> WatchEntry(route, container, services, onExit = { goBack() }) }
+                entry<Route.Watch> { route ->
+                    WatchEntry(route, container, services, onExit = { goBack() }, onTitle = {
+                        goBack()
+                        backStack.add(Route.TitlePage(it.key))
+                    })
+                }
                 entry<Route.CatchUp> { route -> CatchUpEntry(route, container, onGo = { backStack.add(it) }) }
                 entry<Route.Recording> { route -> RecordingEntry(route, container, onExit = { goBack() }) }
                 entry<Route.Player> { route ->

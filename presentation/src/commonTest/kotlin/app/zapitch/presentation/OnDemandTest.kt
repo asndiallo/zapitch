@@ -12,7 +12,6 @@ import app.zapitch.domain.model.TitleCategoryKey
 import app.zapitch.domain.model.TitleDetails
 import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.SavedTitleDetails
-import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.domain.usecase.GetTitleDetails
 import app.zapitch.domain.usecase.LoadTitles
 import app.zapitch.presentation.common.Operation
@@ -118,7 +117,7 @@ internal class OnDemandTest : ViewModelTest() {
             title.key,
             titles,
             GetTitleDetails(titles, world.vault, titles, titles, world.clock),
-            FindSimilarTitles(titles),
+            titles.findSimilar,
             titles,
             world.clock,
         )
@@ -216,7 +215,7 @@ internal class OnDemandTest : ViewModelTest() {
     @Test
     fun similarTitlesShareTheGenreTheDetailsGaveOrElseTheCategory() =
         test {
-            titles.sameGenre = listOf(testTitle(7))
+            titles.sameThemes = (11L..16).map { testTitle(it) }
             titles.sameCategory = listOf(testTitle(8))
             val noGenre = details(movie)
             watch(noGenre.state)
@@ -233,14 +232,14 @@ internal class OnDemandTest : ViewModelTest() {
                     movie.key,
                     titles,
                     GetTitleDetails(titles, world.vault, titles, titles, world.clock),
-                    FindSimilarTitles(titles),
+                    titles.findSimilar,
                     titles,
                     world.clock,
                 )
             watch(viewModel.state)
             assertEquals("Drama, Thriller", titles.genres[movie.key])
             assertEquals(
-                listOf(7L),
+                (11L..16).toList(),
                 viewModel.state.value.similar
                     .map { it.key.id },
             )

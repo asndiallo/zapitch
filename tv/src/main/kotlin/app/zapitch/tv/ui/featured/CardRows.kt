@@ -24,10 +24,16 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.zapitch.domain.model.Suggestion
+import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleKey
+import app.zapitch.tv.R
 import app.zapitch.tv.ui.component.SectionTitle
+import app.zapitch.tv.ui.ondemand.focusId
+import app.zapitch.tv.ui.ondemand.titleCard
 import app.zapitch.tv.ui.shell.rememberFocus
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -59,6 +65,20 @@ internal class CardRow(
 ) {
     fun focusId(card: RowCard) = "$id/${card.id}"
 }
+
+/** Because of each title watched, others like it. */
+@Composable
+internal fun suggestionRows(
+    suggestions: List<Suggestion>,
+    onTitle: (Title) -> Unit,
+): List<CardRow> =
+    suggestions.map { suggestion ->
+        CardRow(
+            "because/${suggestion.because.focusId}",
+            stringResource(R.string.because_you_watched, suggestion.name),
+            suggestion.titles.map { titleCard(it, onTitle) },
+        )
+    }
 
 /**
  * Rows of cards, the one in focus always at the top, with its heading. All of them are there, so focus finds the next

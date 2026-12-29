@@ -8,6 +8,8 @@ enum HomeCard: Hashable {
     case recent(String)
     case favorite(String)
     case newest(TitleId)
+    /// By the title that was watched, and the one suggested.
+    case suggested(because: TitleId, TitleId)
 }
 
 /// What the top of Home says about a card.
@@ -31,6 +33,9 @@ extension HomeUiState {
             if let title = myList.first(where: { TitleId($0.key) == id }) { return Self.about(title) }
         case .newest(let id):
             if let title = newest.first(where: { TitleId($0.key) == id }) { return Self.about(title) }
+        case .suggested(let because, let id):
+            let titles = suggestions.first { TitleId($0.because) == because }?.titles
+            if let title = titles?.first(where: { TitleId($0.key) == id }) { return Self.about(title) }
         case .recent(let id):
             if let item = recent.first(where: { $0.station.id == id }) { return Self.about(item) }
         case .favorite(let id):
@@ -39,6 +44,7 @@ extension HomeUiState {
         }
         return unfinished.first.map(Self.about) ?? myList.first.map(Self.about) ?? recent.first.map(Self.about)
             ?? favorites.first.map(Self.about) ?? newest.first.map(Self.about)
+            ?? suggestions.first?.titles.first.map(Self.about)
     }
 
     private static func about(_ item: ContinueItem) -> Featured {
