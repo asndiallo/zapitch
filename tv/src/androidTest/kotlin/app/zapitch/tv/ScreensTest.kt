@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -77,6 +78,8 @@ import app.zapitch.tv.player.PlayerScreen
 import app.zapitch.tv.player.Sleep
 import app.zapitch.tv.player.SleepWarning
 import app.zapitch.tv.player.VideoOptions
+import app.zapitch.tv.player.ondemand.STARTING_PICTURE
+import app.zapitch.tv.player.ondemand.StartingPicture
 import app.zapitch.tv.player.ondemand.UpNextCard
 import app.zapitch.tv.player.ondemand.WatchScreen
 import app.zapitch.tv.player.ondemand.remainingClock
@@ -572,6 +575,16 @@ class ScreensTest : RemoteTest() {
         }
         compose.onNodeWithText("Starts in", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Up next").assertExists()
+    }
+
+    @Test
+    fun aPictureHoldsThePlaceOfAVideoUntilItStarts() {
+        var starting by mutableStateOf(true)
+        show { StartingPicture("http://127.0.0.1:1/wide.jpg", visible = starting) }
+        compose.onNodeWithTag(STARTING_PICTURE).assertExists()
+        starting = false
+        compose.waitForIdle()
+        compose.onNodeWithTag(STARTING_PICTURE).assertDoesNotExist()
     }
 
     private fun showPlayer(

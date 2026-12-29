@@ -11,6 +11,7 @@ import app.zapitch.data.sql.SqlPinStore
 import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlReminderStore
 import app.zapitch.data.sql.SqlSourceStore
+import app.zapitch.data.sql.SqlTitleDetailsStore
 import app.zapitch.data.sql.SqlTitleReader
 import app.zapitch.data.sql.SqlTitleWriter
 import app.zapitch.data.sql.SqlUserLibrary
@@ -29,6 +30,7 @@ import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.StreamHeaders
 import app.zapitch.domain.model.StreamSpec
 import app.zapitch.domain.model.TitleCategoryKey
+import app.zapitch.domain.model.TitleDetails
 import app.zapitch.domain.model.TitleKey
 import app.zapitch.domain.model.TitleKind
 import kotlinx.coroutines.Dispatchers
@@ -442,6 +444,25 @@ class MigrationTest {
             assertEquals(0, db.changeQueries.lastId().executeAsOne(), "what was there isn't a change")
             library.setFavorite(ChannelKey(SourceId(4), 1), false)
             assertEquals(1, db.changeQueries.lastId().executeAsOne())
+        }
+
+    @Test
+    fun version20KeepsMyListAndStartsSavingDetails() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source(id, name, uid) VALUES (4, 'S', 's4')",
+                    "INSERT INTO profile(id, name, color, uid) VALUES (6, 'P', 'Sky', 'p6')",
+                    "INSERT INTO profileSource(profileId, sourceId) VALUES (6, 4)",
+                    "INSERT INTO myList VALUES (6, 4, 'Movie', 1, 'Film', NULL, 2001, NULL, '', 'mkv', 1)",
+                    from = 20,
+                )
+            assertEquals(listOf("Film"), SqlWatchStore(db, ProfileId(6), io).myList().first().map { it.name })
+            val store = SqlTitleDetailsStore(db, io)
+            val key = TitleKey(SourceId(4), TitleKind.Movie, 1)
+            assertEquals(null, store.saved(key))
+            store.save(key, TitleDetails("Plot"), 5)
+            assertEquals("Plot", store.saved(key)?.details?.plot)
         }
 
     @Test

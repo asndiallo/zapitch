@@ -2,6 +2,9 @@ package app.zapitch.tv.player.ondemand
 
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -26,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.zapitch.domain.model.Episode
@@ -42,6 +46,8 @@ import app.zapitch.tv.player.TracksPanel
 import app.zapitch.tv.player.VideoOptions
 import app.zapitch.tv.player.VideoSurface
 import app.zapitch.tv.player.onOk
+import app.zapitch.tv.ui.ondemand.TitleBackdrop
+import app.zapitch.tv.ui.ondemand.rememberBackdrop
 import app.zapitch.tv.ui.theme.screenMargin
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
@@ -83,9 +89,29 @@ fun WatchScreen(
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         VideoSurface(player?.player, videoOptions)
+        val status = player?.status?.collectAsStateWithLifecycle()?.value
+        var started by remember(state.episode?.id) { mutableStateOf(false) }
+        if (status == PlaybackStatus.Playing) LaunchedEffect(state.episode?.id) { started = true }
+        StartingPicture(state.pictureUrl, visible = !started)
         if (player != null) WatchOverlay(state, player, onNext, onEpisode, onExit, videoOptions, sleep)
     }
 }
+
+/** The title's picture while its video starts, which can take seconds, rather than a black screen. */
+@Composable
+internal fun StartingPicture(
+    url: String?,
+    visible: Boolean,
+) {
+    if (url == null) return
+    AnimatedVisibility(visible, enter = EnterTransition.None, exit = fadeOut()) {
+        Box(
+            Modifier.fillMaxSize().testTag(STARTING_PICTURE),
+        ) { TitleBackdrop(rememberBackdrop(url, detailsKnown = true)) }
+    }
+}
+
+internal const val STARTING_PICTURE = "starting picture"
 
 @Composable
 private fun WatchOverlay(

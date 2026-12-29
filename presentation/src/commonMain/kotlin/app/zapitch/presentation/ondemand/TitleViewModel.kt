@@ -86,7 +86,9 @@ public class TitleViewModel(
             title.value = reader.find(key)
             runOperation({ loading.value = it }) { details.value = getDetails(key) }
             // After the details, which give a movie its genre. Without them, the category still has some.
-            similar.value = findSimilar(key)
+            launch { similar.value = findSimilar(key) }
+            // Without a word, since the page already shows what was known.
+            getDetails.update(key)?.let { details.value = it }
         }
     }
 

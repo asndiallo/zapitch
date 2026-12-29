@@ -1,0 +1,17 @@
+-- What providers said about titles whose card or page was looked at, so they show at once the next time. Apart from the
+-- titles, which each download replaces. The text comes last, so sizes and dates are read without it.
+CREATE TABLE titleDetails (
+  id INTEGER NOT NULL PRIMARY KEY,
+  sourceId INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  titleId INTEGER NOT NULL,
+  savedAt INTEGER NOT NULL,
+  -- Of the text, in characters.
+  size INTEGER NOT NULL,
+  -- JSON, since it's only ever read whole.
+  details TEXT NOT NULL,
+  UNIQUE (sourceId, kind, titleId)
+);
+
+-- Newest first with sizes, to find what no longer fits.
+CREATE INDEX titleDetailsBySaved ON titleDetails(savedAt, size);

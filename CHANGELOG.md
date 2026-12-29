@@ -11,6 +11,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   top of the screen shows the title in focus over a picture from it, with what it's about.
 - A row ends in See all, which opens its whole category. The list of every category is a button at the top right, beside
   Search, which looks in all movies or shows. Back returns to the rows.
+- A movie or show you've opened before opens at once, with its episodes, even after the app was closed. Anything new,
+  such as an episode, turns up by itself.
+- On a TV, a movie or episode shows its picture while the video loads, rather than a black screen.
+- On a TV with room to spare, more posters and pictures are kept, so fewer load again.
 
 ### Home
 

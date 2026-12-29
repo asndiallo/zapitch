@@ -24,7 +24,7 @@ internal class TitleRowsTest : ViewModelTest() {
             setOf(testSource),
             titles,
             LoadTitles(titles, titles, world.vault, world.clock),
-            GetTitleDetails(titles, world.vault, titles),
+            GetTitleDetails(titles, world.vault, titles, titles, world.clock),
             world.clock,
         )
     }

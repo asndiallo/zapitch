@@ -107,7 +107,7 @@ internal class PlacesTest : ViewModelTest() {
             world.guideNow,
             world.reminders,
             titles,
-            GetTitleDetails(titles, world.vault, titles),
+            GetTitleDetails(titles, world.vault, titles, titles, world.clock),
         )
 
     private suspend fun addSource(refreshedAt: Long) {
