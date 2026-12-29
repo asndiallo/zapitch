@@ -26,8 +26,11 @@ class FocusMemory(
     var restoring: Boolean by mutableStateOf(lastId != null)
         private set
 
+    /** False while another screen covers this one: focus can still move here as it leaves, but not by the user. */
+    var inFront: Boolean = true
+
     fun focused(id: String) {
-        if (!restoring) lastId = id
+        if (!restoring && inFront) lastId = id
     }
 
     /** Sends the return elsewhere, for example to the channel someone zapped to. */

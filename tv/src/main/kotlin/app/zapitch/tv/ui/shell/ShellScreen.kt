@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +66,7 @@ fun ShellScreen(
     content: @Composable (Place) -> Unit,
 ) {
     val memory = rememberSaveable(saver = FocusMemory.Saver) { FocusMemory() }
+    SideEffect { memory.inFront = inFront }
     val contentFocus = remember { FocusRequester() }
     val sidebarFocus = remember { FocusRequester() }
     var inSidebar by remember { mutableStateOf(false) }

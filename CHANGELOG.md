@@ -46,6 +46,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - On a TV, the first press of left or right in a movie, show or recording goes back or forward from where you are. With
   the buttons hidden, it went from where they were last shown, which could be minutes or hours earlier.
+- On a TV, coming back from a profile or a source in Settings returns to it, not to the list of topics.
 
 ## [0.14.0] - 2026-12-27
 

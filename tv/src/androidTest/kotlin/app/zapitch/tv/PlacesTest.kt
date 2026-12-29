@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -43,6 +45,7 @@ import app.zapitch.domain.model.Programme
 import app.zapitch.domain.model.Progress
 import app.zapitch.domain.model.ReleaseFile
 import app.zapitch.domain.model.Reminder
+import app.zapitch.domain.model.SharedId
 import app.zapitch.domain.model.Source
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Sport
@@ -66,6 +69,7 @@ import app.zapitch.presentation.home.HomeUiState
 import app.zapitch.presentation.library.LibraryShelf
 import app.zapitch.presentation.library.LibraryUiState
 import app.zapitch.presentation.ondemand.TitleBrowserUiState
+import app.zapitch.presentation.profile.RemovedChoice
 import app.zapitch.presentation.search.FoundProgramme
 import app.zapitch.presentation.search.SearchUiState
 import app.zapitch.presentation.source.SourcesUiState
@@ -102,6 +106,7 @@ import app.zapitch.tv.ui.sports.SportsTab
 import app.zapitch.tv.ui.sync.DevicesPane
 import app.zapitch.tv.ui.theme.ZapitchTheme
 import app.zapitch.tv.ui.update.UpdateCard
+import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -1411,24 +1416,29 @@ class PlacesTest : RemoteTest() {
         assertFocused("Add source")
     }
 
-    @Test
-    fun leftAfterComingBackToASettingReturnsToItsTopic() {
-        var away by mutableStateOf(false)
-        show {
-            // As navigation does: the screen leaves while another is open, and is built again from what it saved.
-            val saved = rememberSaveableStateHolder()
-            if (away) {
-                Text("Editor")
-            } else {
-                saved.SaveableStateProvider("settings") {
-                    ShellScreen(Place.Settings, profile, inFront = true, {}, {}) {
-                        SettingsPlace(SettingsTopic.Profiles, {}) {
-                            ProfilesPane(listOf(profile), {}, { away = true })
-                        }
-                    }
+    /** Settings with [pane], left for another screen while [away]. */
+    private fun showSettings(
+        away: () -> Boolean,
+        inFront: () -> Boolean = { true },
+        pane: @Composable () -> Unit,
+    ) = show {
+        // As navigation does: the screen leaves while another is open, and is built again from what it saved.
+        val saved = rememberSaveableStateHolder()
+        if (away()) {
+            Text("Editor")
+        } else {
+            saved.SaveableStateProvider("settings") {
+                ShellScreen(Place.Settings, profile, inFront(), {}, {}) {
+                    SettingsPlace(SettingsTopic.Profiles, {}) { pane() }
                 }
             }
         }
+    }
+
+    @Test
+    fun leftAfterComingBackToASettingReturnsToItsTopic() {
+        var away by mutableStateOf(false)
+        showSettings({ away }) { ProfilesPane(listOf(profile), {}, { away = true }) }
         val add = compose.activity.getString(R.string.add_profile)
         press(listOf(right, down))
         assertFocused(add)
@@ -1439,5 +1449,53 @@ class PlacesTest : RemoteTest() {
         // It's level with another topic, but Left goes back to the one it belongs to.
         press(listOf(left))
         assertFocused("Profiles")
+    }
+
+    @Test
+    fun comingBackToAProfileWaitsForTheListToBeRead() {
+        var away by mutableStateOf(false)
+        showSettings({ away }) {
+            val profiles by produceState(emptyList<Profile>()) {
+                delay(50)
+                value = listOf(profile)
+            }
+            ProfilesPane(profiles, { away = true }, {})
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(profile.name).fetchSemanticsNodes().isNotEmpty() }
+        press(listOf(right))
+        assertFocused(profile.name)
+        press(listOf(ok))
+        compose.waitForIdle()
+        away = false
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(profile.name).fetchSemanticsNodes().isNotEmpty() }
+        assertFocused(profile.name)
+    }
+
+    @Test
+    fun focusThatMovesWhileAScreenLeavesIsNotWhereTheUserWas() {
+        var away by mutableStateOf(false)
+        var inFront by mutableStateOf(true)
+        showSettings({ away }, { inFront }) { ProfilesPane(listOf(profile), { inFront = false }, {}) }
+        press(listOf(right, ok))
+        compose.waitForIdle()
+        // As the system does when the next screen takes over.
+        press(listOf(left))
+        assertFocused("Profiles")
+        away = true
+        compose.waitForIdle()
+        inFront = true
+        away = false
+        assertFocused(profile.name)
+    }
+
+    @Test
+    fun bringingAProfileBackKeepsFocusAmongTheProfiles() {
+        val me = RemovedChoice(SharedId("m"), "Me", ProfileColor.Sky, daysLeft = 9)
+        var removed by mutableStateOf(listOf(me))
+        showSettings({ false }) { ProfilesPane(listOf(profile), {}, {}, removed) { removed = emptyList() } }
+        press(listOf(right, down, down))
+        assertFocused("Bring back Me")
+        press(listOf(ok))
+        assertFocused(compose.activity.getString(R.string.add_profile))
     }
 }
