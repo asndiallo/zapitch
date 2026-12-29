@@ -72,5 +72,10 @@ public class SettingsViewModel(
         store.update(current.copy(autoplayNext = !current.autoplayNext))
     }
 
+    public fun toggleHomeScreenRow() {
+        val current = playback.value
+        store.update(current.copy(homeScreenRow = !current.homeScreenRow))
+    }
+
     private fun <T> List<T>.after(current: T): T = this[(indexOf(current) + 1) % size]
 }

@@ -127,7 +127,7 @@ class CopyTest {
             assertEquals(listOf(showHere, filmHere), services.watch.myList().first())
             assertEquals(MyListOrder.Name, services.watch.myListOrder().first())
             assertEquals(
-                listOf(episode.copy(playable = PlayableKey(showHere.key, 72))),
+                listOf(episode.copy(playable = PlayableKey(showHere.key, 72), watchedAtEpochMillis = 4)),
                 services.watch
                     .history()
                     .first()

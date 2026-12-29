@@ -191,5 +191,7 @@ private fun Playback(container: AppContainer) {
         onMatchFrameRate = viewModel::toggleMatchFrameRate,
         onWhileBrowsing = viewModel::nextWhileBrowsing,
         canMatchFrameRate = remember(context) { context.offersOtherRefreshRates() },
+        onHomeScreenRow = viewModel::toggleHomeScreenRow,
+        hasHomeScreenRow = container.hasHomeScreenRow,
     )
 }

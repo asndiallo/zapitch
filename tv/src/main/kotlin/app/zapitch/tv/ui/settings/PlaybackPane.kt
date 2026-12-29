@@ -2,6 +2,8 @@ package app.zapitch.tv.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -29,8 +31,10 @@ fun PlaybackPane(
     onMatchFrameRate: () -> Unit,
     onWhileBrowsing: () -> Unit,
     canMatchFrameRate: Boolean,
+    onHomeScreenRow: () -> Unit,
+    hasHomeScreenRow: Boolean,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         TvRow(
             stringResource(R.string.buffering),
             onBuffering,
@@ -98,6 +102,15 @@ fun PlaybackPane(
             Modifier.rememberFocus("autoplay-next"),
             detail = stringResource(if (playback.autoplayNext) R.string.on else R.string.off),
         )
+        if (hasHomeScreenRow) {
+            TvRow(
+                stringResource(R.string.home_screen_row),
+                onHomeScreenRow,
+                Modifier.rememberFocus("home-screen-row"),
+                detail = stringResource(if (playback.homeScreenRow) R.string.on else R.string.off),
+                supporting = stringResource(R.string.home_screen_row_detail),
+            )
+        }
     }
 }
 

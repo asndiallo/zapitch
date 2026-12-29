@@ -31,6 +31,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - On a TV, movies and shows come first: what to continue, your list, then what was added lately. What's on now for you,
   reminders and channels follow.
 - Channels are brought up to date without a word, and nothing on Home moves when they arrive.
+- What to continue is also on the TV's own home screen, in Android TV's Play Next row, and opens where you left it. It
+  follows the profile in use, and profiles with a PIN stay out of it. It can be turned off in Settings, under Playback.
+  TVs with the newer Google TV home screen don't show it: Google keeps that row for its partners.
 
 ### Fixed
 

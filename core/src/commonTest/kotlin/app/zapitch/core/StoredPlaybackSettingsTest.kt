@@ -36,6 +36,7 @@ class StoredPlaybackSettingsTest {
             PlaybackSettings(
                 livePause = LivePause.WhenPaused,
                 autoplayNext = false,
+                homeScreenRow = false,
                 whileBrowsing = WhileBrowsing.ThirtyMinutes,
             )
         StoredPlaybackSettings(file).update(changed)
