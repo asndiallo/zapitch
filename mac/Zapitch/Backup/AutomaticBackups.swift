@@ -117,7 +117,8 @@ final class AutomaticBackups: ObservableObject {
             let text = content.text
             let digest = Data(SHA256.hash(data: Data((code + text).utf8))).base64EncodedString()
             let now = Date.now
-            let shelf = backups.shelf(device: Host.current().localizedName ?? "Mac")
+            // It never changes, and any thread may use it.
+            nonisolated(unsafe) let shelf = backups.shelf(device: Host.current().localizedName ?? "Mac")
             if defaults.string(forKey: Key.digest) != digest {
                 try await Self.write(text, code: code, to: folder, shelf: shelf, at: now)
                 defaults.set(digest, forKey: Key.digest)
@@ -139,7 +140,7 @@ final class AutomaticBackups: ObservableObject {
 
     /// Away from the window, as the folder can be on a slow disk. Old files go only once the new one is known to open.
     private nonisolated static func write(
-        _ text: String, code: String, to folder: URL, shelf: sending BackupShelf, at now: Date
+        _ text: String, code: String, to folder: URL, shelf: BackupShelf, at now: Date
     ) async throws {
         let millis = Int64(now.timeIntervalSince1970 * 1000)
         let file = folder.appending(path: shelf.fileName(madeAtMillis: millis))
