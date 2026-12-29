@@ -5,6 +5,7 @@ import ZapitchCore
 struct RootView: View {
     let container: AppleContainer
     let syncing: Syncing
+    let backups: AutomaticBackups
     let removed: RemovedProfiles
     @StateObject private var app: Held<AppViewModel>
     /// Leaving a kids profile needs its PIN.
@@ -14,7 +15,7 @@ struct RootView: View {
 
     /// What's done with every profile at once.
     private enum Sheet: Identifiable {
-        case sync, makeBackup, restore
+        case sync, makeBackup, automatic, restore
         var id: Self { self }
     }
 
@@ -24,10 +25,11 @@ struct RootView: View {
     }
 
     init(
-        container: AppleContainer, syncing: Syncing, removed: RemovedProfiles
+        container: AppleContainer, syncing: Syncing, backups: AutomaticBackups, removed: RemovedProfiles
     ) {
         self.container = container
         self.syncing = syncing
+        self.backups = backups
         self.removed = removed
         _app = StateObject(wrappedValue: Held(container.app()))
     }
@@ -43,7 +45,8 @@ struct RootView: View {
                     actions: isAsking
                         ? nil
                         : ProfileActions(
-                            sync: { show(.sync) }, makeBackup: nil, restore: { show(.restore) })
+                            sync: { show(.sync) }, makeBackup: nil, restore: { show(.restore) },
+                            automatic: nil)
                 )
             case .pickProfile(let pick):
                 ProfilePicker(profiles: pick.profiles) { app.model.select(profile: $0.id) }
@@ -67,7 +70,8 @@ struct RootView: View {
                         : ProfileActions(
                             sync: { show(.sync, over: watching.profile) },
                             makeBackup: { show(.makeBackup, over: watching.profile) },
-                            restore: { show(.restore, over: watching.profile) })
+                            restore: { show(.restore, over: watching.profile) },
+                            automatic: { show(.automatic, over: watching.profile) })
                 )
                 .id(watching.profile.id)
                 .sheet(item: $asked) { question in
@@ -87,9 +91,10 @@ struct RootView: View {
                 switch shown {
                 case .sync: SyncView(syncing: syncing) { sheet = nil }
                 case .makeBackup: MakeBackupView(container: container) { sheet = nil }
+                case .automatic: AutomaticBackupsView(backups: backups) { sheet = nil }
                 case .restore:
                     RestoreView(
-                        container: container,
+                        container: container, backups: backups,
                         watching: (app.model.state.value as? AppStateWatching)?.profile
                     ) {
                         sheet = nil

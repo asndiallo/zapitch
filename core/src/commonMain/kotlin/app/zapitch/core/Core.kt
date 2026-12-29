@@ -153,7 +153,7 @@ public class Core(
     public suspend fun gatherBackup(): BackupContent =
         withContext(io) {
             val copy = gatherCopy()
-            BackupContent(CopyText.of(copy), copy.leftOut)
+            BackupContent(CopyText.of(copy), copy.leftOut, isEmpty = copy.profiles.isEmpty())
         }
 
     private val pins = SqlPinStore(db, io)

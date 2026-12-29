@@ -16,5 +16,7 @@ internal class KeychainSecret(
     companion object {
         const val DEVICES_SERVICE = "app.zapitch.devices"
         const val DEVICES = "devices"
+        const val BACKUPS_SERVICE = "app.zapitch.backups"
+        const val BACKUP_CODE = "code"
     }
 }

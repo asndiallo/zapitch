@@ -56,10 +56,12 @@ public class AppleContainer {
     private val logins = KeychainText(KeychainAccountVault.SERVICE)
     private val guides = KeychainText(KeychainGuideAddresses.SERVICE)
     private val devices = KeychainText(KeychainSecret.DEVICES_SERVICE)
+    private val backupCodes = KeychainText(KeychainSecret.BACKUPS_SERVICE)
     private val keptStreams = KeptStreams.ofThisApp()
 
     /** Taken before anything can ask for a login. */
-    private val handover = KeychainHandover(listOf(logins, guides, devices), "$folder/handover.json").also { it.take() }
+    private val handover =
+        KeychainHandover(listOf(logins, guides, devices, backupCodes), "$folder/handover.json").also { it.take() }
 
     public val core: Core =
         Core(
@@ -80,6 +82,9 @@ public class AppleContainer {
                     },
             ),
         )
+
+    public val backups: AppleBackups =
+        AppleBackups(KeychainSecret(backupCodes, KeychainSecret.BACKUP_CODE, io), core::gatherBackup)
 
     public val sync: AppleSync = AppleSync(core.pairedDevices, core.syncTalk)
 
