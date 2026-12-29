@@ -46,6 +46,9 @@ public data class WatchUiState(
     val progress: Map<Long?, Progress> = emptyMap(),
     /** A wide picture to show until the video does, if one is known. */
     val pictureUrl: String? = null,
+    val title: Title? = null,
+    /** What the title is about, if it's known. */
+    val details: TitleDetails? = null,
 )
 
 /** Plays a movie or a show from where it was left, and goes on to the next episode. */
@@ -63,8 +66,8 @@ public class WatchViewModel(
     private val recordScope: CoroutineScope,
 ) : ViewModel() {
     private var title: Title? = null
-    private var seasons: List<Season> = emptyList()
-    private var pictureUrl: String? = null
+    private var details: TitleDetails? = null
+    private val seasons: List<Season> get() = details?.seasons.orEmpty()
     private var current = start
     private var requests = 0
     private var position: Progress? = null
@@ -127,7 +130,7 @@ public class WatchViewModel(
         title = found
         _state.update { it.copy(name = found.name) }
         val episode = if (start.title.kind == TitleKind.Show) openShow() else null
-        if (start.title.kind == TitleKind.Movie) pictureUrl = getDetails.known(start.title)?.backdropUrl
+        if (start.title.kind == TitleKind.Movie) details = getDetails.known(start.title)
         val saved = watch.progress(start)?.takeIf { it.started && !it.finished && !fromBeginning }
         play(episode, saved?.positionMillis ?: 0)
     }
@@ -135,12 +138,11 @@ public class WatchViewModel(
     /** Learns the show's episodes, and gives the one to start with. */
     private suspend fun openShow(): Episode? {
         fun TitleDetails.chosen() = seasons.flatMap { it.episodes }.firstOrNull { it.id == start.episode }
-        var details = getDetails(start.title)
+        var found = getDetails(start.title)
         // Newer than what was saved, such as one watched on another device.
-        if (start.episode != null && details.chosen() == null) details = getDetails.load(start.title)
-        seasons = details.seasons
-        pictureUrl = details.backdropUrl
-        return details.chosen()
+        if (start.episode != null && found.chosen() == null) found = getDetails.load(start.title)
+        details = found
+        return found.chosen()
     }
 
     private fun play(
@@ -160,7 +162,9 @@ public class WatchViewModel(
                 autoplay = settings.settings.value.autoplayNext,
                 seasons = seasons,
                 progress = it.progress,
-                pictureUrl = pictureUrl,
+                pictureUrl = details?.backdropUrl,
+                title = title,
+                details = details,
             )
         }
         viewModelScope.launch { reporting { locate() } }

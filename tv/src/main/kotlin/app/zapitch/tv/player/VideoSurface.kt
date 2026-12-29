@@ -20,17 +20,19 @@ import app.zapitch.domain.model.PictureFit
 internal fun VideoSurface(
     player: ExoPlayer?,
     video: VideoOptions,
+    /** Without it, the TV's screensaver starts after its usual time. */
+    awake: Boolean = true,
 ) {
     AndroidView(
         factory = { context ->
             PlayerView(context).apply {
                 useController = false
                 isFocusable = false
-                keepScreenOn = true
             }
         },
         update = {
             it.player = player
+            it.keepScreenOn = awake
             it.resizeMode = video.picture.resizeMode
         },
         onRelease = { it.player = null },

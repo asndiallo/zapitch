@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -78,6 +79,7 @@ import app.zapitch.tv.player.PlayerScreen
 import app.zapitch.tv.player.Sleep
 import app.zapitch.tv.player.SleepWarning
 import app.zapitch.tv.player.VideoOptions
+import app.zapitch.tv.player.ondemand.PauseScreen
 import app.zapitch.tv.player.ondemand.STARTING_PICTURE
 import app.zapitch.tv.player.ondemand.StartingPicture
 import app.zapitch.tv.player.ondemand.UpNextCard
@@ -698,6 +700,59 @@ class ScreensTest : RemoteTest() {
         // The controls are hidden now, so OK pauses and shows them.
         press(listOf(ok))
         assertFocused("Play")
+    }
+
+    @Test
+    fun aLongPauseSaysWhatIsPlayingUntilAKeyIsPressed() {
+        show {
+            WatchScreen(
+                WatchUiState(name = "The Film", details = TitleDetails("A plot to remember.")),
+                onProgress = { _, _ -> },
+                onEnded = {},
+                onNext = {},
+                onReload = {},
+                onExit = { events += "exit" },
+                videoOptions = VideoOptions(),
+                sleep = Sleep(),
+            )
+        }
+        assertFocused("Pause")
+        press(listOf(ok))
+        assertFocused("Play")
+        compose.onNodeWithText("A plot to remember.").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(9_000)
+        compose.onNodeWithText("A plot to remember.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Play").assertDoesNotExist()
+        press(listOf(down))
+        assertFocused("Play")
+        compose.onNodeWithText("A plot to remember.").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(9_000)
+        // One press goes on, as it does over the video.
+        press(listOf(ok))
+        assertFocused("Pause")
+        press(listOf(ok))
+        compose.mainClock.advanceTimeBy(9_000)
+        pressBack()
+        assertEquals(listOf("exit"), events)
+    }
+
+    @Test
+    fun pauseScreenSaysHowLongIsLeftForAnEpisode() {
+        show {
+            PauseScreen(
+                WatchUiState(
+                    name = "The Show",
+                    episode = episodes[0].copy(plot = "Its own plot."),
+                    details = TitleDetails("The show."),
+                ),
+                positionMillis = 600_000,
+                durationMillis = 3_000_000,
+                speed = 1f,
+            )
+        }
+        compose.onNodeWithText("Its own plot.").assertIsDisplayed()
+        compose.onNodeWithText("40 min left", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Ends at", substring = true).assertIsDisplayed()
     }
 
     @Test

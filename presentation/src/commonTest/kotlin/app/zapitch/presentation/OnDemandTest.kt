@@ -349,7 +349,9 @@ internal class OnDemandTest : ViewModelTest() {
         test {
             assertNull(player(PlayableKey(movie.key)).state.value.pictureUrl)
             titles.savedDetails[movie.key] = SavedTitleDetails(TitleDetails("Plot", backdropUrl = "wide"), world.now)
-            assertEquals("wide", player(PlayableKey(movie.key)).state.value.pictureUrl)
+            val known = player(PlayableKey(movie.key)).state.value
+            assertEquals("wide", known.pictureUrl)
+            assertEquals(movie.key to "Plot", known.title?.key to known.details?.plot)
         }
 
     private suspend fun TestScope.player(
