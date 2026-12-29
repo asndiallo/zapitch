@@ -767,14 +767,14 @@ class PlacesTest : RemoteTest() {
                 onGroup = { events += it },
                 onCategory = { events += it.name },
                 onOpen = { events += it.name },
-                onSearch = { events += "search ${it.name}" },
+                onSearch = { events += "search ${it?.name}" },
             )
         }
-        assertFocused("EN")
-        press(listOf(right, ok, down))
+        assertFocused("Drama")
+        press(listOf(up, right, right, left, ok, right))
         assertFocused("Search")
         press(listOf(ok, down))
-        press(listOf(down, ok, right, ok))
+        press(List(5) { left } + listOf(down, ok, right, ok))
         assertEquals(listOf("FR", "search Drama", "Comedy"), events.take(3))
         assertEquals(true, events.last().startsWith("Title"))
         press(listOf(down, down, down))
@@ -813,8 +813,8 @@ class PlacesTest : RemoteTest() {
         compose.onNodeWithText("Loading…").assertDoesNotExist()
         state = ready
         compose.onNodeWithContentDescription("Loading…").assertDoesNotExist()
-        assertFocused("EN")
-        press(listOf(down, down, down, ok))
+        assertFocused("Drama")
+        press(listOf(down, ok))
         assertEquals(listOf("Comedy"), events)
         awaitDescribed("Loading…")
         assertFocused("Comedy")

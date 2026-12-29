@@ -472,8 +472,22 @@ internal class OnDemandTest : ViewModelTest() {
             )
         val downloads = TitleDownloads(LoadTitles(titles, titles, world.vault, world.clock), backgroundScope)
         val category = TitleCategoryKey(testSource, TitleKind.Movie, "A")
-        return TitleSearchViewModel(category, setOf(testSource), titles, downloads).also { watch(it.state) }
+        return TitleSearchViewModel(category.kind, category, setOf(testSource), titles, downloads)
+            .also { watch(it.state) }
     }
+
+    @Test
+    fun aSearchFromTheRowsLooksInEveryCategory() =
+        test {
+            finder()
+            val downloads = TitleDownloads(LoadTitles(titles, titles, world.vault, world.clock), backgroundScope)
+            val viewModel = TitleSearchViewModel(TitleKind.Movie, null, setOf(testSource), titles, downloads)
+            assertEquals(TitleSearchScope.All, viewModel.state.value.scope)
+            watch(viewModel.state)
+            viewModel.search("1")
+            advanceUntilIdle()
+            assertEquals(listOf(1L, 11L, 12L), viewModel.found())
+        }
 
     private fun TitleSearchViewModel.found() = state.value.titles.map { it.key.id }
 

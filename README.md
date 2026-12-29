@@ -26,7 +26,7 @@ The TV app:
 |---|---|
 | ![Home, with the movie in focus shown large over a picture from it, and below it what to continue, with the time left](docs/screenshots/home.jpg) | ![Live TV, with a channel still playing beside the list, and what's on the channel in focus now and next](docs/screenshots/live.jpg) |
 | ![The guide, a grid of channels and times with a line at now, and the days it reaches](docs/screenshots/guide.jpg) | ![A live channel being watched behind live: its favorite number, what's on, a line with what's kept and what's live, buttons to go back, play, return to live, its channel list, a star and More, and the favorites below](docs/screenshots/live-player.jpg) |
-| ![Movies, with categories and posters](docs/screenshots/movies.jpg) | ![A show over a still from it, with where to resume and its episodes as pictures](docs/screenshots/show.jpg) |
+| ![Movies, in rows of posters, with the one in focus shown large over a picture from it](docs/screenshots/movies.jpg) | ![A show over a still from it, with where to resume and its episodes as pictures](docs/screenshots/show.jpg) |
 | ![The player, with next episode selected](docs/screenshots/player.jpg) | ![Sports, with a match of a followed team](docs/screenshots/sports.jpg) |
 
 Channels, programmes and most titles are invented. The video is [Big Buck Bunny](https://peach.blender.org), and the

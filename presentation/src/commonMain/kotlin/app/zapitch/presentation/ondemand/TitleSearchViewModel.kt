@@ -6,6 +6,7 @@ import app.zapitch.domain.catalog.WordMatch
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleCategoryKey
+import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.searchAsTyped
@@ -36,17 +37,21 @@ public data class TitleSearchUiState(
 
 /** Finds movies, or shows, in one category or in all of them. */
 public class TitleSearchViewModel(
-    private val category: TitleCategoryKey,
+    private val kind: TitleKind,
+    /** Null to look in all of them only. */
+    private val category: TitleCategoryKey?,
     private val sources: Set<SourceId>,
     private val reader: TitleReader,
     private val downloads: TitleDownloads,
 ) : ViewModel() {
     private data class Query(
         val text: String = "",
-        val scope: TitleSearchScope = TitleSearchScope.Category,
+        val scope: TitleSearchScope,
     )
 
-    private val query = MutableStateFlow(Query())
+    private val firstScope = if (category == null) TitleSearchScope.All else TitleSearchScope.Category
+
+    private val query = MutableStateFlow(Query(scope = firstScope))
 
     private val found: Flow<TitleSearchUiState> =
         query.searchAsTyped(
@@ -60,28 +65,28 @@ public class TitleSearchViewModel(
     public val state: StateFlow<TitleSearchUiState> =
         combine(
             found,
-            reader.isComplete(category.kind),
-            downloads.of(sources, category.kind),
+            reader.isComplete(kind),
+            downloads.of(sources, kind),
         ) { found, complete, download -> found.copy(hasEverything = complete, download = download) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MILLIS), TitleSearchUiState())
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(KEEP_MILLIS),
+                TitleSearchUiState(scope = firstScope),
+            )
 
     public fun search(text: String): Unit = query.update { it.copy(text = text) }
 
     public fun searchIn(scope: TitleSearchScope): Unit = query.update { it.copy(scope = scope) }
 
     /** Also brings a list that's already there up to date. */
-    public fun download(): Unit = downloads.start(sources, category.kind)
+    public fun download(): Unit = downloads.start(sources, kind)
 
     private fun titles(query: Query): Flow<List<Title>> =
-        when (query.scope) {
-            TitleSearchScope.All -> {
-                reader.search(query.text, setOf(category.kind))
-            }
-
-            TitleSearchScope.Category -> {
-                val match = WordMatch(query.text)
-                reader.titles(category).map { titles -> titles.filter { it.name in match } }
-            }
+        if (category == null || query.scope == TitleSearchScope.All) {
+            reader.search(query.text, setOf(kind))
+        } else {
+            val match = WordMatch(query.text)
+            reader.titles(category).map { titles -> titles.filter { it.name in match } }
         }
 
     private companion object {

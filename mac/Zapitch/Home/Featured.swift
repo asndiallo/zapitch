@@ -64,7 +64,7 @@ struct FeaturedCard: View {
     static let height: CGFloat = 190
     let about: Featured
     /// Nil until the title was stopped on, or while it's another's.
-    let look: HomeLook?
+    let look: TitleLook?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

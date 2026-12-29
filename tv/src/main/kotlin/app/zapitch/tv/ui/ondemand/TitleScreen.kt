@@ -64,7 +64,6 @@ import app.zapitch.tv.ui.theme.screenEdge
 import app.zapitch.tv.ui.theme.screenTop
 import coil3.compose.AsyncImage
 
-private const val POSTER_RATIO = 2f / 3f
 private const val PLOT_LINES = 4
 
 // The text keeps to the left, over the darkest part of the backdrop.

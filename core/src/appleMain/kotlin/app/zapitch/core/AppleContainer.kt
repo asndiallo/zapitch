@@ -259,7 +259,15 @@ public class AppleContainer {
         category: TitleCategoryKey,
     ): Screen<TitleSearchViewModel> {
         val services = core.servicesFor(profile.id)
-        return screen { TitleSearchViewModel(category, profile.sources, services.titles, core.titleDownloads) }
+        return screen {
+            TitleSearchViewModel(
+                category.kind,
+                category,
+                profile.sources,
+                services.titles,
+                core.titleDownloads,
+            )
+        }
     }
 
     public fun title(

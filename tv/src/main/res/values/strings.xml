@@ -101,6 +101,10 @@
     <string name="sound_5_1">5.1</string>
     <string name="sound_7_1">7.1</string>
     <string name="audio_unsupported">This TV can\'t play this file\'s sound.</string>
+    <string name="all_categories">All categories</string>
+    <string name="see_all">See all</string>
+    <string name="every_movie">Every movie in this category.</string>
+    <string name="every_show">Every show in this category.</string>
     <string name="all_movies">All movies</string>
     <string name="all_shows">All shows</string>
     <string name="download_list">Get the full list (large download)</string>

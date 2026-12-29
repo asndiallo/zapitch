@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Movies and shows
+
+- On a TV, Movies and Shows open on rows of posters: what was added lately, then your provider's first categories. The
+  top of the screen shows the title in focus over a picture from it, with what it's about.
+- A row ends in See all, which opens its whole category. The list of every category is a button at the top right, beside
+  Search, which looks in all movies or shows. Back returns to the rows.
+
 ### Fixed
 
 - On a TV, the first press of left or right in a movie, show or recording goes back or forward from where you are. With

@@ -19,7 +19,7 @@ import app.zapitch.tv.player.ondemand.ProgressLine
 import app.zapitch.tv.ui.component.PictureSurface
 import coil3.compose.AsyncImage
 
-private const val POSTER_RATIO = 2f / 3f
+internal const val POSTER_RATIO = 2f / 3f
 
 /** A poster with its name below. The name also stands in for a poster that's missing or still loading. */
 @Composable

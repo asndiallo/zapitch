@@ -118,7 +118,8 @@ only classes that name concrete implementations.
   show. `FocusMemory` remembers the focused item, so coming back from the player or an event lands where the user was.
 - **Focus entry is explicit.** The sidebar always opens at the current place, and settings panes at their top.
 - **Movies and shows load as they're opened.** A category loads when it's looked at and is kept for a day. Loading
-  everything, for search, only happens when asked. Kinds of provider without any simply have no categories.
+  everything, for search, only happens when asked. The rows of Movies and Shows (`TitleRowsViewModel`) load one category
+  at a time, two rows ahead of the one in focus. A row never changes once shown, and none appears above another. Kinds of provider without any simply have no categories.
 - **A profile's place in a title is stored with what's needed to show it**, so Home's rows don't ask
   the provider. Only the title someone stops on does, for the top of the screen, through the same remembered answers as
   its page (`GetTitleDetails`). Those also give its wide picture, kept in `titlePicture` for its card.

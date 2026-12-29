@@ -101,11 +101,11 @@ internal fun ShellRoute(
             }
 
             Place.Movies -> {
-                TitleBrowserEntry(TitleKind.Movie, container, services, profile, onGo)
+                TitlePlaceEntry(TitleKind.Movie, container, services, profile, onGo)
             }
 
             Place.Shows -> {
-                TitleBrowserEntry(TitleKind.Show, container, services, profile, onGo)
+                TitlePlaceEntry(TitleKind.Show, container, services, profile, onGo)
             }
 
             Place.Library -> {

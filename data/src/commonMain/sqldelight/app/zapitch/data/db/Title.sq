@@ -229,6 +229,16 @@ JOIN title
 WHERE titleInCategory.sourceId = ? AND titleInCategory.kind = ? AND titleInCategory.categoryId = ?
 ORDER BY titleInCategory.position;
 
+-- Cut before titles are read: a category can have thousands.
+firstInCategory:
+SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM (
+  SELECT sourceId, kind, titleId, position FROM titleInCategory
+  WHERE sourceId = :sourceId AND kind = :kind AND categoryId = :categoryId
+  ORDER BY position LIMIT :max
+) AS member
+JOIN title ON title.sourceId = member.sourceId AND title.kind = member.kind AND title.id = member.titleId
+ORDER BY member.position;
+
 -- A title shows when one of its categories does. One without any shows while its source hides nothing. Names are
 -- matched first, so whether a title shows is asked only of those that match, not of every title. Titles come in
 -- titleByName's order, so it stops at :max; CROSS JOIN keeps that order on every SQLite a TV may have.
@@ -290,6 +300,23 @@ WHERE title.addedAt IS NOT NULL AND EXISTS (
     SELECT 1 FROM visibleTitle
     WHERE visibleTitle.profileId = :profileId AND visibleTitle.sourceId = title.sourceId
       AND visibleTitle.kind = title.kind AND visibleTitle.id = title.id
+  )
+ORDER BY title.addedAt DESC
+LIMIT :max;
+
+-- As in newestTitles, among one group's categories. Whoever asks has seen that the profile shows the group.
+newestInGroup:
+SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension
+FROM title INDEXED BY newestTitle
+WHERE title.addedAt IS NOT NULL AND title.kind = :kind AND EXISTS (
+    SELECT 1 FROM titleInCategory
+    JOIN titleCategory
+      ON titleCategory.sourceId = titleInCategory.sourceId AND titleCategory.kind = titleInCategory.kind
+      AND titleCategory.id = titleInCategory.categoryId
+    JOIN profileSource
+      ON profileSource.sourceId = titleInCategory.sourceId AND profileSource.profileId = :profileId
+    WHERE titleInCategory.sourceId = title.sourceId AND titleInCategory.kind = title.kind
+      AND titleInCategory.titleId = title.id AND titleCategory.groupName = :groupName
   )
 ORDER BY title.addedAt DESC
 LIMIT :max;
