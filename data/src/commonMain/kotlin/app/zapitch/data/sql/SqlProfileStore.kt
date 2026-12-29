@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 public class SqlProfileStore(
     private val db: ZapitchDatabase,
     private val ioDispatcher: CoroutineDispatcher,
+    private val text: ProfileText,
 ) : ProfileStore {
     private val queries = db.profileQueries
 
@@ -51,7 +52,7 @@ public class SqlProfileStore(
 
     override suspend fun remove(profile: ProfileId): Unit =
         withContext(ioDispatcher) {
-            db.transaction { db.deleteProfile(profile.value) }
+            db.transaction { db.removeProfile(profile.value, text) }
         }
 
     private fun attach(

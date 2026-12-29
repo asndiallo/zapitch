@@ -56,6 +56,13 @@ class ProfileLockTest {
         assertNull(ProfileLock.pinNeeded(LockedAction.Edit(plain, from = locked.id)))
     }
 
+    @Test
+    fun removingAProfileWithAPinAsksForItEvenWhileWatchingAsIt() {
+        assertEquals(locked, ProfileLock.pinNeeded(LockedAction.Remove(locked)))
+        assertEquals(kids, ProfileLock.pinNeeded(LockedAction.Remove(kids)))
+        assertNull(ProfileLock.pinNeeded(LockedAction.Remove(plain)))
+    }
+
     private class Store : PinStore {
         var pin: HashedPin? = null
         var kids = false

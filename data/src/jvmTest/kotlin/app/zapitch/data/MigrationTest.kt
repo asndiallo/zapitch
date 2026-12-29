@@ -8,8 +8,10 @@ import app.zapitch.data.sql.SqlGroupSelection
 import app.zapitch.data.sql.SqlGuideReader
 import app.zapitch.data.sql.SqlGuideWriter
 import app.zapitch.data.sql.SqlPinStore
+import app.zapitch.data.sql.SqlProfileCopies
 import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlReminderStore
+import app.zapitch.data.sql.SqlRemovedProfiles
 import app.zapitch.data.sql.SqlSimilarTitles
 import app.zapitch.data.sql.SqlSourceStore
 import app.zapitch.data.sql.SqlTitleDetailsStore
@@ -76,7 +78,7 @@ class MigrationTest {
                     .single()
                     .refreshedAtEpochMillis,
             )
-            val profile = SqlProfileStore(db, io).profiles().first().single()
+            val profile = SqlProfileStore(db, io, NameOnlyText).profiles().first().single()
             assertEquals(setOf(SourceId(1)), profile.sources)
             assertEquals(listOf(SourceId(1)), SqlSourceStore(db, io).sources().first().map { it.id })
             val reader = SqlCatalogReader(db, ProfileId(1), io)
@@ -258,7 +260,7 @@ class MigrationTest {
                     "INSERT INTO titleCategory VALUES (4, 'Movie', 'B', 'FR| B', 'FR', 1, 0)",
                     from = 9,
                 )
-            val profile = SqlProfileStore(db, io).profiles().first().first()
+            val profile = SqlProfileStore(db, io, NameOnlyText).profiles().first().first()
             assertEquals(false, profile.hasPin)
             assertEquals(false, profile.kids)
             assertEquals(PinTries(), SqlPinStore(db, io).tries(ProfileId(6)))
@@ -448,6 +450,24 @@ class MigrationTest {
         }
 
     @Test
+    fun version21KeepsProfilesAndStartsKeepingRemovedOnes() =
+        runTest {
+            val db =
+                migrated(
+                    "INSERT INTO source(id, name, uid) VALUES (4, 'S', 's4')",
+                    "INSERT INTO profile(id, name, color, uid) VALUES (6, 'P', 'Sky', 'p6'), (7, 'Q', 'Sky', 'p7')",
+                    "INSERT INTO profileSource(profileId, sourceId) VALUES (6, 4), (7, 4)",
+                    from = 21,
+                )
+            val store = SqlProfileStore(db, io, NameOnlyText)
+            val removed = SqlRemovedProfiles(db, NameOnlyText, SqlProfileCopies(db, io), io)
+            assertEquals(listOf("P", "Q"), store.profiles().first().map { it.name })
+            assertEquals(emptyList(), removed.all().first())
+            store.remove(ProfileId(6))
+            assertEquals(listOf("P"), removed.all().first().map { it.name })
+        }
+
+    @Test
     fun version20KeepsMyListAndStartsSavingDetails() =
         runTest {
             val db =
@@ -564,7 +584,8 @@ class MigrationTest {
             val db = migrated()
             assertEquals(
                 0,
-                SqlProfileStore(db, io).profiles().first().size + SqlSourceStore(db, io).sources().first().size,
+                SqlProfileStore(db, io, NameOnlyText).profiles().first().size +
+                    SqlSourceStore(db, io).sources().first().size,
             )
         }
 }

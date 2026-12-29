@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 public class SqlSyncStore(
     private val db: ZapitchDatabase,
     private val ioDispatcher: CoroutineDispatcher,
+    private val text: ProfileText,
 ) : SyncStore {
     private val changes = db.changeQueries
     private val notes = SyncNotes(db)
@@ -140,7 +141,7 @@ public class SqlSyncStore(
     ): Unit =
         withContext(ioDispatcher) {
             db.transaction {
-                val merge = ProfilesMerge(db, changes, sources).also { it() }
+                val merge = ProfilesMerge(db, changes, sources, text).also { it() }
                 if (!merge.whole) this@SqlSyncStore.changes.hearAgain()
                 if (complete && merge.whole) this@SqlSyncStore.changes.hear(upTo = changes.upTo, log = changes.log.id)
             }

@@ -45,7 +45,7 @@ class ChangesTest {
     private val db = ZapitchDatabase(driver)
     private val io = Dispatchers.Unconfined
     private val sources = SqlSourceStore(db, io)
-    private val profiles = SqlProfileStore(db, io)
+    private val profiles = SqlProfileStore(db, io, NameOnlyText)
 
     @AfterTest
     fun close() = driver.close()

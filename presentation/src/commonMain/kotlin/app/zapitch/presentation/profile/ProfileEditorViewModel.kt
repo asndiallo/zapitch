@@ -37,6 +37,8 @@ public data class ProfileEditorUiState(
     val newPin: NewPinStep? = null,
     val newPinTyped: Int = 0,
     val removeRequested: Boolean = false,
+    /** As it was when the editor opened, or null for a new one. */
+    val profile: Profile? = null,
     val finished: Boolean = false,
 )
 
@@ -91,6 +93,7 @@ public class ProfileEditorViewModel(
                 newPin = draft.newPin?.step,
                 newPinTyped = draft.newPin?.typedCount ?: 0,
                 removeRequested = draft.removeRequested,
+                profile = draft.before,
                 finished = draft.finished,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ProfileEditorUiState(isNew = profileId == null))
@@ -197,14 +200,17 @@ public class ProfileEditorViewModel(
         return profileId
     }
 
-    /** Removing erases favorites and history, so it takes a second press. */
+    /** Asks first: it takes the profile's favorites and history with it. */
     public fun requestRemove() {
-        if (profileId == null) return
-        if (!draft.value.removeRequested) {
-            draft.update { it.copy(removeRequested = true) }
-            return
-        }
-        finishWith { profiles.remove(profileId) }
+        if (profileId != null) draft.update { it.copy(removeRequested = true) }
+    }
+
+    public fun cancelRemove(): Unit = draft.update { it.copy(removeRequested = false) }
+
+    /** Once it was asked, and any PIN it has was given. */
+    public fun remove() {
+        val id = profileId ?: return
+        finishWith { profiles.remove(id) }
     }
 
     /** Runs once, so a second press while saving changes nothing. */

@@ -10,6 +10,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - Pick the countries and themes you watch; everything else is hidden, movies and shows included.
 - A PIN on any profile, asked when it's picked. Kids profiles open freely but ask for the PIN to leave or to open
   Settings. Wrong PINs make it wait, longer each time, and the password of an Xtream source unlocks a forgotten PIN.
+- Removing a profile asks first, and asks for its PIN if it has one. It can be brought back for 30 days with everything it
+  had, on a TV in Settings under Profiles, or in the Mac's File menu.
 - Sync your TV and your Mac: logins, profiles with their PINs, favorites, recent channels, countries, qualities, My list,
   how far you got in films and shows, teams, sports and reminders stay the same on both while Zapitch is open on them,
   over your network, encrypted. Pair them once, by checking that both show the same number. Several TVs stay the same

@@ -75,6 +75,10 @@ class AppContainer(
             ),
         )
 
+    init {
+        core.scope.launch { core.forgetRemovedProfiles() }
+    }
+
     val askedToWatch = AskedToWatch()
     private val homeScreen = WatchNextRow(context, HomeScreenPictures(context), io)
     val hasHomeScreenRow: Boolean by lazy { homeScreen.exists }

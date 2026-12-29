@@ -78,6 +78,10 @@ only classes that name concrete implementations.
   chosen, and never replaces a login or a PIN that's here, which may be newer than the backup's. A profile is never
   replaced by one whose source the backup lacks, as its favorites there would be lost, and another person's locked one
   needs its PIN.
+- **A removed profile is kept whole for 30 days**, as the same JSON a backup has for it, in `removedProfile`. Every device
+  that removes it keeps its own, whether the person did it there or a sync did, so any of them can bring it back even if
+  the others never open again. Bringing it back is a restore, which the others hear of as a change. Folding two profiles
+  into one keeps nothing, as nothing is lost.
 - **Devices are kept the same by exchanging changes** (`GatherChanges`, `MergeChanges`). Each device asks another for
   what's new since it last heard it, and the latest change to each thing wins. What's merged keeps the time it was
   made, so it can be passed on, and merging twice changes nothing. `SyncTest` has devices do random things in random

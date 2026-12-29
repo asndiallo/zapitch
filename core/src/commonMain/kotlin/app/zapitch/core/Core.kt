@@ -18,6 +18,7 @@ import app.zapitch.data.sql.SqlProfileStore
 import app.zapitch.data.sql.SqlProgrammeReader
 import app.zapitch.data.sql.SqlRecordingAddresses
 import app.zapitch.data.sql.SqlReminderStore
+import app.zapitch.data.sql.SqlRemovedProfiles
 import app.zapitch.data.sql.SqlSharedSources
 import app.zapitch.data.sql.SqlSimilarTitles
 import app.zapitch.data.sql.SqlSourceStore
@@ -35,6 +36,7 @@ import app.zapitch.domain.port.OnDemandSource
 import app.zapitch.domain.port.PairedDevices
 import app.zapitch.domain.port.PlaybackSettingsStore
 import app.zapitch.domain.port.ProfileStore
+import app.zapitch.domain.port.RemovedProfiles
 import app.zapitch.domain.port.SourceStore
 import app.zapitch.domain.port.StreamLocator
 import app.zapitch.domain.sports.FixtureBoard
@@ -45,6 +47,7 @@ import app.zapitch.domain.usecase.ChangePin
 import app.zapitch.domain.usecase.CheckPin
 import app.zapitch.domain.usecase.EditSource
 import app.zapitch.domain.usecase.FindSimilarTitles
+import app.zapitch.domain.usecase.ForgetRemovedProfiles
 import app.zapitch.domain.usecase.GatherChanges
 import app.zapitch.domain.usecase.GatherCopy
 import app.zapitch.domain.usecase.GetTitleDetails
@@ -97,7 +100,7 @@ public class Core(
     public val playbackSettings: PlaybackSettingsStore =
         NotedPlaybackSettings(platform.playbackSettings, db, scope, io)
     public val sources: SourceStore = SqlSourceStore(db, io)
-    public val profiles: ProfileStore = SqlProfileStore(db, io)
+    public val profiles: ProfileStore = SqlProfileStore(db, io, CopyText.OfProfile)
     public val streamLocator: StreamLocator = providers
     public val onDemand: OnDemandSource = providers
     public val fixtureBoard: FixtureBoard = FixtureBoard()
@@ -126,13 +129,17 @@ public class Core(
 
     private val sharedSources = SqlSharedSources(db, io)
     private val copies = SqlProfileCopies(db, io)
+    public val removedProfiles: RemovedProfiles = SqlRemovedProfiles(db, CopyText.OfProfile, copies, io)
+
+    /** For each start of the app. */
+    public val forgetRemovedProfiles: ForgetRemovedProfiles = ForgetRemovedProfiles(removedProfiles, clock)
     private val bringSources = BringSources(sources, vault, guideAddresses, refreshSource, removeSource)
     public val gatherCopy: GatherCopy =
         GatherCopy(sources, vault, guideAddresses, copies, playbackSettings, sharedSources)
     public val restoreProfiles: RestoreProfiles =
         RestoreProfiles(bringSources, copies, profiles, playbackSettings, sharedSources)
 
-    private val syncStore = SqlSyncStore(db, io)
+    private val syncStore = SqlSyncStore(db, io, CopyText.OfProfile)
     public val pairedDevices: PairedDevices = StoredPairedDevices(platform.pairedDevices)
     public val syncTalk: SyncTalk =
         DeviceTalk(

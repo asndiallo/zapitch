@@ -1,0 +1,10 @@
+-- Profiles that were removed, whole, so one can be brought back for a while.
+CREATE TABLE removedProfile (
+  uid TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  color TEXT NOT NULL,
+  -- In epoch milliseconds.
+  removedAt INTEGER NOT NULL,
+  -- JSON, since it's only ever read whole. Last, so lists don't read it.
+  profile TEXT NOT NULL
+);

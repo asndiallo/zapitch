@@ -30,6 +30,7 @@ import app.zapitch.presentation.ondemand.TitleSearchViewModel
 import app.zapitch.presentation.ondemand.TitleViewModel
 import app.zapitch.presentation.ondemand.WatchViewModel
 import app.zapitch.presentation.player.PlayerViewModel
+import app.zapitch.presentation.profile.RemovedProfilesViewModel
 import app.zapitch.presentation.settings.SettingsViewModel
 import app.zapitch.presentation.signin.SignInViewModel
 import io.ktor.client.HttpClient
@@ -87,12 +88,17 @@ public class AppleContainer {
 
     init {
         core.scope.launch(io) { keptStreams.clearLeftovers() }
+        core.scope.launch { core.forgetRemovedProfiles() }
     }
 
     /** Where the next live channel is kept, so it can be paused and gone back in. */
     public fun keepStream(): KeptStream = keptStreams.next()
 
     public fun app(): Screen<AppViewModel> = screen { AppViewModel(core.profiles, core.activeProfile) }
+
+    /** Profiles removed on this Mac's other devices, or here. */
+    public fun removedProfiles(): Screen<RemovedProfilesViewModel> =
+        screen { RemovedProfilesViewModel(core.removedProfiles, core.clock) }
 
     /** Asks for [profile]'s PIN. */
     public fun unlock(profile: Profile): Unlocking =

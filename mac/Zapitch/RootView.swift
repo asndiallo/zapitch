@@ -5,6 +5,7 @@ import ZapitchCore
 struct RootView: View {
     let container: AppleContainer
     let syncing: Syncing
+    let removed: RemovedProfiles
     @StateObject private var app: Held<AppViewModel>
     /// Leaving a kids profile needs its PIN.
     @State private var gate = LockGate()
@@ -22,9 +23,12 @@ struct RootView: View {
         var id: String { "\(profile.id)" }
     }
 
-    init(container: AppleContainer, syncing: Syncing) {
+    init(
+        container: AppleContainer, syncing: Syncing, removed: RemovedProfiles
+    ) {
         self.container = container
         self.syncing = syncing
+        self.removed = removed
         _app = StateObject(wrappedValue: Held(container.app()))
     }
 
@@ -38,7 +42,8 @@ struct RootView: View {
                     container: container,
                     actions: isAsking
                         ? nil
-                        : ProfileActions(sync: { show(.sync) }, makeBackup: nil, restore: { show(.restore) })
+                        : ProfileActions(
+                            sync: { show(.sync) }, makeBackup: nil, restore: { show(.restore) })
                 )
             case .pickProfile(let pick):
                 ProfilePicker(profiles: pick.profiles) { app.model.select(profile: $0.id) }
@@ -83,7 +88,10 @@ struct RootView: View {
                 case .sync: SyncView(syncing: syncing) { sheet = nil }
                 case .makeBackup: MakeBackupView(container: container) { sheet = nil }
                 case .restore:
-                    RestoreView(container: container, watching: (app.model.state.value as? AppStateWatching)?.profile) {
+                    RestoreView(
+                        container: container,
+                        watching: (app.model.state.value as? AppStateWatching)?.profile
+                    ) {
                         sheet = nil
                     }
                 }
@@ -91,6 +99,7 @@ struct RootView: View {
             .frame(width: 480, height: 420)
             .zapitchTheme()
         }
+        .onReceive(removed.asked, perform: bringBack)
         // Once SwiftUI has centered the window, which it does after it's shown.
         .background(
             HostWindow { window in
@@ -104,6 +113,16 @@ struct RootView: View {
     /// The menu can lag behind what's open, so it isn't trusted with it.
     private func show(_ sheet: Sheet) {
         if !isAsking { self.sheet = sheet }
+    }
+
+    /// Not for whoever watches as a kids profile to decide.
+    private func bringBack(_ choice: RemovedChoice) {
+        guard !isAsking else { return }
+        if let watching = app.model.state.value as? AppStateWatching {
+            gate.run(action: LockedActionOpenSettings(profile: watching.profile)) { removed.bringBack(choice) }
+        } else {
+            removed.bringBack(choice)
+        }
     }
 
     /// These show, share or replace everyone's logins, so a kids profile asks for its PIN.

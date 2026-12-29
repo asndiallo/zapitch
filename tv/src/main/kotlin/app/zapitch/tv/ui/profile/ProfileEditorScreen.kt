@@ -15,6 +15,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -25,9 +26,12 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import app.zapitch.domain.model.SourceId
+import app.zapitch.domain.usecase.ForgetRemovedProfiles
 import app.zapitch.presentation.profile.NewPinStep
 import app.zapitch.presentation.profile.ProfileEditorUiState
 import app.zapitch.tv.R
+import app.zapitch.tv.ui.component.ActionCard
+import app.zapitch.tv.ui.component.IconAction
 import app.zapitch.tv.ui.component.StartFocus
 import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.component.TvTextField
@@ -51,6 +55,8 @@ fun ProfileEditorScreen(
     onCancelPin: () -> Unit,
     onSave: () -> Unit,
     onRemove: () -> Unit,
+    onKeep: () -> Unit,
+    onConfirmRemove: () -> Unit,
 ) {
     state.newPin?.let { step ->
         NewPinPad(step, state.newPinTyped, onPinDigit, onPinDelete, onCancelPin)
@@ -101,19 +107,33 @@ fun ProfileEditorScreen(
             // Stacked, so Down always reaches Save before Remove.
             Button(onClick = onSave) { Text(stringResource(R.string.save)) }
             if (!state.isNew) {
-                OutlinedButton(onClick = onRemove) {
-                    Text(
-                        stringResource(
-                            when {
-                                !state.removeRequested -> R.string.remove
-                                synced -> R.string.remove_profile_confirm_everywhere
-                                else -> R.string.remove_profile_confirm
-                            },
-                        ),
-                    )
-                }
+                OutlinedButton(onClick = onRemove) { Text(stringResource(R.string.remove_profile)) }
             }
         }
+    }
+    if (state.removeRequested) RemoveQuestion(state.profile?.name ?: state.name, synced, onKeep, onConfirmRemove)
+}
+
+/** Keeping it is what a stray press does: it's the first button, and Back. */
+@Composable
+private fun RemoveQuestion(
+    name: String,
+    synced: Boolean,
+    onKeep: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    ActionCard(
+        title = stringResource(R.string.remove_profile_question, name),
+        detail =
+            pluralStringResource(
+                if (synced) R.plurals.remove_profile_detail_everywhere else R.plurals.remove_profile_detail,
+                ForgetRemovedProfiles.KEPT_DAYS,
+                ForgetRemovedProfiles.KEPT_DAYS,
+            ),
+        onDismiss = onKeep,
+    ) { first ->
+        IconAction(R.drawable.ic_check, stringResource(R.string.keep_profile), onKeep, first)
+        IconAction(R.drawable.ic_delete, stringResource(R.string.remove_profile), onRemove)
     }
 }
 

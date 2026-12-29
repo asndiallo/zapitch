@@ -189,7 +189,7 @@ class GuideTest {
     }
 
     private suspend fun reader(source: SourceId) =
-        SqlGuideReader(db, SqlProfileStore(db, io).create("P", ProfileColor.Sky, setOf(source)), io)
+        SqlGuideReader(db, SqlProfileStore(db, io, NameOnlyText).create("P", ProfileColor.Sky, setOf(source)), io)
 
     private var now = 1_000 * hour
     private var failing = false
