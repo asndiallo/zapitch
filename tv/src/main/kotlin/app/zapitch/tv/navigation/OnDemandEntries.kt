@@ -141,6 +141,7 @@ internal fun TitleSearchEntry(
                 category?.key,
                 profile.sources,
                 services.titles,
+                services.findByTopic,
                 container.core.titleDownloads,
             )
         }

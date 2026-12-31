@@ -153,6 +153,9 @@ only classes that name concrete implementations.
 - **Titles are searched by a second name** (`SearchText`), without accents or marks, kept in the one index search
   reads. When few match, `NearName` looks for mistyped words: the database keeps the names with an intact piece of the
   longest two, and only those are compared.
+- **A search can also be a topic** (`Topic`), when each of its words is a genre `Themes` knows or is in a category's name.
+  Few movies have a genre until their page is opened, so categories speak for them. `SqlTopicSearch` narrows the ids a
+  word at a time and reads whole titles only for the few that are shown.
 - **Migrations also run on Android's SQLite in a test** (`DatabaseUpgradeTest`), which refuses deeply nested statements
   that the desktop's takes.
 - **A guide download never starts while something plays**, and only on its own when that's the setting.

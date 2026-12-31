@@ -276,6 +276,7 @@ public class AppleContainer {
                 category,
                 profile.sources,
                 services.titles,
+                services.findByTopic,
                 core.titleDownloads,
             )
         }

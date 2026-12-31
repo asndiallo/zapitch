@@ -26,6 +26,7 @@ import app.zapitch.data.sql.SqlSyncStore
 import app.zapitch.data.sql.SqlTitleDetailsStore
 import app.zapitch.data.sql.SqlTitleReader
 import app.zapitch.data.sql.SqlTitleWriter
+import app.zapitch.data.sql.SqlTopicSearch
 import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.data.sql.SqlWatchStore
 import app.zapitch.domain.model.ProfileId
@@ -46,6 +47,7 @@ import app.zapitch.domain.usecase.CatchUp
 import app.zapitch.domain.usecase.ChangePin
 import app.zapitch.domain.usecase.CheckPin
 import app.zapitch.domain.usecase.EditSource
+import app.zapitch.domain.usecase.FindByTopic
 import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.domain.usecase.ForgetRemovedProfiles
 import app.zapitch.domain.usecase.GatherChanges
@@ -179,6 +181,7 @@ public class Core(
             watch = watch,
             findSimilar = findSimilar,
             suggest = SuggestTitles(watch, titles, similar, findSimilar, Dispatchers.Default),
+            findByTopic = FindByTopic(titles, SqlTopicSearch(db, profile, clock, io)),
             guide = guide,
             guideNow = GuideNow(guide, clock),
             follows = SqlFollowStore(db, profile, io),

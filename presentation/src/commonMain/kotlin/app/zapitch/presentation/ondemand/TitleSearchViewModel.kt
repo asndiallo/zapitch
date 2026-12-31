@@ -7,6 +7,7 @@ import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleCategoryKey
 import app.zapitch.domain.model.TitleKind
 import app.zapitch.domain.port.TitleReader
+import app.zapitch.domain.usecase.FindByTopic
 import app.zapitch.presentation.common.Operation
 import app.zapitch.presentation.common.searchAsTyped
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +42,7 @@ public class TitleSearchViewModel(
     private val category: TitleCategoryKey?,
     private val sources: Set<SourceId>,
     private val reader: TitleReader,
+    private val findByTopic: FindByTopic,
     private val downloads: TitleDownloads,
 ) : ViewModel() {
     private data class Query(
@@ -80,14 +82,22 @@ public class TitleSearchViewModel(
     /** Also brings a list that's already there up to date. */
     public fun download(): Unit = downloads.start(sources, kind)
 
-    private fun titles(query: Query): Flow<List<Title>> =
-        if (category == null || query.scope == TitleSearchScope.All) {
-            reader.search(query.text, setOf(kind))
-        } else {
-            reader.search(query.text, category)
-        }
+    private fun titles(query: Query): Flow<List<Title>> {
+        val within = category.takeIf { query.scope == TitleSearchScope.Category }
+        val named = if (within == null) reader.search(query.text, setOf(kind)) else reader.search(query.text, within)
+        return combine(named, findByTopic(query.text, setOf(kind), within), ::together)
+    }
+
+    /** A few by name come first, as a genre can be the start of one, then those of the genre, then the other names. */
+    private fun together(
+        named: List<Title>,
+        byTopic: List<Title>,
+    ): List<Title> = (named.take(NAMES_FIRST) + byTopic + named.drop(NAMES_FIRST)).distinctBy { it.key }
 
     private companion object {
         const val KEEP_MILLIS = 5_000L
+
+        /** Two rows on a TV. */
+        const val NAMES_FIRST = 14
     }
 }

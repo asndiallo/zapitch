@@ -77,6 +77,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - For Xtream: browse, search, resume, go on to the next episode, and choose audio and subtitles.
 - Search whatever the case, accents or marks typed, so "spiderman" finds Spider-Man. When few titles have the words typed,
   those a mistake or two away follow.
+- Search by genre and category, such as "comedy", "turkish drama" or "netflix comedy": every word has to fit a title's
+  genre or one of its categories, in whichever language the list has them. Recent, well-known ones come first.
 - Full-screen pages with a still from the title, its director and cast, and episodes as pictures with how far you
   got. Without a still, the poster shows instead. More info shows a plot or cast too long for the page.
 - A page opened before opens at once, from what's saved on the device, and is then brought up to date. On a TV, a title's

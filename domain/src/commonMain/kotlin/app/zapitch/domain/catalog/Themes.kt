@@ -12,6 +12,13 @@ public class Themes private constructor(
 
     public operator fun plus(other: Themes): Themes = Themes(bits or other.bits)
 
+    override fun equals(other: Any?): Boolean = other is Themes && other.bits == bits
+
+    override fun hashCode(): Int = bits
+
+    /** Whether everything in [other] is here too. */
+    public operator fun contains(other: Themes): Boolean = bits and other.bits == other.bits
+
     /** From 0, nothing in common, to 1, the same. */
     public fun overlap(other: Themes): Float {
         val shared = weight(bits and other.bits)

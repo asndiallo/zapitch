@@ -9,6 +9,7 @@ import app.zapitch.domain.port.ReminderStore
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.port.WatchStore
+import app.zapitch.domain.usecase.FindByTopic
 import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.domain.usecase.ObserveStations
 import app.zapitch.domain.usecase.SuggestTitles
@@ -28,6 +29,7 @@ public class ProfileServices(
     public val watch: WatchStore,
     public val findSimilar: FindSimilarTitles,
     public val suggest: SuggestTitles,
+    public val findByTopic: FindByTopic,
     public val guide: GuideReader,
     public val guideNow: GuideNow,
     public val follows: FollowStore,

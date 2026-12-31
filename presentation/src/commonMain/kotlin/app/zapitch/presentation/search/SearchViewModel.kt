@@ -15,6 +15,7 @@ import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.sports.TeamNames
+import app.zapitch.domain.usecase.FindByTopic
 import app.zapitch.domain.usecase.ObserveStations
 import app.zapitch.domain.usecase.ToggleFavorite
 import app.zapitch.presentation.common.Operation
@@ -38,6 +39,8 @@ public data class SearchUiState(
     val text: String = "",
     val events: List<Fixture> = emptyList(),
     val titles: List<Title> = emptyList(),
+    /** Movies and shows of the genre or the kind of list typed, whatever they're called. */
+    val byTopic: List<Title> = emptyList(),
     val stations: List<StationItem> = emptyList(),
     /** Programmes in the guide, soonest first. */
     val programmes: List<FoundProgramme> = emptyList(),
@@ -50,8 +53,8 @@ public data class SearchUiState(
     val searchesEverything: Boolean get() = missing.isEmpty()
 
     val foundNothing: Boolean get() =
-        !searching && text.isNotBlank() && events.isEmpty() && titles.isEmpty() && stations.isEmpty() &&
-            programmes.isEmpty()
+        !searching && text.isNotBlank() && events.isEmpty() && titles.isEmpty() && byTopic.isEmpty() &&
+            stations.isEmpty() && programmes.isEmpty()
 }
 
 /** One search for events, movies, shows and channels. */
@@ -63,6 +66,7 @@ public class SearchViewModel(
     private val clock: Clock,
     private val toggleFavorite: ToggleFavorite,
     private val titles: TitleReader,
+    private val findByTopic: FindByTopic,
     private val downloads: TitleDownloads,
     private val sources: Set<SourceId>,
     guide: GuideNow,
@@ -72,6 +76,7 @@ public class SearchViewModel(
     private class Found(
         val text: String,
         val titles: List<Title> = emptyList(),
+        val byTopic: List<Title> = emptyList(),
         val stations: List<Station> = emptyList(),
         val programmes: List<FoundProgramme> = emptyList(),
         val searching: Boolean = false,
@@ -87,10 +92,11 @@ public class SearchViewModel(
         ) { current ->
             combine(
                 titles.search(current, TitleKind.entries.toSet()),
+                findByTopic(current, TitleKind.entries.toSet()),
                 observeStations(ChannelQuery.Search(current)),
                 flow { emit(programmes.find(current)) },
-            ) { titles, stations, programmes ->
-                Found(current, titles, stations, programmes)
+            ) { titles, byTopic, stations, programmes ->
+                Found(current, titles, byTopic, stations, programmes)
             }
         }
 
@@ -106,6 +112,7 @@ public class SearchViewModel(
                 found.text,
                 if (found.searching) emptyList() else eventsFor(found.text, all),
                 found.titles,
+                found.byTopic,
                 found.stations.marked(favorites),
                 found.programmes.map { it.copy(reminded = set.reminderOf(it) != null) },
                 searching = found.searching,
