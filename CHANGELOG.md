@@ -10,6 +10,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Channel search forgives what's typed: "télé" finds TELE, "skysports" finds Sky Sports, "canal plus" finds Canal+, and
   "bein sprots" finds beIN Sports. Names like what you typed come after exact ones, and only when there are few of those.
 
+### Mac
+
+- The search in Library forgives accents, marks, spaces and typos too.
+
 ## [0.16.0] - 2026-12-30
 
 Search finds movies and shows despite typos and missing accents, and by genre.

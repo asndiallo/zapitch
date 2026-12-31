@@ -337,6 +337,33 @@ internal class PlacesTest : ViewModelTest() {
         }
 
     @Test
+    fun theLibraryIsSearchedDespiteAccentsSpacesAndTypos() =
+        test {
+            val names = listOf("Amélie", "Spider-Man", "Squid Game", "Squib Game")
+            names.forEachIndexed { index, name ->
+                titles.setInMyList(testTitle(index + 1L).copy(name = name), kept = true, atEpochMillis = index.toLong())
+            }
+            val viewModel = LibraryViewModel(world.observeStations, catalog, titles, toggle, world.guideNow)
+            watch(viewModel.state)
+            viewModel.open(LibraryShelf.MyList)
+            runCurrent()
+
+            fun found(text: String): Set<String> {
+                viewModel.search(text)
+                runCurrent()
+                return viewModel.state.value.titles
+                    .map { it.name }
+                    .toSet()
+            }
+            assertEquals(setOf("Amélie"), found("amelie"))
+            assertEquals(setOf("Spider-Man"), found("spiderman"))
+            assertEquals(setOf("Squid Game"), found("squid"), "nothing by mistake when something has the word")
+            assertEquals(setOf("Squid Game", "Squib Game"), found("squid gmae"))
+            assertEquals(emptySet(), found("western"))
+            assertEquals(names.toSet(), found(""))
+        }
+
+    @Test
     fun channelsAreFoundByNameAndFavoritesMarked() =
         test {
             val viewModel = ChannelSearchViewModel(world.observeStations, catalog, toggle, world.guideNow)

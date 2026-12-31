@@ -2,6 +2,7 @@ package app.zapitch.presentation.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.zapitch.domain.catalog.TypedWords
 import app.zapitch.domain.model.Channel
 import app.zapitch.domain.model.ChannelQuery
 import app.zapitch.domain.model.ContinueItem
@@ -39,7 +40,7 @@ public data class LibraryUiState(
     /** My list shows only this kind, or both when null. */
     val kind: TitleKind? = null,
     val order: MyListOrder = MyListOrder.Added,
-    /** Only what has this in its name is shown. */
+    /** Only what has this in its name, or nearly, is shown. */
     val text: String = "",
 ) {
     val isEmpty: Boolean get() = stations.isEmpty() && titles.isEmpty() && watched.isEmpty()
@@ -85,16 +86,28 @@ public class LibraryViewModel(
         text.value = query
     }
 
-    /** Favorites keep the number they have among all of them. */
+    /**
+     * What has [text] in its name, whatever its accents, marks and spaces, or when nothing has, what's a mistake or two
+     * away. In the order it had, and favorites keep the number they have among all of them.
+     */
     private fun LibraryUiState.matching(text: String): LibraryUiState {
         if (text.isEmpty()) return this
-        return copy(
-            stations = stations.filter { it.station.name.contains(text, ignoreCase = true) },
-            titles = titles.filter { it.name.contains(text, ignoreCase = true) },
-            watched = watched.filter { it.name.contains(text, ignoreCase = true) },
-            text = text,
-        )
+        val words = TypedWords.of(text)
+
+        fun mistakes(name: String) = if (name.contains(text, ignoreCase = true)) 0 else words?.mistakesIn(name)
+        val found = only(text) { mistakes(it) == 0 }
+        return if (found.isEmpty) only(text) { mistakes(it) != null } else found
     }
+
+    private fun LibraryUiState.only(
+        text: String,
+        named: (String) -> Boolean,
+    ) = copy(
+        stations = stations.filter { named(it.station.name) },
+        titles = titles.filter { named(it.name) },
+        watched = watched.filter { named(it.name) },
+        text = text,
+    )
 
     /** Only movies, only shows, or both when null. */
     public fun showOnly(kind: TitleKind?) {

@@ -93,6 +93,7 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
   watched already. On a TV, the same kind of titles are offered when a movie or a show's last episode ends.
 - My list, in Library: all, only movies or only shows, sorted by when you added them, name, year or rating. Each
   profile keeps its order.
+- On a Mac, a search in Library for your favorites, My list and History, with accents, marks, spaces and typos forgiven.
 
 ## Sports
 

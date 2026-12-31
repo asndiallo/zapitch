@@ -1,11 +1,11 @@
 package app.zapitch.domain.catalog
 
 /**
- * What was typed to find a channel, compared with names more loosely than letter by letter: without accents and marks,
- * with a space forgotten, as in "skysports", with "plus" for "+", or with a word mistyped. For one search at a time, as
+ * What was typed to find a name, compared with names more loosely than letter by letter: without accents and marks, with
+ * a space forgotten, as in "skysports", with "plus" for "+", or with a word mistyped. For one search at a time, as
  * [NearName] is.
  */
-public class ChannelWords private constructor(
+public class TypedWords private constructor(
     searched: String,
 ) {
     private val words = searched.split(' ')
@@ -44,7 +44,7 @@ public class ChannelWords private constructor(
 
     public companion object {
         /** Null when there's nothing to look for. */
-        public fun of(text: String): ChannelWords? = SearchText.of(text).takeIf { it.isNotEmpty() }?.let(::ChannelWords)
+        public fun of(text: String): TypedWords? = SearchText.of(text).takeIf { it.isNotEmpty() }?.let(::TypedWords)
 
         private const val PLUS = "plus"
 

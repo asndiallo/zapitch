@@ -154,7 +154,7 @@ only classes that name concrete implementations.
   reads. When few match, `NearName` looks for mistyped words: the database keeps the names with an intact piece of the
   longest two, and only those are compared.
 - **Channels keep no second name.** When few have what was typed, `NearChannels` reads every channel's name from the index
-  and compares it with `ChannelWords`. A refresh writes all channels again, and every list reads whole rows, so a column
+  and compares it with `TypedWords`. A refresh writes all channels again, and every list reads whole rows, so a column
   would cost more often than a search needs it.
 - **A search can also be a topic** (`Topic`), when each of its words is a genre `Themes` knows or is in a category's name.
   Few movies have a genre until their page is opened, so categories speak for them. `SqlTopicSearch` narrows the ids a
