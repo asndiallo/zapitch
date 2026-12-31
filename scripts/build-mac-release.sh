@@ -33,6 +33,8 @@ trap 'security delete-keychain "$keychain" 2> /dev/null || true; rm -rf "$work"'
 keychain_password=$(/usr/bin/openssl rand -hex 16)
 security create-keychain -p "$keychain_password" "$keychain"
 security unlock-keychain -p "$keychain_password" "$keychain"
+# A new keychain locks itself after five minutes, and a first build takes longer than that before it signs.
+security set-keychain-settings "$keychain"
 security import "$ZAPITCH_MAC_IDENTITY" -k "$keychain" -P "$ZAPITCH_MAC_IDENTITY_PASSWORD" -T /usr/bin/codesign > /dev/null
 security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
 identity=$(security find-identity -p codesigning "$keychain" | sed -n 's/^ *1) \([0-9A-F]\{40\}\) .*/\1/p' | head -n 1)
