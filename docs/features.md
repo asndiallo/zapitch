@@ -75,6 +75,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
 - On a TV, rows to look along: what was added lately, then the provider's first categories in the language, country or
   service you choose, with the title in focus shown large. Every category is a button away.
 - For Xtream: browse, search, resume, go on to the next episode, and choose audio and subtitles.
+- Search whatever the case, accents or marks typed, so "spiderman" finds Spider-Man. When few titles have the words typed,
+  those a mistake or two away follow.
 - Full-screen pages with a still from the title, its director and cast, and episodes as pictures with how far you
   got. Without a still, the poster shows instead. More info shows a plot or cast too long for the page.
 - A page opened before opens at once, from what's saved on the device, and is then brought up to date. On a TV, a title's

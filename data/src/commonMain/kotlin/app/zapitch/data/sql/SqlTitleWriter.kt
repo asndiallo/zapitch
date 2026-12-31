@@ -1,6 +1,7 @@
 package app.zapitch.data.sql
 
 import app.zapitch.data.db.ZapitchDatabase
+import app.zapitch.domain.catalog.SearchText
 import app.zapitch.domain.model.CatalogCategory
 import app.zapitch.domain.model.CatalogTitle
 import app.zapitch.domain.model.SourceId
@@ -145,6 +146,7 @@ public class SqlTitleWriter(
             extension = title.extension,
             genreSet = title.genre?.let(genres::idOf),
             addedAt = title.addedAtMillis?.takeIf { it > datedAfterMillis },
+            searched = SearchText.of(title.name),
         )
 
     /**

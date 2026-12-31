@@ -32,6 +32,8 @@ CREATE TABLE title (
   genreSet INTEGER,
   -- When the provider added it, or for a show last added to it, in epoch millis. Lists never read it either.
   addedAt INTEGER,
+  -- The name as SearchText writes it. Lists never read it: search reads it from titleBySearched.
+  searched TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (sourceId, kind, id)
 );
 
@@ -39,7 +41,7 @@ CREATE TABLE title (
 CREATE INDEX newestTitle ON title(addedAt) WHERE addedAt IS NOT NULL;
 
 -- Search's order, shortest names first, so it stops once it has enough rather than sorting every title that matches.
-CREATE INDEX titleByName ON title(length(name), name);
+CREATE INDEX titleBySearched ON title(length(searched), searched);
 
 CREATE TABLE titleInCategory (
   sourceId INTEGER NOT NULL,
@@ -199,7 +201,7 @@ insertTitle:
 INSERT OR REPLACE INTO title
 VALUES (:sourceId, :kind, :id, :name, :posterUrl, :year, :rating, :quality, :extension, coalesce(:genreSet, (
   SELECT genreSet FROM title WHERE sourceId = :sourceId AND kind = :kind AND id = :id
-)), :addedAt);
+)), :addedAt, :searched);
 
 insertMember:
 INSERT OR REPLACE INTO titleInCategory VALUES (?, ?, ?, ?, ?);
@@ -276,17 +278,48 @@ ORDER BY member.position;
 
 -- A title shows when one of its categories does. One without any shows while its source hides nothing. Names are
 -- matched first, so whether a title shows is asked only of those that match, not of every title. Titles come in
--- titleByName's order, so it stops at :max; CROSS JOIN keeps that order on every SQLite a TV may have.
+-- titleBySearched's order, so it stops at :max; CROSS JOIN keeps that order on every SQLite a TV may have.
 searchTitles:
 SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM title
 CROSS JOIN profileSource ON profileSource.sourceId = title.sourceId AND profileSource.profileId = :profileId
-WHERE title.kind IN :kinds AND title.name LIKE :pattern ESCAPE '\'
+WHERE title.kind IN :kinds AND title.searched LIKE :pattern ESCAPE '\'
   AND EXISTS (
     SELECT 1 FROM visibleTitle
     WHERE visibleTitle.profileId = :profileId AND visibleTitle.sourceId = title.sourceId
       AND visibleTitle.kind = title.kind AND visibleTitle.id = title.id
   )
-ORDER BY length(title.name), title.name LIMIT :max;
+ORDER BY length(title.searched), title.searched LIMIT :max;
+
+-- The names with a piece of each of two words, for NearName to compare. Reads titleBySearched alone, whose order
+-- brings the copies of a name one after another. A word with fewer pieces repeats one.
+nearNames:
+SELECT title.searched FROM title
+WHERE (
+    instr(title.searched, :first1) > 0 OR instr(title.searched, :first2) > 0 OR instr(title.searched, :first3) > 0
+    OR instr(title.searched, :first4) > 0 OR instr(title.searched, :first5) > 0
+  ) AND (
+    instr(title.searched, :second1) > 0 OR instr(title.searched, :second2) > 0 OR instr(title.searched, :second3) > 0
+    OR instr(title.searched, :second4) > 0 OR instr(title.searched, :second5) > 0
+  )
+ORDER BY length(title.searched), title.searched;
+
+-- The titles of one name that a profile sees.
+searchedExactly:
+SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM title
+WHERE title.searched = :searched AND length(title.searched) = length(:searched) AND title.kind IN :kinds
+  AND EXISTS (
+    SELECT 1 FROM visibleTitle
+    WHERE visibleTitle.profileId = :profileId AND visibleTitle.sourceId = title.sourceId
+      AND visibleTitle.kind = title.kind AND visibleTitle.id = title.id
+  );
+
+-- As titlesInCategory, with each name as it's searched.
+searchedInCategory:
+SELECT title.searched, title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM titleInCategory
+JOIN title
+  ON title.sourceId = titleInCategory.sourceId AND title.kind = titleInCategory.kind AND title.id = titleInCategory.titleId
+WHERE titleInCategory.sourceId = ? AND titleInCategory.kind = ? AND titleInCategory.categoryId = ?
+ORDER BY titleInCategory.position;
 
 addGenreSet:
 INSERT OR IGNORE INTO genreSet VALUES (?, ?);
@@ -320,17 +353,18 @@ JOIN title
   ON title.sourceId = titleInCategory.sourceId AND title.kind = titleInCategory.kind AND title.id = titleInCategory.titleId
 WHERE titleInCategory.sourceId = ? AND titleInCategory.kind = ? AND titleInCategory.categoryId = ?;
 
--- How many titles have the same name, by titleByName alone.
+-- How many titles have the same name, by titleBySearched alone.
 copiesOfTitles:
 SELECT title.id, (
-  SELECT count(*) FROM title AS other WHERE length(other.name) = length(title.name) AND other.name = title.name
+  SELECT count(*) FROM title AS other
+  WHERE length(other.searched) = length(title.searched) AND other.searched = title.searched
 ) FROM title WHERE title.sourceId = :sourceId AND title.kind = :kind AND title.id IN :ids;
 
--- Names are matched on titleByName, so only those that match are read.
+-- Names are matched on titleBySearched, so only those that match are read.
 namedInGroup:
 SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension
-FROM title INDEXED BY titleByName
-WHERE title.name LIKE :pattern ESCAPE '\' AND title.sourceId = :sourceId AND title.kind = :kind AND EXISTS (
+FROM title INDEXED BY titleBySearched
+WHERE title.searched LIKE :pattern ESCAPE '\' AND title.sourceId = :sourceId AND title.kind = :kind AND EXISTS (
     SELECT 1 FROM titleInCategory
     JOIN titleCategory
       ON titleCategory.sourceId = titleInCategory.sourceId AND titleCategory.kind = titleInCategory.kind
@@ -453,4 +487,4 @@ WHERE watch.profileId = :profileId ORDER BY watch.watchedAt DESC LIMIT :max;
 
 -- One that came with a copy, until its category is loaded.
 addCopiedTitle:
-INSERT OR IGNORE INTO title VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL);
+INSERT OR IGNORE INTO title VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?);

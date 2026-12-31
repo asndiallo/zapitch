@@ -2,7 +2,6 @@ package app.zapitch.presentation.ondemand
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.zapitch.domain.catalog.WordMatch
 import app.zapitch.domain.model.SourceId
 import app.zapitch.domain.model.Title
 import app.zapitch.domain.model.TitleCategoryKey
@@ -85,8 +84,7 @@ public class TitleSearchViewModel(
         if (category == null || query.scope == TitleSearchScope.All) {
             reader.search(query.text, setOf(kind))
         } else {
-            val match = WordMatch(query.text)
-            reader.titles(category).map { titles -> titles.filter { it.name in match } }
+            reader.search(query.text, category)
         }
 
     private companion object {

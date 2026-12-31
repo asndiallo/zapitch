@@ -150,6 +150,11 @@ only classes that name concrete implementations.
   table, because the programmes change hundreds of times while one loads.
 - **The guide grid is one focusable thing with its own cursor**, a row and a moment. Its rules are in `GuideCursor`.
 - **Large downloads take turns** (`LargeWork`), and images have fixed limits, because a TV gives an app little memory.
+- **Titles are searched by a second name** (`SearchText`), without accents or marks, kept in the one index search
+  reads. When few match, `NearName` looks for mistyped words: the database keeps the names with an intact piece of the
+  longest two, and only those are compared.
+- **Migrations also run on Android's SQLite in a test** (`DatabaseUpgradeTest`), which refuses deeply nested statements
+  that the desktop's takes.
 - **A guide download never starts while something plays**, and only on its own when that's the setting.
 - **Recordings are addressed by the server's clock**, which is asked for each time, since a source can move. They go on
   after the listed end, because live events run over.

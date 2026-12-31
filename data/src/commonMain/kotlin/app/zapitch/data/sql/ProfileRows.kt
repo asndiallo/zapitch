@@ -1,6 +1,7 @@
 package app.zapitch.data.sql
 
 import app.zapitch.data.db.ZapitchDatabase
+import app.zapitch.domain.catalog.SearchText
 import app.zapitch.domain.model.ChannelKey
 import app.zapitch.domain.model.ChannelView
 import app.zapitch.domain.model.CopiedFavorite
@@ -270,6 +271,7 @@ internal class ProfileRows(
             title.rating,
             title.quality,
             title.extension,
+            SearchText.of(title.name),
         )
     }
 

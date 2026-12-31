@@ -226,6 +226,56 @@ class SqlTitlesTest {
         }
 
     @Test
+    fun searchForgivesAccentsMarksAndMistakes() =
+        runTest {
+            val source = source()
+            val names =
+                listOf("Amélie", "Spider-Man", "Interstellar", "Interstellar Wars", "Squid Game", "Ocean's Eleven")
+            val all = names.mapIndexed { index, name -> title(index + 1L, name, "A") }
+            writer.addTitles(source, movie, all)
+            writer.addTitles(source, movie, listOf(title(9, "Interstellar B", "B")))
+            val reader = reader(profile(source))
+
+            suspend fun everywhere(text: String) = reader.search(text, setOf(movie)).first().map { it.name }
+
+            suspend fun inA(text: String) =
+                reader
+                    .search(text, key(source, "A"))
+                    .first()
+                    .map { it.name }
+                    .toSet()
+            for ((typed, name) in listOf(
+                "amelie" to "Amélie",
+                "AMÉLIE" to "Amélie",
+                "spiderman" to "Spider-Man",
+                "spider man" to "Spider-Man",
+                "oceans eleven" to "Ocean's Eleven",
+                "squid gmae" to "Squid Game",
+                "game squid" to "Squid Game",
+            )) {
+                assertEquals(listOf(name), everywhere(typed), typed)
+                assertEquals(setOf(name), inA(typed), typed)
+            }
+            assertEquals(listOf("Interstellar", "Interstellar B", "Interstellar Wars"), everywhere("intersteler"))
+            assertEquals(setOf("Interstellar", "Interstellar Wars"), inA("intersteler"))
+            assertEquals(emptyList(), everywhere("zqxjvk"))
+            assertEquals(emptyList(), reader.search("intersteler", setOf(show)).first())
+        }
+
+    @Test
+    fun aNearMatchDoesNotShowWhatTheProfileHides() =
+        runTest {
+            val source = sources.create("S")
+            val groups = listOf(CatalogCategory("A", "EN| Kids", "EN"), CatalogCategory("B", "ADULT| Late", "ADULT"))
+            writer.replaceCategories(source, movie, groups, atEpochMillis = 5)
+            writer.addTitles(source, movie, listOf(title(1, "Midnight", "A"), title(2, "Midnight Late", "B")))
+            val profile = profile(source)
+            val selection = SqlGroupSelection(db, profile, io)
+            selection.setSelected(selection.groups().first().first { it.name == "EN" }, true)
+            assertEquals(listOf("Midnight"), reader(profile).search("midnigth", setOf(movie)).first().map { it.name })
+        }
+
+    @Test
     fun loadingEverythingFillsCategoriesAndSearch() =
         runTest {
             val source = source()
