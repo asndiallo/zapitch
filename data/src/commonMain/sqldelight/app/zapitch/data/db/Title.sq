@@ -360,7 +360,8 @@ SELECT title.id, (
   WHERE length(other.searched) = length(title.searched) AND other.searched = title.searched
 ) FROM title WHERE title.sourceId = :sourceId AND title.kind = :kind AND title.id IN :ids;
 
--- Names are matched on titleBySearched, so only those that match are read.
+-- Names are matched on titleBySearched, so only those that match are read. Its order has to be in ORDER BY: without it
+-- the SQLite of Android 12 has no plan for INDEXED BY and refuses the query.
 namedInGroup:
 SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension
 FROM title INDEXED BY titleBySearched
@@ -372,7 +373,7 @@ WHERE title.searched LIKE :pattern ESCAPE '\' AND title.sourceId = :sourceId AND
     WHERE titleInCategory.sourceId = title.sourceId AND titleInCategory.kind = title.kind
       AND titleInCategory.titleId = title.id AND titleCategory.groupName = :groupName
   )
-ORDER BY title.year IS NULL, title.year, length(title.name), title.name;
+ORDER BY title.year IS NULL, title.year, length(title.searched), title.searched;
 
 sameCategory:
 SELECT title.sourceId, title.kind, title.id, title.name, title.posterUrl, title.year, title.rating, title.quality, title.extension FROM titleInCategory AS mine
