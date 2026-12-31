@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-30
+
+Search finds movies and shows despite typos and missing accents, and by genre.
+
 ### Movies and shows
 
 - Search finds a title without its accents or marks: "amelie" finds Amélie, "spiderman" finds Spider-Man, and "oceans"
