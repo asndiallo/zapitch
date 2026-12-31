@@ -6,8 +6,13 @@ package app.zapitch.domain.catalog
  * expression, since it runs for every programme of a guide.
  */
 public object FoldedText {
-    public fun of(text: String): String {
-        val folded = StringBuilder(text.length)
+    public fun of(text: String): String = StringBuilder(text.length).also { write(text, it) }.toString()
+
+    /** Adds [text] to [folded], which a caller with many names uses again. */
+    internal fun write(
+        text: String,
+        folded: StringBuilder,
+    ) {
         for (char in text) {
             val lower = char.lowercaseChar()
             when {
@@ -17,7 +22,6 @@ public object FoldedText {
                 else -> folded.append(BASES[lower] ?: lower)
             }
         }
-        return folded.toString()
     }
 
     private const val FIRST_ACCENTED = 'À'

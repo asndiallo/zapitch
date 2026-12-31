@@ -5,17 +5,27 @@ package app.zapitch.domain.catalog
  * "Ocean's". Marks become nothing rather than spaces: "spider man" still finds "spiderman", a word at a time.
  */
 public object SearchText {
-    public fun of(text: String): String {
-        val folded = FoldedText.of(text)
-        val searched = StringBuilder(folded.length)
-        for (char in folded) {
-            when {
-                char.isWhitespace() -> if (searched.isNotEmpty() && searched.last() != ' ') searched.append(' ')
-                !isMark(char) -> searched.append(char)
+    public fun of(text: String): String = Writer().write(text)
+
+    /** For many names one after another: only what it returns is new each time. */
+    internal class Writer {
+        private val folded = StringBuilder()
+        private val searched = StringBuilder()
+
+        fun write(text: String): String {
+            folded.setLength(0)
+            searched.setLength(0)
+            FoldedText.write(text, folded)
+            for (char in folded) {
+                when {
+                    char.isWhitespace() -> if (searched.isNotEmpty() && searched.last() != ' ') searched.append(' ')
+                    !isMark(char) -> searched.append(char)
+                }
             }
+            if (searched.isNotEmpty() && searched.last() == ' ') searched.setLength(searched.length - 1)
+            // A name such as "???" is still found by its marks.
+            return if (searched.isEmpty()) folded.trim().toString() else searched.toString()
         }
-        // A name such as "???" is still found by its marks.
-        return searched.trimEnd().ifEmpty { folded.trim() }.toString()
     }
 
     private fun isMark(char: Char) = if (char < FIRST_NOT_ASCII) !char.isLetterOrDigit() else char.category in MARKS

@@ -31,6 +31,8 @@ Everything Zapitch does, by place. [CHANGELOG.md](../CHANGELOG.md) says what cha
   It stops after 5, 15 or 30 minutes without a press, or doesn't stay at all: you choose in Settings, or in
   the Mac's Playback menu, where the minutes count from the last use of the Mac.
 - What's on the channel in focus, now and next, without opening it.
+- Search channels whatever the accents, marks or spaces typed, so "skysports" finds Sky Sports and "canal plus" finds
+  Canal+. When few channels have the words typed, those a mistake or two away follow.
 - Channels as a list, or as tiles with what's on and how far through it is. Each profile keeps its choice.
 - Channel up and down, automatic reconnect, and a choice of fast or stable start.
 - A channel list inside the player, with what's on each channel, so changing channel doesn't stop the picture.

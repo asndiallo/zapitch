@@ -275,9 +275,23 @@ class SearchAtSizeTest {
 
         /**
          * One letter, which matches nearly everything; common words; two words; a brand; an accented word typed
-         * with and without its accent; words nothing has, which read every row without stopping early; and a mistyped one,
-         * which compares names after that.
+         * with and without its accent; words nothing has, which read every row without stopping early; and mistyped
+         * ones, which compare names after that.
          */
-        val QUERIES = listOf("a", "news", "the", "love", "night city", "bbc", "pokémon", "pokemon", "zqxj", "midnigth")
+        val QUERIES =
+            listOf(
+                "a",
+                "news",
+                "the",
+                "love",
+                "night city",
+                "bbc",
+                "pokémon",
+                "pokemon",
+                "zqxj",
+                "midnigth",
+                "bein sprots",
+                "dazn1",
+            )
     }
 }
