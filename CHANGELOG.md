@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-31
+
+Channels are found despite typos, accents and missing spaces, and so is what's in Library on a Mac.
+
 ### Live TV
 
 - Channel search forgives what's typed: "télé" finds TELE, "skysports" finds Sky Sports, "canal plus" finds Canal+, and
