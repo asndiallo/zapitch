@@ -80,6 +80,7 @@ import app.zapitch.presentation.sync.PairState
 import app.zapitch.presentation.update.UpdateState
 import app.zapitch.presentation.update.UpdateStep
 import app.zapitch.tv.platform.AppVersion
+import app.zapitch.tv.ui.component.TvRow
 import app.zapitch.tv.ui.groups.GroupsPane
 import app.zapitch.tv.ui.guide.GuideMoves
 import app.zapitch.tv.ui.guide.GuidePlace
@@ -570,7 +571,13 @@ class PlacesTest : RemoteTest() {
     fun searchResultsAreReachable() {
         showIn(Place.Search) {
             SearchPlace(
-                SearchUiState("", fixtures.take(1), titles(1), stations(2), missing = setOf(TitleKind.Movie)),
+                SearchUiState(
+                    "",
+                    fixtures.take(1),
+                    titles(1),
+                    stations = stations(2),
+                    missing = setOf(TitleKind.Movie),
+                ),
                 {},
                 onFixture = { events += it.title },
                 onTitle = { events += it.name },
@@ -582,6 +589,57 @@ class PlacesTest : RemoteTest() {
         assertFocused("Team, event, programme, movie, show or channel")
         press(List(5) { listOf(down, ok) }.flatten())
         assertEquals(listOf("Home 1 – Away 1", "Title 1", "Channel 1", "Channel 2", "everything"), events)
+    }
+
+    @Test
+    fun titlesOfAGenreAreARowOnTheWayToThoseByName() {
+        val (named, first, second) = titles(3)
+        showIn(Place.Search) {
+            SearchPlace(
+                SearchUiState("comedy", titles = listOf(named), byTopic = listOf(first, second)),
+                {},
+                onFixture = {},
+                onTitle = { events += it.name },
+                onLoadEverything = {},
+                onPlay = {},
+                onToggleFavorite = {},
+            )
+        }
+        compose.onNodeWithText("By genre and category").assertExists()
+        press(listOf(down, ok, right, ok, down, ok))
+        assertEquals(listOf("Title 2", "Title 3", "Title 1"), events)
+    }
+
+    @Test
+    fun comingBackFromATitleOfAGenreLandsOnItsPoster() {
+        var away by mutableStateOf(false)
+        show {
+            val states = rememberSaveableStateHolder()
+            if (away) {
+                TvRow("Away", {})
+            } else {
+                states.SaveableStateProvider("search") {
+                    ShellScreen(Place.Search, profile, inFront = true, {}, {}) {
+                        SearchPlace(
+                            SearchUiState("comedy", byTopic = titles(5)),
+                            {},
+                            onFixture = {},
+                            onTitle = { away = true },
+                            onLoadEverything = {},
+                            onPlay = {},
+                            onToggleFavorite = {},
+                        )
+                    }
+                }
+            }
+        }
+        press(listOf(down, right, right))
+        assertFocused("Title 3")
+        press(listOf(ok))
+        compose.waitUntil { away }
+        compose.onNodeWithText("Away").assertExists()
+        away = false
+        assertFocused("Title 3")
     }
 
     @Test

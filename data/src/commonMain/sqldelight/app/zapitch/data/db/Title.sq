@@ -421,6 +421,18 @@ LIMIT :max;
 findTitle:
 SELECT sourceId, kind, id, name, posterUrl, year, rating, quality, extension FROM title WHERE sourceId = ? AND kind = ? AND id = ?;
 
+findVisible:
+SELECT sourceId, kind, id, name, posterUrl, year, rating, quality, extension FROM title
+WHERE sourceId = :sourceId AND kind = :kind AND id = :id AND EXISTS (
+  SELECT 1 FROM visibleTitle
+  WHERE visibleTitle.profileId = :profileId AND visibleTitle.sourceId = title.sourceId
+    AND visibleTitle.kind = title.kind AND visibleTitle.id = title.id
+);
+
+-- Only numbers, as most shows have a genre.
+titlesWithGenre:
+SELECT id, year, genreSet FROM title WHERE sourceId = ? AND kind = ? AND genreSet IS NOT NULL;
+
 incompleteLists:
 SELECT count(*) FROM profileSource JOIN titleList ON titleList.sourceId = profileSource.sourceId
 WHERE profileSource.profileId = :profileId AND titleList.kind = :kind AND titleList.completeAt = 0

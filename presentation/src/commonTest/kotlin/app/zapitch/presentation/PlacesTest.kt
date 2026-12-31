@@ -633,12 +633,25 @@ internal class PlacesTest : ViewModelTest() {
         world.clock,
         toggle,
         titles,
+        titles.findByTopic,
         TitleDownloads(LoadTitles(titles, titles, world.vault, world.clock), backgroundScope),
         setOf(testSource),
         world.guideNow,
         ProgrammeFinder(world.guide, world.observeStations, world.clock),
         world.reminders,
     )
+
+    @Test
+    fun aGenreFindsTitlesWhateverTheyAreCalledAndEachOnce() =
+        test {
+            titles.ofTopic = listOf(testTitle(7), testTitle(8).copy(name = testTitle(7).name))
+            val viewModel = search()
+            watch(viewModel.state)
+            viewModel.search("comedy")
+            advanceTimeBy(300)
+            assertEquals(listOf(testTitle(7)), viewModel.state.value.byTopic)
+            assertEquals(false, viewModel.state.value.foundNothing)
+        }
 
     /** Rows that left for a moment would lose the remote's focus, which goes back to the result that was opened. */
     @Test

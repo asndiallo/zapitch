@@ -573,7 +573,7 @@ internal class OnDemandTest : ViewModelTest() {
             )
         val downloads = TitleDownloads(LoadTitles(titles, titles, world.vault, world.clock), backgroundScope)
         val category = TitleCategoryKey(testSource, TitleKind.Movie, "A")
-        return TitleSearchViewModel(category.kind, category, setOf(testSource), titles, downloads)
+        return TitleSearchViewModel(category.kind, category, setOf(testSource), titles, titles.findByTopic, downloads)
             .also { watch(it.state) }
     }
 
@@ -582,12 +582,24 @@ internal class OnDemandTest : ViewModelTest() {
         test {
             finder()
             val downloads = TitleDownloads(LoadTitles(titles, titles, world.vault, world.clock), backgroundScope)
-            val viewModel = TitleSearchViewModel(TitleKind.Movie, null, setOf(testSource), titles, downloads)
+            val viewModel =
+                TitleSearchViewModel(TitleKind.Movie, null, setOf(testSource), titles, titles.findByTopic, downloads)
             assertEquals(TitleSearchScope.All, viewModel.state.value.scope)
             watch(viewModel.state)
             viewModel.search("1")
             advanceUntilIdle()
             assertEquals(listOf(1L, 11L, 12L), viewModel.found())
+        }
+
+    @Test
+    fun aGenresTitlesFollowTheFirstNamesInTheSameGrid() =
+        test {
+            val viewModel = finder()
+            titles.titles.value = mapOf("A" to (1L..20L).map { testTitle(it).copy(name = "Comedy $it") })
+            titles.ofTopic = listOf(testTitle(50), testTitle(1).copy(name = "Comedy 1"))
+            viewModel.search("Comedy")
+            advanceTimeBy(300.milliseconds)
+            assertEquals((1L..14L) + 50L + (15L..20L), viewModel.found())
         }
 
     private fun TitleSearchViewModel.found() = state.value.titles.map { it.key.id }

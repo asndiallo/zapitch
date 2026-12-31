@@ -117,6 +117,7 @@
     <string name="search_everything">Search all movies and shows</string>
     <string name="search_everything_size">Can download over 100 MB</string>
     <string name="loading_everything">Loading…</string>
+    <string name="by_genre">By genre and category</string>
     <string name="movies_and_shows">Movies and shows</string>
     <string name="playback">Playback</string>
     <string name="other_devices">Other devices</string>

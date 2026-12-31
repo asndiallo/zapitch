@@ -39,6 +39,7 @@ import app.zapitch.tv.ui.component.TvTextField
 import app.zapitch.tv.ui.component.clockTime
 import app.zapitch.tv.ui.component.dayDate
 import app.zapitch.tv.ui.component.stationRows
+import app.zapitch.tv.ui.ondemand.TitleRow
 import app.zapitch.tv.ui.ondemand.focusId
 import app.zapitch.tv.ui.ondemand.summary
 import app.zapitch.tv.ui.shell.rememberFocus
@@ -86,6 +87,9 @@ fun SearchPlace(
             if (state.programmes.isNotEmpty()) {
                 heading("programmes", R.string.on_tv)
                 programmeRows(state.programmes, onProgramme)
+            }
+            if (state.byTopic.isNotEmpty()) {
+                item("topic") { TitleRow(stringResource(R.string.by_genre), "topic", state.byTopic, onTitle) }
             }
             if (state.titles.isNotEmpty()) {
                 heading("titles", R.string.movies_and_shows)

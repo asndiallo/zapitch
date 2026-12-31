@@ -11,6 +11,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   finds Ocean's Eleven.
 - A mistyped word still finds its title: "intersteler" finds Interstellar, and "squid gmae" finds Squid Game. Titles
   like what you typed come after exact ones, and only when there are few of those.
+- Search finds movies and shows by genre and category too, in any of the languages lists commonly use: "comedy", "turkish
+  drama" or "netflix comedy". Recent, well-known ones come first. On a TV, the main Search shows them in a row of posters
+  above the titles found by name.
 - The first start after this update takes a few seconds longer if your provider has very many titles. Some rare accents
   and marks are ignored only once your lists are downloaded again.
 

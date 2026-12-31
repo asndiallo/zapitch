@@ -255,6 +255,7 @@ internal fun SearchEntry(
                 container.core.clock,
                 services.toggleFavorite,
                 services.titles,
+                services.findByTopic,
                 container.core.titleDownloads,
                 profile.sources,
                 services.guideNow,

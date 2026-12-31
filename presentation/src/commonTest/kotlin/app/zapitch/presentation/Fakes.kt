@@ -1,5 +1,6 @@
 package app.zapitch.presentation
 
+import app.zapitch.domain.catalog.Topic
 import app.zapitch.domain.model.CatalogCategory
 import app.zapitch.domain.model.CatalogChannel
 import app.zapitch.domain.model.CatalogTitle
@@ -62,11 +63,13 @@ import app.zapitch.domain.port.SourceStore
 import app.zapitch.domain.port.TitleDetailsStore
 import app.zapitch.domain.port.TitleReader
 import app.zapitch.domain.port.TitleWriter
+import app.zapitch.domain.port.TopicSearch
 import app.zapitch.domain.port.UserLibrary
 import app.zapitch.domain.port.WatchStore
 import app.zapitch.domain.usecase.AddSource
 import app.zapitch.domain.usecase.ChangePin
 import app.zapitch.domain.usecase.CheckPin
+import app.zapitch.domain.usecase.FindByTopic
 import app.zapitch.domain.usecase.FindSimilarTitles
 import app.zapitch.domain.usecase.ObserveStations
 import app.zapitch.domain.usecase.RecoverPin
@@ -473,6 +476,7 @@ internal val testSeasons =
 internal class FakeTitles :
     TitleReader,
     SimilarTitles,
+    TopicSearch,
     TitleWriter,
     TitleDetailsStore,
     WatchStore,
@@ -545,6 +549,18 @@ internal class FakeTitles :
     var sameCategory = emptyList<Title>()
     var group: String? = "EN"
     val findSimilar = FindSimilarTitles(this, this)
+
+    /** What any genre or category finds. */
+    var ofTopic = emptyList<Title>()
+    val findByTopic = FindByTopic(this, this)
+
+    override suspend fun find(
+        topic: Topic,
+        kinds: Set<TitleKind>,
+        category: TitleCategoryKey?,
+        max: Int,
+    ): List<Title> = ofTopic.take(max)
+
     val suggest = SuggestTitles(this, this, this, findSimilar, Dispatchers.Unconfined)
 
     override suspend fun groupOf(key: TitleKey): String? = group
