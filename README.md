@@ -52,6 +52,7 @@ Creative Commons Attribution licenses. [THIRD_PARTY.md](THIRD_PARTY.md) credits 
 | Sign in from your phone with a QR code | ✓ | |
 | Pause live TV and go back in it | ✓ | ✓ |
 | Films and shows faster or slower | ✓ | ✓ |
+| Movies and shows found despite typos and missing accents, or by genre | ✓ | ✓ |
 | The full guide, with a search, reminders and extra XMLTV guides | ✓ | |
 | Catch-up for recorded programmes | ✓ | |
 | Sports: what's live and when, on which channels, with your teams first | ✓ | |
