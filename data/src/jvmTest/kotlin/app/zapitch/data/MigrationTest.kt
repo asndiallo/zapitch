@@ -19,6 +19,7 @@ import app.zapitch.data.sql.SqlTitleReader
 import app.zapitch.data.sql.SqlTitleWriter
 import app.zapitch.data.sql.SqlUserLibrary
 import app.zapitch.data.sql.SqlWatchStore
+import app.zapitch.domain.catalog.SearchText
 import app.zapitch.domain.model.CatalogProgramme
 import app.zapitch.domain.model.CatalogTitle
 import app.zapitch.domain.model.ChannelKey
@@ -576,6 +577,38 @@ class MigrationTest {
             val similar = SqlSimilarTitles(db, ProfileId(6), io)
             assertEquals(emptyList(), similar.sameThemes(one, max = 10))
             assertEquals(listOf(2L), similar.sameCategory(one, max = 10).map { it.key.id })
+        }
+
+    @Test
+    fun version22StillFindsTitlesBeforeTheirListIsDownloadedAgain() =
+        runTest {
+            val names = listOf("Amélie", "Spider-Man", "Ocean''s Eleven", "Night Train", "???")
+            val titles =
+                names.mapIndexed { id, name ->
+                    "INSERT INTO title VALUES (4, 'Movie', $id, '$name', NULL, NULL, NULL, '', 'mkv', NULL, NULL)"
+                }
+            val db =
+                migrated(
+                    "INSERT INTO source(id, name, uid) VALUES (4, 'S', 's4')",
+                    "INSERT INTO profile(id, name, color, uid) VALUES (6, 'P', 'Sky', 'p6')",
+                    "INSERT INTO profileSource VALUES (6, 4)",
+                    *titles.toTypedArray(),
+                    from = 22,
+                )
+            val reader = SqlTitleReader(db, ProfileId(6), io)
+            val typed = listOf("amelie", "spiderman", "oceans eleven", "NIGHT", "???")
+            assertEquals(
+                names.map { it.replace("''", "'") },
+                typed.map { text ->
+                    reader
+                        .search(text, setOf(TitleKind.Movie))
+                        .first()
+                        .single()
+                        .name
+                },
+            )
+            val stored = db.titleQueries.nearNames("", "", "", "", "", "", "", "", "", "").executeAsList()
+            assertEquals(names.map { SearchText.of(it.replace("''", "'")) }.toSet(), stored.toSet())
         }
 
     @Test

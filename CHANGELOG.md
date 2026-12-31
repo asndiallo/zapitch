@@ -5,6 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Movies and shows
+
+- Search finds a title without its accents or marks: "amelie" finds Amélie, "spiderman" finds Spider-Man, and "oceans"
+  finds Ocean's Eleven.
+- A mistyped word still finds its title: "intersteler" finds Interstellar, and "squid gmae" finds Squid Game. Titles
+  like what you typed come after exact ones, and only when there are few of those.
+- The first start after this update takes a few seconds longer if your provider has very many titles. Some rare accents
+  and marks are ignored only once your lists are downloaded again.
+
 ## [0.15.0] - 2026-12-28
 
 Movies and shows come first on your TV, a removed profile can be brought back, and a Mac backs up by itself.

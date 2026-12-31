@@ -523,6 +523,14 @@ internal class FakeTitles :
         kinds: Set<TitleKind>,
     ): Flow<List<Title>> = titles.map { all -> all.values.flatten().filter { text in it.name && it.key.kind in kinds } }
 
+    override fun search(
+        text: String,
+        category: TitleCategoryKey,
+    ): Flow<List<Title>> =
+        titles(category).map { all ->
+            all.filter { title -> text.split(" ").all { title.name.contains(it, ignoreCase = true) } }
+        }
+
     override suspend fun find(key: TitleKey): Title? =
         titles.value.values
             .flatten()

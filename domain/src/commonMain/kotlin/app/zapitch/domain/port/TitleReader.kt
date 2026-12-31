@@ -19,9 +19,16 @@ public interface TitleReader {
         max: Int,
     ): List<Title>
 
+    /** Whatever the case, accents and marks. When few have the words typed, those nearly the same follow. */
     public fun search(
         text: String,
         kinds: Set<TitleKind>,
+    ): Flow<List<Title>>
+
+    /** The same in one category, with the words in any order. */
+    public fun search(
+        text: String,
+        category: TitleCategoryKey,
     ): Flow<List<Title>>
 
     public suspend fun find(key: TitleKey): Title?

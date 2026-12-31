@@ -1,0 +1,38 @@
+-- Search ignores accents and marks, so each title also keeps its name as SearchText writes it. SQLite can't run that,
+-- and a provider can have hundreds of thousands of titles, so this does only the commonest. Until a list is downloaded
+-- again, which writes the rest, search takes what's left for a mistake and forgives it.
+-- In several statements, as Android's SQLite refuses one with a few dozen calls inside each other.
+ALTER TABLE title ADD COLUMN searched TEXT NOT NULL DEFAULT '';
+
+UPDATE title SET searched = lower(name);
+
+UPDATE title SET searched = replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(
+  searched
+  , '-', ''), '''', ''), ':', ''), '.', ''), ',', ''), '&', ''), '!', ''), '?', ''), '(', ''), ')', '')
+WHERE searched GLOB '*[^a-z0-9 ]*';
+
+UPDATE title SET searched = replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(
+  searched
+  , 'é', 'e'), 'É', 'e'), 'è', 'e'), 'È', 'e'), 'ê', 'e'), 'ë', 'e'), 'ç', 'c'), 'Ç', 'c'), 'ñ', 'n')
+  , '’', '')
+WHERE searched GLOB '*[éÉèÈêëçÇñ’]*';
+
+UPDATE title SET searched = replace(replace(replace(replace(replace(replace(replace(replace(replace(
+  searched
+  , 'à', 'a'), 'À', 'a'), 'á', 'a'), 'â', 'a'), 'ã', 'a'), 'ä', 'a'), 'í', 'i'), 'î', 'i'), 'ï', 'i')
+WHERE searched GLOB '*[àÀáâãäíîï]*';
+
+UPDATE title SET searched = replace(replace(replace(replace(replace(replace(replace(replace(
+  searched
+  , 'ó', 'o'), 'ô', 'o'), 'õ', 'o'), 'ö', 'o'), 'ú', 'u'), 'ù', 'u'), 'û', 'u'), 'ü', 'u')
+WHERE searched GLOB '*[óôõöúùûü]*';
+
+UPDATE title SET searched = trim(replace(replace(searched, '  ', ' '), '  ', ' '))
+WHERE searched GLOB '*  *' OR searched GLOB ' *' OR searched GLOB '* ';
+
+-- A name of marks alone keeps them.
+UPDATE title SET searched = lower(name) WHERE searched = '';
+
+DROP INDEX titleByName;
+
+CREATE INDEX titleBySearched ON title(length(searched), searched);
