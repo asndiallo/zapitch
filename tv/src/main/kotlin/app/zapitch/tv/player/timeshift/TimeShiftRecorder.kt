@@ -91,7 +91,7 @@ internal class TimeShiftRecorder(
         if (closed) return
         closed = true
         // Unblocks a read in progress. The thread deletes the files once it's out.
-        runCatching { source.close() }
+        val _ = runCatching { source.close() }
         lock.withLock { more.signalAll() }
     }
 
@@ -153,7 +153,7 @@ internal class TimeShiftRecorder(
         } catch (error: IOException) {
             if (!closed) post { listener.onFailed(error.failure()) }
         } finally {
-            runCatching { source.close() }
+            val _ = runCatching { source.close() }
             lock.withLock {
                 finished = true
                 more.signalAll()

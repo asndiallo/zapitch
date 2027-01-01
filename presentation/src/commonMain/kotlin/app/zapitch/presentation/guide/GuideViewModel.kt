@@ -32,6 +32,8 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -103,7 +105,7 @@ public class GuideViewModel(
     private val downloads: GuideDownloads,
     private val clock: Clock,
     private val reminders: ReminderStore,
-    private val zone: () -> TimeZone = TimeZone::currentSystemDefault,
+    private val zone: () -> TimeZone = TimeZoneContext.System::currentTimeZone,
 ) : ViewModel() {
     private class Place(
         val tabs: List<GuideTab> = emptyList(),
@@ -194,7 +196,10 @@ public class GuideViewModel(
         here: LocalDateTime,
         days: Int,
         zone: TimeZone,
-    ): Long = LocalDateTime(here.date.plus(days, DateTimeUnit.DAY), here.time).toInstant(zone).toEpochMilliseconds()
+    ): Long {
+        val there = LocalDateTime(here.date.plus(days, DateTimeUnit.DAY), here.time)
+        return there.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
+    }
 
     private fun dayOf(
         time: Long,

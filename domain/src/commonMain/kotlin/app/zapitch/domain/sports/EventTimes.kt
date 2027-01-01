@@ -7,6 +7,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.asTimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -141,8 +142,8 @@ internal class EventTimes(
         zone: TimeZone,
         precision: TimePrecision,
     ): Found {
-        val millis = LocalDateTime(date, time).toInstant(zone).toEpochMilliseconds()
-        return Found(EventTime(millis, precision), text.replaceRange(match.range, " | "))
+        val start = LocalDateTime(date, time).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)
+        return Found(EventTime(start.toEpochMilliseconds(), precision), text.replaceRange(match.range, " | "))
     }
 
     /** `20:00pm` is common, so an hour past 12 wins over am or pm. */
