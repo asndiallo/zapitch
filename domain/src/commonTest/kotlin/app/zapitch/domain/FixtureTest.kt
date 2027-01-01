@@ -16,7 +16,7 @@ import app.zapitch.domain.model.logoUrl
 import app.zapitch.domain.sports.FixtureBoard
 import app.zapitch.domain.sports.FixtureBuilder
 import app.zapitch.domain.sports.TeamNames
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,7 +25,7 @@ import kotlin.time.Instant
 
 class FixtureTest {
     private val now = Instant.parse("2026-11-29T18:00:00Z").toEpochMilliseconds()
-    private val board = FixtureBoard(TimeZone.of("America/Chicago"))
+    private val board = FixtureBoard(TimeZoneContext.System.get("America/Chicago"))
     private var nextId = 1L
 
     private fun broadcast(

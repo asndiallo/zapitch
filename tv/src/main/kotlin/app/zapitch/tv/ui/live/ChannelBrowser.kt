@@ -93,7 +93,9 @@ fun ChannelBrowser(
         Groups(state, onGroup, onSwitchView)
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             CategoryList(state, onCategory, if (aside) 190.dp else 250.dp)
-            val play = { station: Station -> state.category?.let { onPlay(ChannelQuery.InCategory(it), station) } }
+            val play: (Station) -> Unit = { station ->
+                state.category?.let { onPlay(ChannelQuery.InCategory(it), station) }
+            }
             val loading = stringResource(R.string.loading_channels)
             Box(Modifier.weight(1f).focusRequester(channels).focusGroup()) {
                 when {
@@ -106,7 +108,7 @@ fun ChannelBrowser(
                             state.stations,
                             state.category,
                             lastPlayed,
-                            { play(it) },
+                            play,
                             onToggleFavorite,
                             group = state.group,
                             beside = StationsBeside(corner?.station?.id, onLook),
@@ -118,7 +120,7 @@ fun ChannelBrowser(
                             state.stations,
                             state.category,
                             lastPlayed,
-                            { play(it) },
+                            play,
                             onToggleFavorite,
                             group = state.group,
                             onLook = onLook,

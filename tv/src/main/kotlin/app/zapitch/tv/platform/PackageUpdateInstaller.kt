@@ -128,8 +128,8 @@ class PackageUpdateInstaller(
                 }
             ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
             continuation.invokeOnCancellation {
-                runCatching { context.unregisterReceiver(receiver) }
-                runCatching { installer.abandonSession(id) }
+                val _ = runCatching { context.unregisterReceiver(receiver) }
+                val _ = runCatching { installer.abandonSession(id) }
             }
             // Mutable, because the installer adds its answer to it. It names this app, so nothing else receives it.
             val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0

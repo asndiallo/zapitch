@@ -10,6 +10,7 @@ import app.zapitch.domain.model.StreamSpec
 import kotlinx.datetime.IllegalTimeZoneException
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -51,7 +52,7 @@ internal class XtreamCatchUp(
     private suspend fun serverZone(account: Xtream): TimeZone {
         val name = api.request(account, action = null) { providerJson.decodeFromSource<LoginDto>(it) }.server?.timeZone
         return try {
-            TimeZone.of(name.orEmpty())
+            TimeZoneContext.System.get(name.orEmpty())
         } catch (_: IllegalTimeZoneException) {
             TimeZone.UTC
         }
