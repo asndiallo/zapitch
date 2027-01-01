@@ -6,12 +6,13 @@ import app.zapitch.domain.model.Follows
 import app.zapitch.domain.model.Sport
 import app.zapitch.domain.model.TimePrecision
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /** Sorts fixtures into what's on now, later today, and after that, in the viewer's own time zone. */
 public class FixtureBoard(
-    private val zone: TimeZone = TimeZone.currentSystemDefault(),
+    private val zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ) {
     public fun window(
         fixture: Fixture,

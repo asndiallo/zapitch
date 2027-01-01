@@ -2,7 +2,8 @@ package app.zapitch.domain
 
 import app.zapitch.domain.usecase.BackupShelf
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,10 +11,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class BackupShelfTest {
-    private val zone = TimeZone.of("America/Chicago")
+    private val zone = TimeZoneContext.System.get("America/Chicago")
     private val shelf = BackupShelf("Living: Room/Mac", zone)
 
-    private fun at(text: String) = LocalDateTime.parse(text).toInstant(zone).toEpochMilliseconds()
+    private fun at(text: String): Long {
+        val local = LocalDateTime.parse(text)
+        return local.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
+    }
 
     private fun file(text: String) = shelf.fileName(at(text))
 

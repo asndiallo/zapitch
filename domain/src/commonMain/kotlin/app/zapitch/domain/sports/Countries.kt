@@ -1,6 +1,7 @@
 package app.zapitch.domain.sports
 
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.UtcOffset
 
 /** Providers write local times, so the country tells the time zone. Large countries use the one broadcasters use. */
@@ -22,7 +23,7 @@ internal object Countries {
         )
     private val byCountry =
         zoneIds
-            .flatMap { (zone, countries) -> countries.split(' ').map { it to TimeZone.of(zone) } }
+            .flatMap { (zone, countries) -> countries.split(' ').map { it to TimeZoneContext.System.get(zone) } }
             .toMap()
 
     private val offsets =

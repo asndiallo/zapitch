@@ -2,6 +2,8 @@ package app.zapitch.domain.usecase
 
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -13,7 +15,7 @@ import kotlin.time.Instant
  */
 public class BackupShelf(
     device: String,
-    private val zone: TimeZone = TimeZone.currentSystemDefault(),
+    private val zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ) {
     /** Neither mark can be in a file's name. */
     private val start = "Zapitch ${device.replace('/', '-').replace(':', '-')} "
@@ -30,11 +32,13 @@ public class BackupShelf(
         nowMillis: Long,
     ): List<String> {
         val dated = files.mapNotNull { file -> madeAt(file)?.let { file to it } }
+        val age = { at: LocalDateTime ->
+            nowMillis - at.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
+        }
         return dated
-            .filter { (_, at) -> nowMillis - at.toInstant(zone).toEpochMilliseconds() > ALL_FOR }
+            .filter { (_, at) -> age(at) > ALL_FOR }
             .groupBy { (_, at) ->
-                val age = nowMillis - at.toInstant(zone).toEpochMilliseconds()
-                if (age <= DAILY_FOR) at.date.toString() else "${at.year}-${at.month}"
+                if (age(at) <= DAILY_FOR) at.date.toString() else "${at.year}-${at.month}"
             }.values
             .flatMap { same -> same.sortedBy { it.second }.dropLast(1) }
             .map { it.first }
