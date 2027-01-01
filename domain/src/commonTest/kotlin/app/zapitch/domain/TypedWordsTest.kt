@@ -1,16 +1,16 @@
 package app.zapitch.domain
 
-import app.zapitch.domain.catalog.ChannelWords
+import app.zapitch.domain.catalog.TypedWords
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-class ChannelWordsTest {
+class TypedWordsTest {
     private fun mistakes(
         typed: String,
         name: String,
-    ) = assertNotNull(ChannelWords.of(typed), typed).mistakesIn(name)
+    ) = assertNotNull(TypedWords.of(typed), typed).mistakesIn(name)
 
     @Test
     fun accentsMarksAndSpacesAreNoMistakes() {
@@ -48,6 +48,6 @@ class ChannelWordsTest {
     @Test
     fun shortWordsAreNotJoinedAcrossOthers() {
         assertNull(mistakes("rte", "BAR TELE"))
-        assertNull(ChannelWords.of("  "))
+        assertNull(TypedWords.of("  "))
     }
 }
