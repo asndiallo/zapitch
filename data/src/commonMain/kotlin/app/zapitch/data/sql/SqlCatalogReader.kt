@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 public class SqlCatalogReader(
@@ -27,6 +28,7 @@ public class SqlCatalogReader(
     private val queries = db.profileQueries
     private val catalogQueries = db.catalogQueries
     private val guideQueries = db.guideQueries
+    private val near = NearChannels(db, profile)
 
     override fun visibleCategories(): Flow<List<Category>> =
         queries
@@ -68,7 +70,19 @@ public class SqlCatalogReader(
         if (text.isBlank()) {
             flowOf(emptyList())
         } else {
-            queries.searchChannels(profile.value, LikePattern.of(text), SEARCH_LIMIT, channelOf).asList()
+            queries
+                .searchChannels(profile.value, LikePattern.of(text), SEARCH_LIMIT.toLong(), channelOf)
+                .asFlow()
+                .map { query ->
+                    withContext(ioDispatcher) {
+                        val found = query.executeAsList()
+                        if (found.size >= FEW) {
+                            found
+                        } else {
+                            (found + near.find(text, FEW - found.size, SEARCH_LIMIT)).distinctBy { it.key }
+                        }
+                    }
+                }
         }
 
     private suspend fun channelsWithGuide(query: ChannelQuery.WithGuide): List<Channel> =
@@ -105,7 +119,10 @@ public class SqlCatalogReader(
         }
 
     private companion object {
-        const val SEARCH_LIMIT = 300L
+        const val SEARCH_LIMIT = 300
+
+        /** With fewer than this, what's nearly the same is likely meant. */
+        const val FEW = 5
         const val RECENT_LIMIT = 50L
 
         /** SQLite allows 999 in the versions some TVs have. */

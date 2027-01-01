@@ -137,9 +137,47 @@ class SqlStoresTest {
         runTest {
             val profile = newProfile(setOf(newSource()))
             assertEquals(listOf(2L), ids(profile, ChannelQuery.Search("arsenal  chel")))
-            assertEquals(listOf(1L), ids(profile, ChannelQuery.Search("100%")))
-            assertEquals(emptyList(), ids(profile, ChannelQuery.Search("a_senal")))
+            assertEquals(listOf(1L, 3L), ids(profile, ChannelQuery.Search("100%")), "without the mark comes after")
+            assertEquals(emptyList(), ids(profile, ChannelQuery.Search("e_p")))
             assertEquals(emptyList(), ids(profile, ChannelQuery.Search("  ")))
+        }
+
+    private suspend fun found(
+        text: String,
+        vararg names: String,
+    ): List<String> {
+        val source = sources.create("S")
+        val listed = names.mapIndexed { index, name -> channel(index + 1L, name, "10") }
+        writer.replace(source, categories, listed, atEpochMillis = 5)
+        return reader(newProfile(setOf(source))).channels(ChannelQuery.Search(text)).first().map { it.name }
+    }
+
+    @Test
+    fun aMistypedChannelIsFoundFewestMistakesFirst() =
+        runTest {
+            val names = arrayOf("AR| BEIN SPORTS 1", "AR| BEIN SPROTS", "FR| BEEN SPORTS", "FR| TF1")
+            assertEquals(
+                listOf("AR| BEIN SPROTS", "AR| BEIN SPORTS 1", "FR| BEEN SPORTS"),
+                found("bein sprots", *names),
+            )
+        }
+
+    @Test
+    fun mistakesAreOnlyLookedForWhenLittleElseIsFound() =
+        runTest {
+            val meant = (1..6).map { "BE| DAZN 1 ($it)" }
+            assertEquals(meant, found("dazn1", *meant.toTypedArray(), "BE| DAZN 2"))
+            assertEquals(listOf("BE| DAZN 1", "BE| DAZN 2"), found("dazn1", "BE| DAZN 2", "BE| DAZN 1"))
+        }
+
+    @Test
+    fun hiddenChannelsAreNotFoundByMistake() =
+        runTest {
+            val source = newSource()
+            val profile = newProfile(setOf(source))
+            assertEquals(listOf(2L), ids(profile, ChannelQuery.Search("arsneal")))
+            groups(profile).setSelected(groups(profile).groups().first().first { it.name == "US" }, true)
+            assertEquals(emptyList(), ids(profile, ChannelQuery.Search("arsneal")))
         }
 
     @Test
@@ -324,7 +362,7 @@ class SqlStoresTest {
                 reader(profile).visibleCategories().first().map { it.key },
             )
             assertEquals(
-                listOf(ChannelKey(second, 1)),
+                listOf(ChannelKey(second, 1), ChannelKey(first, 3), ChannelKey(second, 3)),
                 reader(profile).channels(ChannelQuery.Search("100%")).first().map { it.key },
             )
             groups(profile).clearSelection()
